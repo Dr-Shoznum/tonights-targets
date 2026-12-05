@@ -201,7 +201,7 @@ html.phone #settingsView .grid button{min-height:36px}
 </table></div>
 <p class="muted" id="count"></p>
 
-<p class="foot muted" style="font-size:12px;margin-top:16px">Sub length: the shortest exposure where sky noise swamps read noise; calibrate it from a real sub in Settings.</p>
+<p class="foot muted" style="font-size:12px;margin-top:16px">Sub length: the shortest exposure where sky noise swamps read noise<span id="filterNote"></span>; calibrate it from a real sub in Settings.</p>
 <p class="foot muted" style="font-size:12px;margin-top:4px">Cloud forecast: <a href="https://open-meteo.com/" target="_blank" rel="noopener" style="color:inherit">Weather data by Open-Meteo.com</a> (CC BY 4.0).</p>
 </div>
 <section id="settingsView" hidden>
@@ -251,8 +251,14 @@ html.phone #settingsView .grid button{min-height:36px}
     <label>Sky ≥ this × read noise²<select data-k="swamp"><option value="10">10 (read noise adds ~5%)</option><option value="5">5 (~10%)</option><option value="20">20 (~2.5%)</option></select></label>
     <label>Shortest / longest sub (s)<span><input type="number" data-k="minSub" style="width:60px"> <input type="number" data-k="maxSub" style="width:70px"></span></label>
   </fieldset>
+  <fieldset><legend>Filter</legend>
+    <label>Filter type I'm using<select id="filterSel"></select></label>
+    <label>Sky let through (× a colour camera, no filter)<input type="number" step="0.01" min="0.005" max="3" id="filterF" style="width:70px"></label>
+    <p class="muted" style="font-size:12px;margin:2px 0 10px">A filter that blocks more sky needs longer subs to swamp read noise, so the sub length is divided by this factor (0.07 → about 14× longer). Pick the filter's type and bandwidth; the factors are typical, so type your own to override. Narrowband subs run long, so raise <b>Longest sub</b> above if your mount guides that long.</p>
+  </fieldset>
   <fieldset><legend>Calibrate sky from a real sub (moonless)</legend>
     <label>Scope + camera<select id="calTrain"></select></label>
+    <p class="muted" style="font-size:12px;margin:2px 0 8px">Use a sub taken through the filter set above.</p>
     <label>Exposure (s)<input type="number" id="calExp" value="120"></label>
     <label>Background median (ADU)<input type="number" id="calBg"></label>
     <label>Bias / dark median (ADU)<input type="number" id="calBias"></label>
@@ -506,8 +512,22 @@ const pixScale=t=>206.265*camOf(t).px/t.fl;
 const apArea=t=>Math.PI*Math.pow(t.ap/2000,2);
 const skyRate=(t,V)=>K0*Math.pow(10,-0.4*V)*pixScale(t)**2*apArea(t);
 const fov=t=>{const c=camOf(t);return{w:2*Math.atan(c.sensorW/2/t.fl)*RAD,h:2*Math.atan(c.sensorH/2/t.fl)*RAD};};
+const FILTERS=[
+  ["Colour camera: no filter / UV-IR cut",1],
+  ["Colour camera: broadband light-pollution",0.6],
+  ["Colour camera: dual-band wider than 7 nm",0.15],
+  ["Colour camera: dual-band 7 nm",0.07],
+  ["Colour camera: dual-band 5 nm",0.05],
+  ["Colour camera: dual-band 3 nm",0.03],
+  ["Mono: luminance",3],
+  ["Mono: red, green or blue",1],
+  ["Mono: narrowband wider than 7 nm",0.12],
+  ["Mono: narrowband 7 nm",0.07],
+  ["Mono: narrowband 5 nm",0.05],
+  ["Mono: narrowband 3 nm",0.03]];
+const filterF=()=>{const f=+S.filterF;return f>0&&f<=3?f:1;};
 const NICE=[5,10,15,20,30,45,60,90,120,150,180,240,300,360,420,480,600,900,1200];
-function subFor(t,V){const rn=camOf(t).rn;let s=S.swamp*rn*rn/skyRate(t,V);s=Math.min(Math.max(s,S.minSub),S.maxSub);
+function subFor(t,V){const rn=camOf(t).rn;let s=S.swamp*rn*rn/(skyRate(t,V)*filterF());s=Math.min(Math.max(s,S.minSub),S.maxSub);
   let best=NICE[0];for(const n of NICE){if(n<=s)best=n;}return Math.max(best,S.minSub);}
 
 // ---------- the night ----------
@@ -591,7 +611,7 @@ function buildSettings(){fillLatLon();document.querySelectorAll("[data-k]").forE
     const l=S.locations.find(x=>x.name===S.locName);if(l&&k==="tz"&&l.tz!==S.tz)S.locName="Custom";else if(l&&LOC_KEYS.includes(k))l[k]=S[k];
     const cm=S.cameras.find(x=>x.name===S.camName);if(cm&&CAM_KEYS.includes(k))cm[k]=S[k];
     save();if(CAM_KEYS.includes(k))buildSettings();run();};});
-  settingSliders();  buildLocations();buildCameras();buildMyCams();
+  settingSliders();  buildFilter();buildLocations();buildCameras();buildMyCams();
   const dirs=["N","NE","E","SE","S","SW","W","NW"];$("#horizonInputs").innerHTML="";
   dirs.forEach((d,i)=>{const l=document.createElement("label");l.style.margin="0";l.className="hz";l.innerHTML=`<span class="hzd">${d}</span><input type="range" class="slide" min="0" max="60" step="1" value="${S.horizon[i]}"><input type="number" inputmode="decimal" style="width:56px" value="${S.horizon[i]}">`;
     {const [rg,nb]=l.querySelectorAll("input");rg.oninput=()=>{nb.value=rg.value;};rg.onchange=()=>{nb.value=rg.value;nb.onchange({target:nb});};nb.addEventListener("input",()=>{if(nb.value!=="")rg.value=nb.value;});}
@@ -657,7 +677,7 @@ function moonSVG(k,waxing,south){const r=11,rx=(r*Math.abs(1-2*k)).toFixed(2),fl
   const sw=k<0.5?0:1;
   return `<svg class="moonIcon" viewBox="-12 -12 24 24" width="30" height="30" aria-hidden="true"><circle r="${r}" fill="#2a2e35" stroke="#555b66" stroke-width="0.6"/>`+
     (k<0.01?"":`<path${flip} d="M0,-${r} A${r},${r} 0 0 1 0,${r} A${rx},${r} 0 0 ${sw} 0,-${r}Z" fill="#e9e4d4"/>`)+`</svg>`;}
-function run(){TR=rigs();document.documentElement.classList.toggle("noloc",!hasLoc());if(!hasLoc()){N=null;results=[];return;}
+function run(){TR=rigs();{const n=$("#filterNote");if(n)n.textContent=filterF()!==1?` through your filter (${S.filter==="Other"?"own factor":S.filter.toLowerCase()}, ×${filterF()} sky)`:"";}document.documentElement.classList.toggle("noloc",!hasLoc());if(!hasLoc()){N=null;results=[];return;}
   N=computeNight($("#date").value);
   const ill=(1+cos(N.mPhase[144]))/2;
   let rise=-1,set=-1;for(let i=1;i<NS;i++){if(N.mAlt[i-1]<0&&N.mAlt[i]>=0&&rise<0)rise=i;if(N.mAlt[i-1]>=0&&N.mAlt[i]<0&&set<0)set=i;}
@@ -795,9 +815,17 @@ function drawChart(id){const r=results.find(x=>x.o[0]===id);if(!r)return;
 
 $("#calGo").onclick=()=>{const t=rigs()[+$("#calTrain").value],exp=+$("#calExp").value,bg=+$("#calBg").value,bias=+$("#calBias").value,alt=+$("#calAlt").value;
   if(!(exp>0&&bg>bias&&alt>5)){$("#calOut").textContent="Need exposure, a background above the bias, and an altitude.";return;}
-  const rate=(bg-bias)*camOf(t).eadu/exp,V=-2.5*Math.log10(rate/(K0*pixScale(t)**2*apArea(t)));
+  const rate=(bg-bias)*camOf(t).eadu/exp,V=-2.5*Math.log10(rate/(K0*pixScale(t)**2*apArea(t)*filterF()));
   S.sqm=Math.round(zenithSqmFrom(V,alt)*100)/100;save();document.querySelector('[data-k="sqm"]').value=S.sqm;
   $("#calOut").textContent=`${rate.toFixed(2)} e⁻/s/px → SQM ${S.sqm}`;run();};
+// ---------- filter ----------
+function buildFilter(){const sel=$("#filterSel"),f=filterF(),esc=x=>x.replace(/</g,"&lt;");
+  const i=FILTERS.findIndex(x=>x[0]===S.filter&&x[1]===f);
+  sel.innerHTML=FILTERS.map((x,k)=>`<option value="${k}">${esc(x[0])}</option>`).join("")+`<option value="-1">Other (my own factor)</option>`;
+  sel.value=i>=0?i:(S.filter||f!==1?-1:0);$("#filterF").value=f;}
+$("#filterSel").onchange=()=>{const k=+$("#filterSel").value;if(k>=0){S.filter=FILTERS[k][0];S.filterF=FILTERS[k][1];}else S.filter="Other";save();buildFilter();run();};
+$("#filterF").onchange=()=>{const v=parseFloat(String($("#filterF").value).replace(",","."));if(!(v>=0.005&&v<=3)){alert("Use a factor between 0.005 and 3.");$("#filterF").value=filterF();return;}
+  S.filterF=v;const p=FILTERS.find(x=>x[0]===S.filter);if(!p||p[1]!==v)S.filter="Other";save();buildFilter();run();};
 // ---------- saved locations ----------
 const LOC_KEYS=["lat","lon","tz","sqm","horizon"];
 // ---------- cameras ----------

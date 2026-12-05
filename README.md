@@ -36,6 +36,8 @@ Your location and all settings are kept in the browser's local storage on your o
 
 Sub lengths depend on your sky brightness (SQM) and your camera's read noise at your gain. Both defaults are estimates. The best fix is **Settings → Calibrate sky from a real sub**: enter one moonless sub's background median and your bias median, and the page sets your SQM from your real data.
 
+**Filters.** Set **Settings → Filter** to the type you image through (colour camera or mono; broadband, dual-band or narrowband; 3, 5, 7 nm or wider). A filter that blocks more sky needs longer subs, so the sub length is divided by how much sky it lets through (a 7 nm filter passes about 0.07 of the sky, giving subs about 14× longer). Type your own factor to override. Narrowband subs run long, so raise **Longest sub** if your mount guides that long. Calibrate from a sub taken through the same filter.
+
 ## How it works
 
 - Sun, Moon, precession and sky position use standard low-precision formulae (good to a few arcminutes).
