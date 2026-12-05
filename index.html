@@ -59,30 +59,29 @@ canvas{width:100%;height:220px;display:block}
 .step input{text-align:center;-moz-appearance:textfield;appearance:textfield}
 .step input::-webkit-inner-spin-button,.step input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .foot{font-size:12px;color:var(--muted);margin-top:16px}
-@media (max-width:640px){
-  main{padding:8px 10px 32px}
-  #topLine{font-size:18px;gap:6px 8px}
-  #topLine #locLabel{font-size:13px;flex-basis:100%;order:1}
-  #topLine #locSel{order:2;flex:1;min-width:0}
-  #topLine > span[style]{display:none}
-  #topLine #openSettings{order:3}
-  #navBar{display:grid;grid-template-columns:auto 1fr auto;gap:6px}
-  #navBar > span{display:none}
-  #navBar #date{min-width:0;width:100%}
-  #navBar{grid-template-areas:"p d n" "t l l" "r o o" "x x x"}
-  #landBtn{grid-area:x}
-  #prev{grid-area:p}#date{grid-area:d}#next{grid-area:n}#today{grid-area:t}#locHere{grid-area:l}#red{grid-area:r}#donate{grid-area:o;justify-content:center}
-  #filterBar{gap:4px 8px}
-  #filterBar #q{width:100%!important}
-  label.sl{flex-wrap:wrap;width:100%;gap:2px 8px}
-  label.sl .lt{flex-basis:100%}
-  label.sl .slide{flex:1;width:auto;min-width:0}
-  .summary{padding:6px 10px}
-  table{min-width:0}
-  #head th:nth-child(n+2):not(:nth-child(5)):not(:nth-child(7)),#rows td:nth-child(n+2):not(:nth-child(5)):not(:nth-child(7)){display:none}
-  #rows td:first-child,#head th{white-space:normal}
-  th,td{padding:6px 6px}
-}
+/* phone layout: switched on by fitLayout() from the width the page really has, in units of its rendered text */
+  html.phone main{padding:8px 10px 32px}
+  html.phone #topLine{font-size:18px;gap:6px 8px}
+  html.phone #topLine #locLabel{font-size:13px;flex-basis:100%;order:1}
+  html.phone #topLine #locSel{order:2;flex:1;min-width:0}
+  html.phone #topLine > span[style]{display:none}
+  html.phone #topLine #openSettings{order:3}
+  html.phone #navBar{display:grid;grid-template-columns:auto 1fr auto;gap:6px}
+  html.phone #navBar > span{display:none}
+  html.phone #navBar #date{min-width:0;width:100%}
+  html.phone #navBar{grid-template-areas:"p d n" "t l l" "r o o" "x x x"}
+  html.phone #landBtn{grid-area:x}
+  html.phone #prev{grid-area:p}#date{grid-area:d}#next{grid-area:n}#today{grid-area:t}#locHere{grid-area:l}#red{grid-area:r}#donate{grid-area:o;justify-content:center}
+  html.phone #filterBar{gap:4px 8px}
+  html.phone #filterBar #q{width:100%!important}
+  html.phone label.sl{flex-wrap:wrap;width:100%;gap:2px 8px}
+  html.phone label.sl .lt{flex-basis:100%}
+  html.phone label.sl .slide{flex:1;width:auto;min-width:0}
+  html.phone .summary{padding:6px 10px}
+  html.phone table{min-width:0}
+  html.phone #head th:nth-child(n+2):not(:nth-child(5)):not(:nth-child(7)),html.phone #rows td:nth-child(n+2):not(:nth-child(5)):not(:nth-child(7)){display:none}
+  html.phone #rows td:first-child,html.phone #head th{white-space:normal}
+  html.phone th,html.phone td{padding:6px 6px}
 </style>
 </head>
 <body>
@@ -450,6 +449,12 @@ function analyse(o){const{p,pts}=track(o);let east=[],all=[],transit=-1,maxAlt=-
 
 // ---------- UI ----------
 const $=s=>document.querySelector(s);
+// layout from what the phone really shows: screen width divided by how big text renders (the phone's display size and font size settings both count)
+function fitLayout(){const pr=document.createElement("span");pr.textContent="MMMMMMMMMM";pr.style.cssText="position:absolute;visibility:hidden;font:14px system-ui,sans-serif;white-space:nowrap";
+  document.body.appendChild(pr);const scale=Math.max(0.75,pr.getBoundingClientRect().width/117);pr.remove();
+  const room=document.documentElement.clientWidth/scale;document.documentElement.classList.toggle("phone",room<700);
+  document.documentElement.style.setProperty("--textScale",scale.toFixed(2));}
+fitLayout();addEventListener("resize",fitLayout);if(screen.orientation)screen.orientation.addEventListener("change",fitLayout);
 window.addEventListener("error",e=>{let d=document.getElementById("errBox");if(!d){d=document.createElement("div");d.id="errBox";
   d.style.cssText="background:#5a1d1d;color:#fff;padding:8px;margin:6px 0;border-radius:6px;font-size:13px";document.body.prepend(d);}
   d.textContent+="Error: "+e.message+" (line "+e.lineno+") ";});
