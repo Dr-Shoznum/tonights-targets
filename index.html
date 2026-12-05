@@ -46,7 +46,7 @@ canvas{width:100%;height:220px;display:block}
 .detail{max-width:520px;margin-top:6px}
 @media (max-width:800px){.detail{grid-template-columns:1fr}}
 .legend span{margin-right:14px}
-.donate{display:inline-flex;align-items:center;min-height:32px;padding:5px 12px;border-radius:6px;background:#ffc439;color:#111;font-weight:600;text-decoration:none}
+.donate{display:inline-flex;align-items:center;padding:5px 8px;border:1px solid #ffc439;line-height:1.4;border-radius:6px;background:#ffc439;color:#111;font-weight:600;text-decoration:none}
 .donate[hidden]{display:none}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .chips button{min-height:36px;border-radius:18px;padding:4px 14px}
@@ -78,7 +78,7 @@ button.danger{background:var(--bad);border-color:var(--bad);color:#fff;font-weig
 #topLine #appTitle{margin:0;flex:1;min-width:0;font-size:20px}
 .byline{font-size:12px;font-weight:400;color:var(--muted);white-space:nowrap}
 #openSettings.icon{font-size:20px;line-height:1;padding:4px 9px;min-height:34px}
-#locBar{margin:6px 0}#locBar #locSel{flex:1;min-width:0;max-width:520px}
+#locBar{margin:6px 0}#locBar #locSel{flex:1;min-width:0;max-width:520px}#locBar #locHere{flex:0 0 auto;padding:5px 8px;font-size:13px}
 #navBar{margin:6px 0}
 html.phone #topLine{gap:6px}html.phone #topLine #appTitle{font-size:17px}
 html.phone #topLine .long,html.phone #navBar .long{display:none}
@@ -133,7 +133,7 @@ html.phone #settingsView .grid button{min-height:36px}
 </div>
 <div class="bar" id="locBar">
   <select id="locSel" title="Saved locations"></select>
-  <button id="locHere" title="Use this phone's location">📍 My location</button>
+  <button id="locHere" title="Use this phone's location">📍 Location</button>
 </div>
 <div class="bar" id="navBar">
   <button id="prev" title="Previous night">◀<span class="long"> Night</span></button>
@@ -234,7 +234,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <p class="muted" style="margin:8px 0 0">Settings are kept in this browser. <button id="reset">Reset to defaults</button></p>
 </section>
 <div id="gpsBox" class="modal" hidden><div class="modalCard">
-  <h2 style="margin:0 0 8px;font-size:17px">📍 My location</h2><div id="gpsMsg"></div>
+  <h2 style="margin:0 0 8px;font-size:17px">📍 Location</h2><div id="gpsMsg"></div>
   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap"><button id="gpsOk">OK</button><button id="gpsManual" class="primary">Enter manually</button></div>
 </div></div>
 <div id="locDelBox" class="modal" hidden><div class="modalCard">
@@ -732,10 +732,10 @@ $("#locHere").onclick=()=>{const b=$("#locHere");
   b.textContent="📍 Locating…";
   navigator.geolocation.getCurrentPosition(p=>{S.lat=Math.round(p.coords.latitude*100)/100;S.lon=Math.round(p.coords.longitude*100)/100;
       try{const z=Intl.DateTimeFormat().resolvedOptions().timeZone;if(tzOK(z))S.tz=z;}catch(e){}
-      S.locName="My location";save();b.textContent="📍 My location";buildSettings();buildLocations();$("#date").value=todayStr();run();},
-    e=>{b.textContent="📍 My location";
+      S.locName="My location";save();b.textContent="📍 Location";buildSettings();buildLocations();$("#date").value=todayStr();run();},
+    e=>{b.textContent="📍 Location";
       gpsHelp(e.code===1?`<p><b>Location is blocked for this page.</b> A page can't open Firefox settings, so to allow it:</p>
-<ol style="padding-left:20px;margin:6px 0"><li>Tap the <b>shield / lock</b> left of the address bar</li><li><b>Permissions</b> (or Site settings) → <b>Location</b> → <b>Allow</b></li><li>Tap 📍 My location again</li></ol>
+<ol style="padding-left:20px;margin:6px 0"><li>Tap the <b>shield / lock</b> left of the address bar</li><li><b>Permissions</b> (or Site settings) → <b>Location</b> → <b>Allow</b></li><li>Tap 📍 Location again</li></ol>
 <p class="muted" style="font-size:13px">Still blocked? Phone Settings → Apps → Firefox → Permissions → Location.</p>`
         :`<p><b>Couldn't get a position fix</b> (${e.code===3?"timed out":"no position"}). Indoors it can take a while: try again, or near a window.</p>`);},
     {enableHighAccuracy:false,timeout:20000,maximumAge:600000});};
