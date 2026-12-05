@@ -193,7 +193,7 @@ html.phone #settingsView .grid button{min-height:36px}
   </div>
 </div>
 
-<p class="legend muted tableOnly" style="margin:6px 0">Beside each target: the <b>best of your scope + camera pairings</b>, the one that frames it largest while it still fits whole. Sub is the exposure for that pairing, ×count how many fit in the time it is up (east h, or total h when past-meridian targets are included). Transit is when the target crosses the meridian, which is when an equatorial mount flips.</p>
+<p class="legend muted tableOnly" style="margin:6px 0">Beside each target: the <b>best of your scope + camera pairings</b>, the one that frames it largest while it still fits whole. Sub is the exposure for that pairing, ×count how many fit in the time it is up, allowing the gap between subs set in Settings (east h, or total h when past-meridian targets are included). Transit is when the target crosses the meridian, which is when an equatorial mount flips.</p>
 <p class="legend muted cardsOnly" style="margin:6px 0"><span class="badge">scope</span> your best scope and camera (frames it largest while it fits) · <span style="display:inline-block;width:22px;height:4px;background:var(--accent);border-radius:2px;vertical-align:middle"></span> when it's up in the east, across tonight's dark <span id="darkSpan"></span>. Subs: how many fit in the time it is up. Flip: when it crosses the meridian. Tap a target to see its framing.</p>
 <div id="cards"></div>
 <div class="tablewrap"><table>
@@ -251,6 +251,7 @@ html.phone #settingsView .grid button{min-height:36px}
     <p class="muted" style="font-size:12px;margin:4px 0">Listed values are typical, not measured: read noise at unity / HCG gain (ZWO, ToupTek), high-gain mode (QHY) or ISO 800 (Canon, Nikon), and conversion per ADU as saved in your files. Check your maker's chart, then Save as camera. Read noise sets the sub length; conversion is only used to calibrate from a real sub.</p>
     <label>Sky ≥ this × read noise²<select data-k="swamp"><option value="10">10 (read noise adds ~5%)</option><option value="5">5 (~10%)</option><option value="20">20 (~2.5%)</option></select></label>
     <label>Shortest / longest sub (s)<span><input type="number" data-k="minSub" style="width:60px"> <input type="number" data-k="maxSub" style="width:70px"></span></label>
+    <label title="Time lost between subs: download, plus dithering and settling averaged over each sub. Used only to count how many subs fit.">Gap between subs (s)<input type="number" step="1" min="0" data-k="gapSub" style="width:60px"></label>
   </fieldset>
   <fieldset><legend>Filter</legend>
     <label>Filter type I'm using<select id="filterSel"></select></label>
@@ -441,7 +442,7 @@ const DEVICE_TZ=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZon
 const DEFAULTS={lat:null,lon:null,tz:DEVICE_TZ,sqm:21.0,minAlt:20,twilight:-18,
   horizon:[0,0,0,0,0,0,0,0], // N NE E SE S SW W NW
   trains:[{name:"Canon 50 f/4",fl:50,ap:12.5},{name:"Askar 200 f/4",fl:200,ap:50},{name:"FC-100DF f/4.9",fl:490,ap:100},{name:"FC-100DF f/7.7",fl:770,ap:100}],
-  camName:"ZWO ASI2600MC Duo / Pro",rn:1.5,eadu:0.25,swamp:10,minSub:5,maxSub:300,sensorW:23.5,sensorH:15.7,px:3.76,
+  camName:"ZWO ASI2600MC Duo / Pro",rn:1.5,eadu:0.25,swamp:10,minSub:5,maxSub:300,gapSub:5,sensorW:23.5,sensorH:15.7,px:3.76,
   locations:[],
   locName:""};
 const STORE="astroTargets.v1";
@@ -658,7 +659,7 @@ function comboBadge(r){const t=TR[r.best],fp=r.fills[r.best]*100;
   return `<span class="badge combo" title="${escH(tip)}">${escH(t.name)}<small>${escH(camShort(camOf(t).name))}</small></span>`;}
 // sub length on the best train, and how many fit in the window shown
 const winH=r=>fWest.checked?r.totH:r.eastH;
-const nSubs=r=>r.subs[r.best]!=null?Math.floor(winH(r)*3600/r.subs[r.best]):0;
+const nSubs=r=>r.subs[r.best]!=null?Math.floor(winH(r)*3600/(r.subs[r.best]+Math.max(0,S.gapSub??5))):0;
 function trainCol(){
   return {k:"train",h:"Sub × count",v:r=>r.subs[r.best]??9999,f:r=>r.subs[r.best]!=null?`${r.subs[r.best]} s <span class="muted">×${nSubs(r)}</span>`:"–"};}
 
