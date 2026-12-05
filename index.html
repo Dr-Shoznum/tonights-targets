@@ -59,14 +59,38 @@ canvas{width:100%;height:220px;display:block}
 .step input{text-align:center;-moz-appearance:textfield;appearance:textfield}
 .step input::-webkit-inner-spin-button,.step input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .foot{font-size:12px;color:var(--muted);margin-top:16px}
+@media (max-width:640px){
+  main{padding:8px 10px 32px}
+  #topLine{font-size:18px;gap:6px 8px}
+  #topLine #locLabel{font-size:13px;flex-basis:100%;order:1}
+  #topLine #locSel{order:2;flex:1;min-width:0}
+  #topLine > span[style]{display:none}
+  #topLine #openSettings{order:3}
+  #navBar{display:grid;grid-template-columns:auto 1fr auto;gap:6px}
+  #navBar > span{display:none}
+  #navBar #date{min-width:0;width:100%}
+  #navBar #today,#navBar #locHere,#navBar #red,#navBar .donate{grid-column:span 1}
+  #navBar{grid-template-areas:"p d n" "t l l" "r o o"}
+  #prev{grid-area:p}#date{grid-area:d}#next{grid-area:n}#today{grid-area:t}#locHere{grid-area:l}#red{grid-area:r}#donate{grid-area:o;justify-content:center}
+  #filterBar{gap:4px 8px}
+  #filterBar #q{width:100%!important}
+  label.sl{flex-wrap:wrap;width:100%;gap:2px 8px}
+  label.sl .lt{flex-basis:100%}
+  label.sl .slide{flex:1;width:auto;min-width:0}
+  .summary{padding:6px 10px}
+  table{min-width:0}
+  #head th:nth-child(n+2):not(:nth-child(5)):not(:nth-child(7)),#rows td:nth-child(n+2):not(:nth-child(5)):not(:nth-child(7)){display:none}
+  #rows td:first-child,#head th{white-space:normal}
+  th,td{padding:6px 6px}
+}
 </style>
 </head>
 <body>
 <main>
 <div id="mainView">
-<h1 style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">Tonight's Targets <span class="muted" id="locLabel"></span> <select id="locSel" title="Saved locations" style="font-size:14px;font-weight:400"></select><span style="flex:1"></span><button id="openSettings" style="font-size:14px;font-weight:400">⚙ Settings</button></h1>
+<h1 id="topLine" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">Tonight's Targets <span class="muted" id="locLabel"></span> <select id="locSel" title="Saved locations" style="font-size:14px;font-weight:400"></select><span style="flex:1"></span><button id="openSettings" style="font-size:14px;font-weight:400">⚙ Settings</button></h1>
 
-<div class="bar">
+<div class="bar" id="navBar">
   <button id="prev">◀ Night</button>
   <input type="date" id="date">
   <button id="next">Night ▶</button>
@@ -80,7 +104,7 @@ canvas{width:100%;height:220px;display:block}
 <div class="summary" id="summary"></div>
 
 
-<div class="bar">
+<div class="bar" id="filterBar">
   <input type="search" id="q" autocomplete="off" placeholder="Search name or catalogue no." style="width:220px">
   <select id="fType" hidden autocomplete="off">
     <option value="">All types</option><option value="neb">Nebulae (emission, reflection, dark, SNR)</option><option value="pn">Planetary nebulae</option><option value="gx">Galaxies</option><option value="cl">Star clusters</option><option value="field">Wide fields / star clouds</option>
@@ -637,6 +661,7 @@ try{if(localStorage.getItem(STORE+".red"))document.documentElement.setAttribute(
   sel.closest(".bar").before(row);}
 // sliders for the number filters, each kept in step with its number box
 [["#fSmall",0,90,5],["#fMag",4,15,0.5],["#fEast",0,6,0.5]].forEach(([id,mn,mx,st])=>{const inp=$(id),sl=document.createElement("input");
+  {const lb=inp.closest("label");if(lb){lb.classList.add("sl");const t=lb.firstChild;if(t&&t.nodeType===3){const sp=document.createElement("span");sp.className="lt";sp.textContent=t.textContent.trim();lb.replaceChild(sp,t);}}}
   sl.type="range";sl.min=mn;sl.max=mx;sl.step=st;sl.value=inp.value||mx;sl.className="slide";
   inp.parentNode.insertBefore(sl,inp);sl.oninput=()=>{inp.value=sl.value;inp.dispatchEvent(new Event("input"));};
   inp.addEventListener("input",()=>{if(inp.value!=="")sl.value=inp.value;});});
