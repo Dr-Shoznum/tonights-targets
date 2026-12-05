@@ -669,10 +669,11 @@ function moonPhases(fromMs,count){const names=["new moon","first quarter","full 
       if(a<0&&b>=0&&b-a<90){let lo=t,hi=t2;for(let k=0;k<20;k++){const m=(lo+hi)/2;if(n180(elong(m)-T)<0)lo=m;else hi=m;}out.push({name:names[q],ms:hi});}}
     t=t2;e=e2;}
   return out.sort((x,y)=>x.ms-y.ms).slice(0,count);}
-function moonPhaseLine(){const mid=N.t[144],age=elong(mid)/360*29.53,day=new Intl.DateTimeFormat("en-AU",{timeZone:S.tz,weekday:"short",day:"numeric",month:"short"});
+function moonPhaseLine(){const mid=N.t[144];
   const when=ms=>{const d=Math.round((ms-mid)/86400000);return d<=0?"tonight":d===1?"tomorrow":`in ${d} days`;};
-  const next=moonPhases(N.t[0],3).map(p=>`${p.name} ${when(p.ms)} <span class="nw">(${day.format(p.ms)})</span>`);
-  const a=Math.round(age);return `${a===0||a>=29?"New moon":`Moon ${a} day${a===1?"":"s"} past new`} · ${next.join(" · ")}`;}
+  const ps=moonPhases(N.t[0],4),nx=ps[0],nw=ps.find(p=>p.name==="new moon");
+  const out=[`${nx.name} ${when(nx.ms)}`];if(nw&&nw!==nx)out.push(`new moon ${when(nw.ms)}`);
+  return "Next: "+out.join(" · ");}
 // Moon as seen in the sky: lit side on the right when waxing in the north, mirrored in the south
 function moonSVG(k,waxing,south){const r=11,rx=(r*Math.abs(1-2*k)).toFixed(2),flip=(waxing!==south)?"":' transform="scale(-1,1)"';
   const sw=k<0.5?0:1;
