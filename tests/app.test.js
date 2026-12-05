@@ -264,6 +264,22 @@ test("No location: the app asks, shows no targets, and makes no outside request"
   await ctx.close();
 });
 
+test("The page never asks for GPS by itself, only when a location button is tapped", async () => {
+  for (const settings of [SYD, null]) {
+    const ctx = await browser.newContext({ serviceWorkers: "block" });
+    await ctx.addInitScript(() => { window.__geoCalls = 0; const g = navigator.geolocation;
+      for (const f of ["getCurrentPosition", "watchPosition"]) { const o = g[f].bind(g); g[f] = (...a) => { window.__geoCalls++; return o(...a); }; } });
+    await ctx.route("**/*", r => r.request().url().startsWith(base) ? r.continue() : r.abort());
+    if (settings) await ctx.addInitScript(s => localStorage.setItem("astroTargets.v1", s), JSON.stringify(settings));
+    const page = await ctx.newPage();
+    await page.goto(base); await page.waitForFunction(() => typeof run === "function"); await page.waitForTimeout(800);
+    if (settings) await setDate(page, "2026-12-07");
+    await openSettings(page); await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => window.__geoCalls), 0, settings ? "with a location" : "first visit");
+    await ctx.close();
+  }
+});
+
 test("GPS: position rounded to 0.01°, saved on the device only", async () => {
   const { page, ctx } = await open({ settings: null, context: { geolocation: { latitude: -33.87654, longitude: 151.20987 }, permissions: ["geolocation"] } });
   await page.click("#needGps");
