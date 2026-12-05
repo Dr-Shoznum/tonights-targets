@@ -1,0 +1,46 @@
+# Tonight's Targets
+
+A single-page astrophotography target planner. Open `index.html` in a browser; there is nothing to install and it works offline (only the framing pictures need the internet).
+
+For a chosen night and location it lists the deep-sky targets that are east of the meridian, in the order they become available, and for each one:
+
+- **Best train**: your longest focal length that still fits the whole target in one frame.
+- **Sub length**: the shortest exposure where sky noise swamps read noise, so longer subs add almost nothing.
+- **East window, transit and total hours**: when it clears your horizon in astronomical dark, and when it crosses the meridian.
+- **Moon distance and sky brightness** at the middle of its window.
+
+Click a target to see a sky-survey picture of exactly what your camera frames on each train.
+
+## Using it
+
+Open it at **https://dr-shoznum.github.io/tonights-targets/**.
+
+**On your phone:** open that address in Firefox or Chrome and choose **Add to Home screen** (or **Install app**). It then opens full-screen from its own icon and works offline; only the framing pictures need signal. Updates arrive on their own the next time it opens with signal.
+
+**On a computer**, you can also open the downloaded `index.html` directly (`firefox index.html`). Phone browsers don't run a downloaded file properly, so use the address above there.
+
+The first time, open **⚙ Settings** and set your location (or tap **📍 My location**), your horizon, imaging trains and camera.
+
+- **◀ Night / Night ▶ / Tonight** pick the night; everything is recalculated for that date, so targets follow the seasons.
+- **Filters**: type buttons (Nebulae, Galaxies, Clusters, Wide fields…), *Brighter than mag*, *East of meridian for at least* (hours) and *Smallest target* (% of the frame width). Clicking a column heading sorts by it; clicking *Best train · sub* groups targets by train.
+- **⚙ Settings** opens its own page: location (saved locations, or *📍 My location*), horizon obstructions in 8 directions, imaging trains, camera, and sub-length limits.
+- **Red mode** keeps your night vision.
+
+Settings are kept in the browser's local storage, so they stay on that computer and browser.
+
+## Getting accurate sub lengths
+
+Sub lengths depend on your sky brightness (SQM) and your camera's read noise at your gain. Both defaults are estimates. The best fix is **Settings → Calibrate sky from a real sub**: enter one moonless sub's background median and your bias median, and the page sets your SQM from your real data.
+
+## How it works
+
+- Sun, Moon, precession and sky position use standard low-precision formulae (good to a few arcminutes).
+- Sky brightness follows Krisciunas & Schaefer (1991): your SQM, brightened for airmass and for the Moon's phase and distance.
+- The catalogue is about 150 hand-picked southern-sky imaging targets, including Milky Way wide fields for short lenses. Positions and sizes are approximate.
+- Framing pictures come from the CDS hips2fits service (DSS2 colour, or the Mellinger all-sky survey for wide fields), north up and east left. Only the target's coordinates and frame size are sent.
+
+Camera presets hold typical read-noise and conversion figures; check them against your camera maker's gain chart.
+
+## Support
+
+If you find it useful, the **♥ Donate** button in the app goes to PayPal.

@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tonight's Targets</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0d1117">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+:root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--text:#e6edf3;--muted:#8b949e;--accent:#58a6ff;--good:#3fb950;--west:#58a6ff;--warn:#d29922;--bad:#f85149;--hl:#1f2a38;--moon:#c9d1d9}
+html[data-red]{--bg:#000;--panel:#0b0000;--line:#3a0000;--text:#ff4040;--muted:#9a1c1c;--accent:#ff3030;--good:#ff5050;--west:#b02020;--warn:#d03030;--bad:#ff9090;--hl:#1c0000;--moon:#a02020}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1400px;margin:0 auto;padding:12px 16px 40px}
+h1{font-size:20px;margin:4px 0 8px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+input,select,button{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font:inherit}
+input[type=number]{width:80px}
+button{cursor:pointer}
+button:hover{border-color:var(--accent)}
+.summary{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}
+.muted{color:var(--muted)}
+details{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:10px}
+#settingsView{max-width:760px;margin:0 auto}
+#settingsView .grid{grid-template-columns:1fr}
+#settingsView fieldset{background:var(--panel);padding:12px 16px;min-width:0}
+#settingsView label input[type=number],#settingsView label select{flex:0 0 auto}
+#settingsView legend{color:var(--text);font-weight:600}
+fieldset{border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:0}
+legend{color:var(--muted);padding:0 4px}
+label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:4px 0}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;min-width:1050px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{position:sticky;top:0;background:var(--panel);cursor:pointer;user-select:none;font-weight:600}
+th.sorted::after{content:" ▾"}th.sorted.asc::after{content:" ▴"}
+tbody tr{cursor:pointer}
+tbody tr:hover,tbody tr.sel{background:var(--hl)}
+.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.best{font-weight:700;outline:1px solid var(--good);border-radius:4px;padding:1px 4px}
+#chartBox{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0;display:none}
+canvas{width:100%;height:220px;display:block}
+.detail{max-width:520px;margin-top:6px}
+@media (max-width:800px){.detail{grid-template-columns:1fr}}
+.legend span{margin-right:14px}
+.donate{display:inline-flex;align-items:center;min-height:32px;padding:5px 12px;border-radius:6px;background:#ffc439;color:#111;font-weight:600;text-decoration:none}
+.donate[hidden]{display:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chips button{min-height:36px;border-radius:18px;padding:4px 14px}
+.chips button.on{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}
+.slide{width:180px;height:32px;accent-color:var(--accent);vertical-align:middle}
+#fSmall,#fMag,#fEast{width:52px;text-align:center;-moz-appearance:textfield;appearance:textfield}
+#fSmall::-webkit-inner-spin-button,#fMag::-webkit-inner-spin-button,#fEast::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.step{display:inline-flex;align-items:center;gap:4px}
+.step button{min-width:40px;min-height:40px;font-size:20px;line-height:1;padding:0 8px}
+.step input{text-align:center;-moz-appearance:textfield;appearance:textfield}
+.step input::-webkit-inner-spin-button,.step input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.foot{font-size:12px;color:var(--muted);margin-top:16px}
+</style>
+</head>
+<body>
+<main>
+<div id="mainView">
+<h1 style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">Tonight's Targets <span class="muted" id="locLabel"></span> <select id="locSel" title="Saved locations" style="font-size:14px;font-weight:400"></select></h1>
+
+<div class="bar">
+  <button id="prev">◀ Night</button>
+  <input type="date" id="date">
+  <button id="next">Night ▶</button>
+  <button id="today">Tonight</button>
+  <button id="locHere" title="Use this device's location">📍 My location</button>
+  <span style="flex:1"></span>
+  <button id="openSettings">⚙ Settings</button>
+  <button id="red">Red mode</button>
+  <a id="donate" class="donate" href="#" target="_blank" rel="noopener" hidden>♥ Donate</a>
+</div>
+
+<div class="summary" id="summary"></div>
+
+
+<div class="bar">
+  <input type="search" id="q" placeholder="Search name or catalogue no." style="width:220px">
+  <select id="fType" hidden>
+    <option value="">All types</option><option value="neb">Nebulae (emission, reflection, dark, SNR)</option><option value="pn">Planetary nebulae</option><option value="gx">Galaxies</option><option value="cl">Star clusters</option><option value="field">Wide fields / star clouds</option>
+  </select>
+  <select id="fTrain" hidden><option value="">Any train</option></select>
+  <label style="margin:0" title="Hide targets fainter than this magnitude. Leave empty for no limit. Objects with no listed magnitude (most nebulae) are always shown.">Brighter than mag <input type="number" id="fMag" step="0.5" min="0" placeholder="any" style="width:64px"></label>
+  <label style="margin:0">East of meridian for at least <input type="number" id="fEast" step="0.5" min="0" value="1" style="width:60px"> h</label>
+  <label style="margin:0"><input type="checkbox" id="fWest"> include targets already past the meridian</label>
+  <label style="margin:0" title="How much of the frame width a target must fill to be listed (and to count as a good fit for a train). 15% keeps targets big enough to crop to a good image; raise it for frame-filling targets only. Set 0 to show everything.">Smallest target <input type="number" id="fSmall" min="0" max="90" step="5" style="width:60px"> % of frame</label>
+</div>
+
+<div id="chartBox">
+  <div style="display:flex;align-items:center;gap:8px">
+    <div id="chartTitle" style="font-weight:600;flex:1"></div>
+    <button id="chartClose" title="Close (or click the target again)">✕ Close</button>
+  </div>
+  <div class="detail">
+    <div id="framing">
+      <div class="bar" id="frameBtns" style="margin:4px 0"></div>
+      <div style="position:relative">
+        <img id="preview" alt="" style="width:100%;display:block;border-radius:6px;background:#000;aspect-ratio:3/2">
+        <div id="previewMsg" class="muted" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center"></div>
+      </div>
+      <div class="muted" id="previewCap" style="font-size:12px;margin-top:4px"></div>
+    </div>
+  </div>
+</div>
+
+<p class="legend muted" style="margin:6px 0"><b>Best train</b> = your longest focal length that fits the whole target. Click its heading to group targets by train.</p>
+<div class="tablewrap"><table>
+<thead><tr id="head"></tr></thead>
+<tbody id="rows"></tbody>
+</table></div>
+<p class="muted" id="count"></p>
+
+<p class="foot muted" style="font-size:12px;margin-top:16px">Sub length: the shortest exposure where sky noise swamps read noise; calibrate it from a real sub in Settings.</p>
+</div>
+<section id="settingsView" hidden>
+<div class="bar" style="margin-top:4px"><button id="back">← Back to targets</button></div>
+<h1>Settings</h1>
+<div class="grid">
+  <fieldset><legend>Location</legend>
+    <label>Latitude (° , S negative)<input type="number" step="0.01" data-k="lat"></label>
+    <label>Longitude (° , E positive)<input type="number" step="0.01" data-k="lon"></label>
+    <label>Time zone<input type="text" data-k="tz" style="width:170px"></label>
+    <label>Sky SQM (mag/arcsec², moonless zenith)<input type="number" step="0.05" data-k="sqm"></label>
+    <div style="margin-top:6px"><button id="locSave">Save as location…</button> <button id="locDel">Delete selected location</button></div>
+    <p class="muted" style="font-size:12px;margin:4px 0 0">A saved location keeps its coordinates, time zone, SQM and horizon.</p>
+  </fieldset>
+  <fieldset><legend>Horizon (obstructed up to this altitude °)</legend>
+    <div id="horizonInputs" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px"></div>
+    <label>Minimum altitude anywhere (°)<input type="number" step="1" data-k="minAlt"></label>
+    <label>Dark when sun below (°)<select data-k="twilight"><option value="-18">-18 astronomical</option><option value="-15">-15</option><option value="-12">-12 nautical</option></select></label>
+  </fieldset>
+  <fieldset><legend>Imaging trains (<span id="camLegend"></span>)</legend>
+    <div id="trainInputs"></div>
+  </fieldset>
+  <fieldset><legend>Camera</legend>
+    <label>Camera<select id="camSel"></select></label>
+    <label>Sensor width × height (mm)<span><input type="number" step="0.1" data-k="sensorW" style="width:64px"> × <input type="number" step="0.1" data-k="sensorH" style="width:64px"></span></label>
+    <label>Pixel size (µm)<input type="number" step="0.01" data-k="px"></label>
+    <label>Read noise at your gain (e⁻)<input type="number" step="0.05" data-k="rn"></label>
+    <label>Conversion at your gain (e⁻/ADU)<input type="number" step="0.01" data-k="eadu"></label>
+    <div style="margin:6px 0"><button id="camSave">Save as camera…</button> <button id="camDel">Delete selected camera</button></div>
+    <p class="muted" style="font-size:12px;margin:4px 0">Listed values are typical at unity / HCG gain (ZWO) or ISO 800 (DSLR): check your maker's chart. Read noise sets the sub length; conversion is only used to calibrate from a real sub.</p>
+    <label>Sky ≥ this × read noise²<select data-k="swamp"><option value="10">10 (read noise adds ~5%)</option><option value="5">5 (~10%)</option><option value="20">20 (~2.5%)</option></select></label>
+    <label>Shortest / longest sub (s)<span><input type="number" data-k="minSub" style="width:60px"> <input type="number" data-k="maxSub" style="width:70px"></span></label>
+  </fieldset>
+  <fieldset><legend>Calibrate sky from a real sub (moonless)</legend>
+    <label>Train<select id="calTrain"></select></label>
+    <label>Exposure (s)<input type="number" id="calExp" value="120"></label>
+    <label>Background median (ADU)<input type="number" id="calBg"></label>
+    <label>Bias / dark median (ADU)<input type="number" id="calBias"></label>
+    <label>Altitude of the field (°)<input type="number" id="calAlt" value="60"></label>
+    <button id="calGo">Set SQM from this sub</button> <span id="calOut" class="muted"></span>
+  </fieldset>
+</div>
+<p class="muted" style="margin:8px 0 0">Settings are kept in this browser. <button id="reset">Reset to defaults</button></p>
+</section>
+</main>
+
+<script>
+// ---------- catalogue: [id, name, type, RA hours J2000, Dec deg, major ', minor ', mag] ----------
+const CAT = [
+["NGC 3372","Carina Nebula","EN",10.752,-59.87,120,120,1.0],
+["NGC 3372 core","Eta Carinae & Keyhole","EN",10.750,-59.68,25,25,1.0],
+["NGC 3324","Gabriela Mistral Nebula","EN",10.622,-58.63,16,14,6.7],
+["IC 2944","Running Chicken Nebula","EN",11.620,-63.20,75,45,4.5],
+["NGC 3576","Statue of Liberty Nebula","EN",11.197,-61.30,25,20,8],
+["NGC 2070","Tarantula Nebula","EN",5.645,-69.10,40,25,5],
+["NGC 2014","Cosmic Reef (LMC)","EN",5.539,-67.68,10,8,8],
+["NGC 1763","N11 (LMC)","EN",4.947,-66.40,10,6,9],
+["NGC 346","NGC 346 (SMC)","EN",0.988,-72.17,5,5,10.3],
+["LMC","Large Magellanic Cloud","GX",5.393,-69.76,650,550,0.9],
+["SMC","Small Magellanic Cloud","GX",0.878,-72.83,320,185,2.7],
+["NGC 6188","Fighting Dragons of Ara","EN",16.668,-48.78,40,30,8],
+["NGC 6164","Dragon's Egg","EN",16.565,-48.07,12,8,6.7],
+["NGC 6334","Cat's Paw Nebula","EN",17.347,-35.95,40,30,7],
+["NGC 6357","War and Peace / Lobster Nebula","EN",17.412,-34.20,50,40,9],
+["M8","Lagoon Nebula","EN",18.060,-24.38,90,40,6],
+["M20","Trifid Nebula","EN",18.040,-23.03,28,28,6.3],
+["M17","Omega / Swan Nebula","EN",18.347,-16.18,46,37,6],
+["M16","Eagle Nebula","EN",18.313,-13.82,35,28,6],
+["M42","Orion Nebula","EN",5.588,-5.39,85,60,4],
+["NGC 1977","Running Man Nebula","RN",5.588,-4.82,20,10,7],
+["IC 434","Horsehead & Flame Nebulae","EN",5.690,-2.20,90,60,7.3],
+["M78","M78 reflection nebula","RN",5.779,0.05,8,6,8.3],
+["Sh2-276","Barnard's Loop","EN",5.550,-2.00,600,300,5],
+["Orion","Orion's Belt & Sword","EN",5.600,-3.50,240,180,2],
+["IC 2118","Witch Head Nebula","RN",5.115,-7.22,180,60,13],
+["NGC 2237","Rosette Nebula","EN",6.550,5.00,80,60,9],
+["NGC 2264","Cone / Christmas Tree","EN",6.683,9.88,60,30,3.9],
+["NGC 2174","Monkey Head Nebula","EN",6.162,20.50,40,30,6.8],
+["IC 2177","Seagull Nebula","EN",7.070,-10.60,120,40,6],
+["NGC 2359","Thor's Helmet","EN",7.308,-13.22,10,8,11.5],
+["Sh2-308","Dolphin Nebula","EN",6.900,-23.93,40,40,11],
+["NGC 2467","Skull & Crossbones Nebula","EN",7.872,-26.40,16,13,7.1],
+["Gum","Gum Nebula","EN",8.500,-43.00,2160,2160,5],
+["Vela SNR","Vela Supernova Remnant","SNR",8.583,-45.20,480,480,8],
+["NGC 2736","Pencil Nebula","SNR",9.005,-45.90,30,7,12],
+["IC 2220","Toby Jug Nebula","RN",7.947,-59.12,5,3,8],
+["IC 4628","Prawn Nebula","EN",16.950,-40.33,90,60,7],
+["IC 4592","Blue Horsehead Nebula","RN",16.200,-19.47,150,60,4],
+["IC 4604","Rho Ophiuchi Cloud Complex","RN",16.427,-23.45,300,240,4.6],
+["B78","Pipe Nebula","DN",17.550,-25.70,420,300,99],
+["B142","Barnard's E","DN",19.680,10.95,60,40,99],
+["Coalsack","Coalsack Nebula","DN",12.840,-62.50,420,300,99],
+["Doodad","Dark Doodad","DN",12.420,-71.50,180,10,99],
+["NGC 6726","Corona Australis Nebula","RN",19.028,-36.88,60,40,7],
+["NGC 5367","NGC 5367 cometary globule","RN",13.962,-39.97,4,4,11],
+["M1","Crab Nebula","SNR",5.575,22.01,6,4,8.4],
+["IC 405","Flaming Star Nebula","EN",5.270,34.27,37,19,6],
+["IC 410","Tadpoles Nebula","EN",5.377,33.42,40,40,7.5],
+["NGC 1499","California Nebula","EN",4.012,36.62,145,40,5],
+["NGC 7293","Helix Nebula","PN",22.494,-20.84,25,20,7.6],
+["NGC 246","Skull Nebula","PN",0.784,-11.87,4,3.5,10.9],
+["M27","Dumbbell Nebula","PN",19.993,22.72,8,6,7.5],
+["NGC 3132","Eight-Burst Nebula","PN",10.117,-40.43,1.5,1,9.9],
+["NGC 5189","Spiral Planetary Nebula","PN",13.559,-65.97,2.6,1.5,10.3],
+["NGC 6302","Bug Nebula","PN",17.229,-37.10,1.5,0.5,9.6],
+["M83","Southern Pinwheel Galaxy","GX",13.617,-29.87,13,12,7.5],
+["NGC 5128","Centaurus A","GX",13.425,-43.02,26,20,6.8],
+["NGC 253","Sculptor Galaxy","GX",0.793,-25.29,27,7,7.1],
+["NGC 300","NGC 300","GX",0.915,-37.68,22,15,8.1],
+["NGC 55","NGC 55","GX",0.248,-39.18,32,6,7.9],
+["NGC 7793","NGC 7793","GX",23.964,-32.59,9,6,9.1],
+["NGC 247","Needle's Eye Galaxy","GX",0.786,-20.76,21,6,9.1],
+["NGC 1365","Great Barred Spiral","GX",3.560,-36.14,12,6,9.6],
+["NGC 1316","Fornax A","GX",3.378,-37.21,12,8,8.5],
+["NGC 1399","Fornax Cluster core","GXG",3.642,-35.45,60,60,9.6],
+["NGC 1097","NGC 1097","GX",2.772,-30.27,9,6,9.5],
+["NGC 1300","NGC 1300","GX",3.328,-19.41,6,4,10.4],
+["NGC 1532","NGC 1532 / 1531","GX",4.201,-32.87,12,3,9.9],
+["NGC 1566","Spanish Dancer Galaxy","GX",4.333,-54.94,8,6,9.7],
+["NGC 2442","Meathook Galaxy","GX",7.607,-69.53,6,5,10.4],
+["NGC 2997","NGC 2997","GX",9.761,-31.19,9,7,10],
+["NGC 3621","NGC 3621","GX",11.304,-32.81,12,7,9.4],
+["NGC 4945","NGC 4945","GX",13.091,-49.47,20,4,8.4],
+["NGC 6744","NGC 6744","GX",19.163,-63.86,20,13,8.6],
+["NGC 6822","Barnard's Galaxy","GX",19.749,-14.80,15,14,8.8],
+["NGC 7424","Grand Spiral Galaxy","GX",22.955,-41.07,9,8,10.5],
+["NGC 4038","Antennae Galaxies","GX",12.031,-18.87,5,3,10.3],
+["M104","Sombrero Galaxy","GX",12.666,-11.62,9,4,8],
+["NGC 3115","Spindle Galaxy","GX",10.087,-7.72,7,3,8.9],
+["M77","Cetus A","GX",2.711,-0.01,7,6,8.9],
+["M33","Triangulum Galaxy","GX",1.564,30.66,70,42,5.7],
+["M64","Black Eye Galaxy","GX",12.946,21.68,10,5,8.5],
+["NGC 2903","NGC 2903","GX",9.536,21.50,13,6,9],
+["Leo Triplet","Leo Triplet (M65, M66, NGC 3628)","GXG",11.320,13.08,40,30,9],
+["Markarian","Markarian's Chain","GXG",12.450,13.10,90,60,9],
+["NGC 5139","Omega Centauri","GC",13.446,-47.48,36,36,3.7],
+["NGC 104","47 Tucanae","GC",0.401,-72.08,31,31,4.1],
+["NGC 6752","NGC 6752","GC",19.181,-59.98,20,20,5.4],
+["NGC 6397","NGC 6397","GC",17.678,-53.67,26,26,5.7],
+["NGC 362","NGC 362","GC",1.054,-70.85,13,13,6.4],
+["NGC 2808","NGC 2808","GC",9.200,-64.86,14,14,6.2],
+["NGC 3201","NGC 3201","GC",10.293,-46.41,20,20,6.8],
+["NGC 1851","NGC 1851","GC",5.235,-40.05,11,11,7.1],
+["NGC 6541","NGC 6541","GC",18.134,-43.71,15,15,6.3],
+["M22","M22","GC",18.607,-23.90,32,32,5.1],
+["M4","M4","GC",16.393,-26.53,36,36,5.6],
+["M55","M55","GC",19.667,-30.96,19,19,6.3],
+["M62","M62","GC",17.020,-30.11,15,15,6.5],
+["M10","M10","GC",16.952,-4.10,20,20,6.6],
+["M79","M79","GC",5.403,-24.52,9.6,9.6,7.7],
+["M2","M2","GC",21.558,-0.82,16,16,6.5],
+["M15","M15","GC",21.500,12.17,18,18,6.2],
+["M5","M5","GC",15.309,2.08,23,23,5.6],
+["NGC 3532","Wishing Well Cluster","OC",11.094,-58.73,55,55,3],
+["NGC 4755","Jewel Box","OC",12.895,-60.37,10,10,4.2],
+["IC 2602","Southern Pleiades","OC",10.716,-64.40,50,50,1.9],
+["NGC 3766","Pearl Cluster","OC",11.602,-61.62,12,12,5.3],
+["NGC 2516","Southern Beehive","OC",7.968,-60.87,30,30,3.8],
+["NGC 2547","NGC 2547","OC",8.178,-49.27,20,20,4.7],
+["NGC 2451","NGC 2451","OC",7.757,-37.97,45,45,2.8],
+["NGC 2477","NGC 2477","OC",7.872,-38.53,27,27,5.8],
+["NGC 6231","Table of Scorpius","OC",16.903,-41.80,15,15,2.6],
+["NGC 6067","NGC 6067","OC",16.220,-54.22,13,13,5.6],
+["M7","Ptolemy Cluster","OC",17.898,-34.79,80,80,3.3],
+["M6","Butterfly Cluster","OC",17.672,-32.25,25,25,4.2],
+["M41","M41","OC",6.767,-20.74,38,38,4.5],
+["M46","M46 (with NGC 2438)","OC",7.697,-14.82,27,27,6.1],
+["M47","M47","OC",7.610,-14.48,30,30,4.4],
+["M11","Wild Duck Cluster","OC",18.851,-6.27,14,14,5.8],
+["M35","M35","OC",6.148,24.33,28,28,5.3],
+["M45","Pleiades","OC",3.783,24.12,110,110,1.6],
+["M44","Beehive Cluster","OC",8.668,19.67,95,95,3.7],
+["M24","Sagittarius Star Cloud","SC",18.282,-18.55,90,60,4.6],
+["Gal. Centre","Galactic Centre region","SC",17.761,-29.00,600,400,3],
+["M48","M48","OC",8.229,-5.75,28,28,5.8],
+["M67","M67","OC",8.856,11.81,33,33,6.9],
+["M23","M23","OC",17.951,-18.99,17,17,5.5],
+["M3","M3","GC",13.703,28.38,16,16,6.4],
+["M13","Hercules Globular Cluster","GC",16.695,36.46,17,17,5.8],
+["IC 2391","Omicron Velorum Cluster","OC",8.676,-53.04,29,29,2.5],
+["NGC 4565","Needle Galaxy","GX",12.606,25.99,17,3,10.9],
+["IC 443","Jellyfish Nebula","SNR",6.277,22.53,50,40,12],
+["NGC 6960","Veil Nebula complex","SNR",20.850,31.00,180,160,7],
+["NGC 6992","Eastern Veil Nebula","SNR",20.939,31.74,60,8,7],
+["NGC 6888","Crescent Nebula","EN",20.202,38.36,20,10,7.4],
+["WF Orion","Orion constellation wide field","WF",5.600,-2.00,900,720,99],
+["WF Magellanic","Magellanic Clouds together","WF",3.000,-74.00,1300,600,99],
+["WF Crux-Carina","Crux, Coalsack & Carina Milky Way","WF",11.500,-61.00,1200,600,99],
+["WF Vela","Vela & Gum region","WF",8.600,-44.00,1200,900,99],
+["WF Taurus","Pleiades & Hyades","WF",4.100,20.00,900,400,99],
+["WF Sagittarius","Sagittarius Milky Way (M8, M24, M17)","WF",18.200,-20.00,900,600,99],
+["WF Scorpius","Scorpius tail (NGC 6231 to M7)","WF",17.400,-38.00,900,500,99],
+["WF Rho Oph","Rho Ophiuchi & Antares wide field","WF",16.400,-24.50,600,450,99],
+["WF Core","Galactic core wide field","WF",17.800,-28.00,1500,900,99],
+["WF Monoceros","Rosette & Cone (Monoceros)","WF",6.600,7.00,400,300,99],
+["WF Canis Major","Sirius & Seagull Nebula","WF",7.000,-13.00,500,300,99],
+];
+const TYPE_NAME={EN:"Emission neb.",RN:"Reflection neb.",DN:"Dark neb.",SNR:"Supernova rem.",PN:"Planetary neb.",GX:"Galaxy",GXG:"Galaxy group",GC:"Globular",OC:"Open cluster",SC:"Star cloud",WF:"Wide field"};
+const TYPE_GROUP={EN:"neb",RN:"neb",DN:"neb",SNR:"neb",PN:"pn",GX:"gx",GXG:"gx",GC:"cl",OC:"cl",SC:"field",WF:"field"};
+
+// ---------- settings ----------
+const DEFAULTS={lat:-33.87,lon:151.21,tz:"Australia/Sydney",sqm:21.0,minAlt:20,twilight:-18,
+  horizon:[0,0,0,0,0,0,0,0], // N NE E SE S SW W NW
+  trains:[{name:"Canon 50 f/4",fl:50,ap:12.5},{name:"Askar 200 f/4",fl:200,ap:50},{name:"FC-100DF f/4.9",fl:490,ap:100},{name:"FC-100DF f/7.7",fl:770,ap:100}],
+  camName:"ZWO ASI2600MC Duo / Pro",rn:1.5,eadu:0.25,swamp:10,minSub:5,maxSub:300,sensorW:23.5,sensorH:15.7,px:3.76,
+  locations:[{name:"Sydney (example)",lat:-33.87,lon:151.21,tz:"Australia/Sydney",sqm:21.0,horizon:[0,0,0,0,0,0,0,0]}],
+  locName:"Sydney (example)"};
+const STORE="astroTargets.v1";
+let S=JSON.parse(JSON.stringify(DEFAULTS));
+try{const raw=localStorage.getItem(STORE);if(raw)S=Object.assign(S,JSON.parse(raw));}catch(e){}
+// one-off: add the Canon 50 mm wide-field train to settings saved before it existed
+if(!S.addedCanon50){if(!S.trains.some(t=>t.fl===50))S.trains.unshift({name:"Canon 50 f/4",fl:50,ap:12.5});S.addedCanon50=true;save();}
+function save(){try{localStorage.setItem(STORE,JSON.stringify(S));}catch(e){}}
+
+// ---------- astronomy ----------
+const DEG=Math.PI/180,RAD=180/Math.PI;
+const sin=x=>Math.sin(x*DEG),cos=x=>Math.cos(x*DEG);
+const asin=x=>Math.asin(Math.max(-1,Math.min(1,x)))*RAD;
+const acos=x=>Math.acos(Math.max(-1,Math.min(1,x)))*RAD;
+const atan2=(y,x)=>Math.atan2(y,x)*RAD;
+const n360=a=>((a%360)+360)%360;
+const n180=a=>{a=n360(a);return a>180?a-360:a;};
+const jdOf=ms=>ms/86400000+2440587.5;
+function gmst(jd){const d=jd-2451545,T=d/36525;return n360(280.46061837+360.98564736629*d+0.000387933*T*T-T*T*T/38710000);}
+function sunPos(jd){const n=jd-2451545,L=n360(280.460+0.9856474*n),g=n360(357.528+0.9856003*n);
+  const lam=L+1.915*sin(g)+0.020*sin(2*g),eps=23.439-0.0000004*n;
+  return{ra:n360(atan2(cos(eps)*sin(lam),cos(lam))),dec:asin(sin(eps)*sin(lam)),lam};}
+function moonPos(jd){const T=(jd-2451545)/36525;
+  const lam=n360(218.32+481267.881*T+6.29*sin(134.9+477198.85*T)-1.27*sin(259.2-413335.38*T)+0.66*sin(235.7+890534.23*T)+0.21*sin(269.9+954397.70*T)-0.19*sin(357.5+35999.05*T)-0.11*sin(186.6+966404.05*T));
+  const bet=5.13*sin(93.3+483202.03*T)+0.28*sin(228.2+960400.87*T)-0.28*sin(318.3+6003.18*T)-0.17*sin(217.6-407332.20*T);
+  const par=0.9508+0.0518*cos(134.9+477198.85*T)+0.0095*cos(259.2-413335.38*T)+0.0078*cos(235.7+890534.23*T)+0.0028*cos(269.9+954397.70*T);
+  const eps=23.439-0.013*T;
+  const x=cos(bet)*cos(lam),y=cos(eps)*cos(bet)*sin(lam)-sin(eps)*sin(bet),z=sin(eps)*cos(bet)*sin(lam)+cos(eps)*sin(bet);
+  return{ra:n360(atan2(y,x)),dec:asin(z),lam,bet,par};}
+function altAz(ha,dec,lat){const alt=asin(sin(lat)*sin(dec)+cos(lat)*cos(dec)*cos(ha));
+  const az=n360(atan2(-cos(dec)*sin(ha),sin(dec)*cos(lat)-cos(dec)*sin(lat)*cos(ha)));return{alt,az};}
+function precess(ra,dec,jd){const T=(jd-2451545)/36525;
+  const ze=(2306.2181*T+0.30188*T*T+0.017998*T**3)/3600,z=(2306.2181*T+1.09468*T*T+0.018203*T**3)/3600,th=(2004.3109*T-0.42665*T*T-0.041833*T**3)/3600;
+  const A=cos(dec)*sin(ra+ze),B=cos(th)*cos(dec)*cos(ra+ze)-sin(th)*sin(dec),C=sin(th)*cos(dec)*cos(ra+ze)+cos(th)*sin(dec);
+  return{ra:n360(atan2(A,B)+z),dec:asin(C)};}
+const angSep=(r1,d1,r2,d2)=>acos(sin(d1)*sin(d2)+cos(d1)*cos(d2)*cos(r1-r2));
+function horizonAt(az){const h=S.horizon,x=n360(az)/45,i=Math.floor(x)%8,f=x-Math.floor(x);return h[i]*(1-f)+h[(i+1)%8]*f;}
+
+// sky brightness, Krisciunas & Schaefer (1991), V band
+const airmass=z=>1/Math.sqrt(1-0.96*Math.pow(sin(Math.min(z,89)),2));
+function skyMag(alt,moonAlt,moonSep,phaseAng,sqm){const k=0.172,Z=90-Math.max(alt,1),X=airmass(Z);
+  const B0=34.08*Math.exp(20.7233-0.92104*sqm);let B=B0*Math.pow(10,-0.4*k*(X-1))*X;
+  if(moonAlt>0){const a=Math.abs(phaseAng),I=Math.pow(10,-0.4*(3.84+0.026*a+4e-9*a**4)),r=Math.max(moonSep,10);
+    const f=Math.pow(10,5.36)*(1.06+cos(r)**2)+Math.pow(10,6.15-r/40);
+    B+=f*I*Math.pow(10,-0.4*k*airmass(90-moonAlt))*(1-Math.pow(10,-0.4*k*X));}
+  return(20.7233-Math.log(B/34.08))/0.92104;}
+function zenithSqmFrom(skyV,alt){const k=0.172,X=airmass(90-alt);const B=34.08*Math.exp(20.7233-0.92104*skyV);
+  const B0=B/(Math.pow(10,-0.4*k*(X-1))*X);return(20.7233-Math.log(B0/34.08))/0.92104;}
+
+// camera / optics. K: e-/s/m² per pixel from a mag-0 sky (~100 nm Bayer band × QE 0.8 × optics 0.9)
+const K0=7.3e9;
+const pixScale=t=>206.265*S.px/t.fl;
+const apArea=t=>Math.PI*Math.pow(t.ap/2000,2);
+const skyRate=(t,V)=>K0*Math.pow(10,-0.4*V)*pixScale(t)**2*apArea(t);
+const fov=t=>({w:2*Math.atan(S.sensorW/2/t.fl)*RAD,h:2*Math.atan(S.sensorH/2/t.fl)*RAD});
+const NICE=[5,10,15,20,30,45,60,90,120,150,180,240,300,360,420,480,600,900,1200];
+function subFor(t,V){let s=S.swamp*S.rn*S.rn/skyRate(t,V);s=Math.min(Math.max(s,S.minSub),S.maxSub);
+  let best=NICE[0];for(const n of NICE){if(n<=s)best=n;}return Math.max(best,S.minSub);}
+
+// ---------- the night ----------
+const STEP=5,NS=289;
+let N=null;
+function fmtTime(ms){return new Intl.DateTimeFormat("en-AU",{timeZone:S.tz,hour:"2-digit",minute:"2-digit",hour12:false}).format(ms);}
+function computeNight(dateStr){const[y,m,d]=dateStr.split("-").map(Number);
+  const t0=Date.UTC(y,m-1,d,12)-S.lon/15*3600000;
+  const R={t:[],lst:[],sunAlt:[],mAlt:[],mRa:[],mDec:[],mPhase:[],dark:[]};
+  for(let i=0;i<NS;i++){const ms=t0+i*STEP*60000,jd=jdOf(ms),lst=n360(gmst(jd)+S.lon);
+    const s=sunPos(jd),sa=altAz(lst-s.ra,s.dec,S.lat).alt;
+    const mo=moonPos(jd);let ma=altAz(lst-mo.ra,mo.dec,S.lat).alt;ma-=mo.par*cos(ma);
+    const elong=acos(cos(mo.bet)*cos(mo.lam-s.lam));
+    R.t.push(ms);R.lst.push(lst);R.sunAlt.push(sa);R.mAlt.push(ma);R.mRa.push(mo.ra);R.mDec.push(mo.dec);R.mPhase.push(180-elong);
+    R.dark.push(sa<S.twilight);}
+  R.jdMid=jdOf(R.t[144]);
+  R.ds=R.dark.indexOf(true);R.de=R.dark.lastIndexOf(true);
+  return R;}
+
+function track(o){const p=precess(o[3]*15,o[4],N.jdMid),pts=[];
+  for(let i=0;i<NS;i++){const ha=n180(N.lst[i]-p.ra),{alt,az}=altAz(ha,p.dec,S.lat);
+    const hz=Math.max(horizonAt(az),S.minAlt);pts.push({ha,alt,az,hz,ok:N.dark[i]&&alt>=hz});}
+  return{p,pts};}
+
+function analyse(o){const{p,pts}=track(o);let east=[],all=[],transit=-1,maxAlt=-90;
+  for(let i=0;i<NS;i++){const q=pts[i];if(q.ok){all.push(i);if(q.ha<0)east.push(i);if(q.alt>maxAlt)maxAlt=q.alt;}
+    if(i>0&&pts[i-1].ha<0&&q.ha>=0&&transit<0)transit=i;}
+  const win=(fWest.checked?all:east);const mid=win.length?win[Math.floor(win.length/2)]:-1;
+  const r={o,p,eastH:east.length*STEP/60,totH:all.length*STEP/60,eStart:east[0],eEnd:east[east.length-1],
+    transit,transitAlt:90-Math.abs(S.lat-p.dec),maxAlt,mid,moonSep:null,skyV:null,subs:[],fills:[],best:-1,mosaic:false};
+  if(mid>=0){r.moonSep=angSep(p.ra,p.dec,N.mRa[mid],N.mDec[mid]);
+    r.skyV=skyMag(pts[mid].alt,N.mAlt[mid],r.moonSep,N.mPhase[mid],S.sqm);
+    r.subs=S.trains.map(t=>subFor(t,r.skyV));}
+  const maj=o[5]/60,mn=o[6]/60;
+  r.fits=[];
+  S.trains.forEach((t,i)=>{const f=fov(t);r.fills[i]=maj/f.w;r.fits[i]=maj<=0.9*f.w&&mn<=0.9*f.h;
+    if(maj<=0.9*f.w&&mn<=0.9*f.h&&(r.best<0||t.fl>S.trains[r.best].fl))r.best=i;});
+  if(r.best<0){r.mosaic=true;r.best=S.trains.reduce((b,t,i)=>t.fl<S.trains[b].fl?i:b,0);}
+  return r;}
+
+// ---------- UI ----------
+const $=s=>document.querySelector(s);
+const fWest=$("#fWest");
+let sortKey="eStart",sortAsc=true,selected=null,results=[];
+function todayStr(){const now=new Date();const parts=new Intl.DateTimeFormat("en-CA",{timeZone:S.tz,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",hour12:false}).formatToParts(now);
+  const g=k=>parts.find(p=>p.type===k).value;let d=new Date(Date.UTC(+g("year"),+g("month")-1,+g("day")));
+  if(+g("hour")<12)d=new Date(d-86400000);return d.toISOString().slice(0,10);}
+function shiftDate(n){const d=new Date($("#date").value+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+n);$("#date").value=d.toISOString().slice(0,10);run();}
+
+function buildSettings(){document.querySelectorAll("[data-k]").forEach(el=>{el.value=S[el.dataset.k];
+  el.onchange=()=>{const k=el.dataset.k;S[k]=(k==="tz")?el.value.trim():parseFloat(el.value);
+    const l=S.locations.find(x=>x.name===S.locName);if(l&&LOC_KEYS.includes(k))l[k]=S[k];
+    const cm=S.cameras.find(x=>x.name===S.camName);if(cm&&CAM_KEYS.includes(k))cm[k]=S[k];
+    save();if(CAM_KEYS.includes(k))buildSettings();run();};});
+  buildLocations();buildCameras();
+  const dirs=["N","NE","E","SE","S","SW","W","NW"];$("#horizonInputs").innerHTML="";
+  dirs.forEach((d,i)=>{const l=document.createElement("label");l.style.margin="0";l.innerHTML=`${d}<input type="number" style="width:52px" value="${S.horizon[i]}">`;
+    l.querySelector("input").onchange=e=>{S.horizon[i]=parseFloat(e.target.value)||0;
+      const lo=S.locations.find(x=>x.name===S.locName);if(lo)lo.horizon=[...S.horizon];save();run();};$("#horizonInputs").appendChild(l);});
+  $("#trainInputs").innerHTML="";
+  S.trains.forEach((t,i)=>{const d=document.createElement("div");d.style.margin="6px 0";
+    d.innerHTML=`<input type="text" style="width:130px" value="${t.name}"> FL <input type="number" style="width:60px" value="${t.fl}"> mm, aperture <input type="number" style="width:68px" step="0.5" value="${t.ap}"> mm <button title="Remove this train">✕</button>
+      <div class="muted" style="font-size:12px"></div>`;
+    const[nm,fl,ap]=d.querySelectorAll("input");
+    const upd=()=>{t.name=nm.value;t.fl=parseFloat(fl.value)||t.fl;t.ap=parseFloat(ap.value)||t.ap;const f=fov(t);
+      d.querySelector(".muted").textContent=`f/${(t.fl/t.ap).toFixed(1)} · ${pixScale(t).toFixed(2)}″/px · ${f.w.toFixed(2)}° × ${f.h.toFixed(2)}°`;};
+    upd();[nm,fl,ap].forEach(x=>x.onchange=()=>{upd();save();buildFilters();run();});
+    d.querySelector("button").onclick=()=>{if(S.trains.length<2||!confirm(`Remove ${t.name}?`))return;S.trains.splice(i,1);$("#fTrain").value="";save();buildSettings();run();};
+    $("#trainInputs").appendChild(d);});
+  const add=document.createElement("button");add.textContent="+ Add train";
+  add.onclick=()=>{S.trains.push({name:"New train",fl:300,ap:60});save();buildSettings();run();};$("#trainInputs").appendChild(add);
+  buildFilters();}
+function buildFilters(){const cur=$("#fTrain").value;$("#fTrain").innerHTML='<option value="">Any train</option>'+S.trains.map((t,i)=>`<option value="${i}">Good fit at ${t.fl} mm</option>`).join("");$("#fTrain").value=cur;
+  $("#calTrain").innerHTML=S.trains.map((t,i)=>`<option value="${i}">${t.name}</option>`).join("");}
+
+const COLS=[
+ {k:"name",h:"Target",v:r=>r.o[0]+" "+r.o[1],f:r=>`<b>${r.o[1]}</b> <span class="muted">${r.o[0]!==r.o[1]&&!r.o[0].startsWith("WF ")?r.o[0]:""}</span>`},
+ {k:"type",h:"Type",v:r=>r.o[2],f:r=>TYPE_NAME[r.o[2]]},
+ {k:"mag",h:"Mag",v:r=>r.o[7],f:r=>r.o[7]===99?`<span class="muted">–</span>`:r.o[7].toFixed(1)},
+ {k:"size",h:"Size ′",v:r=>r.o[5],f:r=>r.o[5]>=r.o[6]&&r.o[6]!==r.o[5]?`${r.o[5]}×${r.o[6]}`:`${r.o[5]}`},
+ {k:"eastH",h:"East h",v:r=>r.eastH,f:r=>r.eastH?r.eastH.toFixed(1):"–"},
+ {k:"eStart",h:"East window (order)",v:r=>r.eStart??999,f:r=>r.eStart!=null?`${fmtTime(N.t[r.eStart])}–${fmtTime(N.t[r.eEnd])}`:"–"},
+ {k:"transit",h:"Transit",v:r=>r.transit,f:r=>r.transit>=0?`${fmtTime(N.t[r.transit])} <span class="muted">${r.transitAlt.toFixed(0)}°</span>`:"–"},
+ {k:"totH",h:"Total h",v:r=>r.totH,f:r=>r.totH.toFixed(1)},
+ {k:"moon",h:"Moon °",v:r=>r.moonSep??999,f:r=>r.moonSep==null?"–":(N.mAlt[r.mid]<=0?`<span class="muted">down</span>`:`<span class="${r.moonSep<30?"bad":r.moonSep<60?"warn":""}">${r.moonSep.toFixed(0)}</span>`)},
+ {k:"sky",h:"Sky",v:r=>r.skyV??0,f:r=>r.skyV==null?"–":r.skyV.toFixed(2)},
+];
+// green = fills at least 15% of the frame's long side and fits inside 90% of the frame both ways
+const minFill=()=>{const v=parseFloat($("#fSmall").value);return isNaN(v)?0:v/100;};
+const isGreen=(r,i)=>r.fits[i]&&r.fills[i]>=minFill();
+// One column: your best train and its sub length; with a train chosen, that train (outlined when it is the best)
+function trainCol(trSel){const pick=r=>trSel===""?r.best:+trSel;
+  return {k:"train",h:trSel===""?"Best train · sub":`${S.trains[+trSel].fl} mm · sub`,v:r=>S.trains[pick(r)].fl*1000+r.fills[pick(r)],
+    f:r=>{const i=pick(r),t=S.trains[i],fp=r.fills[i]*100,sub=r.subs[i]!=null?` · ${r.subs[i]} s`:"",isBest=i===r.best;
+      const txt=`${t.fl} mm${sub}`;
+      const tip=`${r.o[1]} spans ${fp<1?"under 1":fp.toFixed(0)}% of the ${t.fl} mm frame.`+(isBest?" Your best train for it: the longest that fits.":` Your best train for it is ${S.trains[r.best].fl} mm.`);
+      return `<span title="${tip.replace(/"/g,"&quot;")}">${isBest?`<b>${txt}</b>`:txt+` <span class="muted">(best ${S.trains[r.best].fl} mm)</span>`}</span>`;}};}
+
+function run(){N=computeNight($("#date").value);
+  const ill=(1+cos(N.mPhase[144]))/2;
+  let rise=-1,set=-1;for(let i=1;i<NS;i++){if(N.mAlt[i-1]<0&&N.mAlt[i]>=0&&rise<0)rise=i;if(N.mAlt[i-1]>=0&&N.mAlt[i]<0&&set<0)set=i;}
+  $("#locLabel").textContent=`${Math.abs(S.lat)}°${S.lat<0?"S":"N"} ${Math.abs(S.lon)}°${S.lon<0?"W":"E"}`;
+  const dark=N.ds>=0?`Dark <b>${fmtTime(N.t[N.ds])} – ${fmtTime(N.t[N.de])}</b> (${((N.de-N.ds)*STEP/60).toFixed(1)} h)`:"<b class=bad>No astronomical darkness tonight</b>";
+  $("#summary").innerHTML=`${dark} · Moon <b>${(ill*100).toFixed(0)}%</b> lit${rise>=0?`, rises ${fmtTime(N.t[rise])}`:""}${set>=0?`, sets ${fmtTime(N.t[set])}`:""}${rise<0&&set<0?(N.mAlt[144]>0?", up all night":", down all night"):""} · sky SQM ${S.sqm}`;
+  results=CAT.map(analyse);render();if(selected)drawChart(selected);}
+
+function render(){const trSel=$("#fTrain").value;
+  const cols=[...COLS.slice(0,4),trainCol(trSel),...COLS.slice(4)];
+  if(!cols.some(c=>c.k===sortKey)){sortKey="eStart";sortAsc=true;}
+  $("#head").innerHTML=cols.map(c=>`<th data-k="${c.k}" class="${c.k===sortKey?"sorted"+(sortAsc?" asc":""):""}">${c.h}</th>`).join("");
+  document.querySelectorAll("#head th").forEach(th=>th.onclick=()=>{const k=th.dataset.k;if(sortKey===k)sortAsc=!sortAsc;else{sortKey=k;sortAsc=(k==="name"||k==="eStart"||k==="transit");}render();});
+  const q=$("#q").value.trim().toLowerCase(),ft=$("#fType").value,tr=$("#fTrain").value,minE=parseFloat($("#fEast").value)||0;
+  const mv=parseFloat($("#fMag").value),magMax=isNaN(mv)?null:mv;
+  let rows=results.filter(r=>{if(q&&!(r.o[0]+" "+r.o[1]).toLowerCase().includes(q))return false;
+    if(ft&&TYPE_GROUP[r.o[2]]!==ft)return false;
+    if(!S.trains.some((t,i)=>isGreen(r,i)))return false;
+    if(magMax!=null&&r.o[7]!==99&&r.o[7]>magMax)return false;
+    if(!r.fits.some(Boolean))return false; // too big for every train (mosaic only): not listed
+    if(tr!==""&&!isGreen(r,+tr))return false;
+    if(fWest.checked)return r.totH>=Math.max(minE,STEP/60);return r.eastH>=Math.max(minE,STEP/60);});
+  const col=cols.find(c=>c.k===sortKey)||cols[3];
+  // "order they appear": by when the east window opens; targets already up at dark go first in the order they reach the meridian
+  const tie=(a,b)=>sortKey==="eStart"?((a.transit<0?999:a.transit)-(b.transit<0?999:b.transit)):0;
+  rows.sort((a,b)=>{const x=col.v(a),y=col.v(b);const c=(typeof x==="string"?x.localeCompare(y):x-y)||tie(a,b);return sortAsc?c:-c;});
+  $("#rows").innerHTML=rows.map(r=>`<tr data-id="${r.o[0]}" class="${selected===r.o[0]?"sel":""}">${cols.map(c=>`<td>${c.f(r)}</td>`).join("")}</tr>`).join("");
+  document.querySelectorAll("#rows tr").forEach(tr=>tr.onclick=()=>{if(selected===tr.dataset.id){closeChart();return;}selected=tr.dataset.id;render();drawChart(selected);});
+  $("#count").textContent=`${rows.length} of ${CAT.length} targets`;}
+
+function cssVar(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
+// sky-survey picture of exactly what one train frames (CDS hips2fits; north up, east left)
+let previewFor=null,previewTrain=-1,previewReq=0;
+function closeChart(){selected=null;previewFor=null;$("#chartBox").style.display="none";render();}
+function showPreview(r,i){previewTrain=i;const t=S.trains[i],f=fov(t),W=900,H=Math.round(W*f.h/f.w);
+  const hips=f.w>8?"CDS/P/Mellinger/color":"CDS/P/DSS2/color";
+  const url=`https://alasky.cds.unistra.fr/hips-image-services/hips2fits?hips=${encodeURIComponent(hips)}&width=${W}&height=${H}&fov=${f.w.toFixed(4)}&projection=TAN&coordsys=icrs&ra=${(r.o[3]*15).toFixed(5)}&dec=${r.o[4].toFixed(5)}&format=jpg`;
+  const img=$("#preview");img.style.aspectRatio=`${W}/${H}`;$("#previewMsg").textContent="Loading picture…";
+  // ignore events from a picture we have already moved on from; retry once before giving up
+  const req=++previewReq;let tries=0;
+  img.onload=()=>{if(req===previewReq)$("#previewMsg").textContent="";};
+  img.onerror=()=>{if(req!==previewReq)return;
+    if(++tries<3){$("#previewMsg").textContent="Still loading, retrying…";setTimeout(()=>{if(req===previewReq)img.src=url+"&retry="+tries;},1500);return;}
+    $("#previewMsg").innerHTML=`Couldn't load the picture. <a href="${url}" target="_blank" rel="noopener" style="color:var(--accent);margin-left:6px">Open it in a new tab</a> <button id="previewRetry" style="margin-left:6px">Try again</button>`;
+    $("#previewRetry").onclick=()=>showPreview(r,i);};
+  img.removeAttribute("src");img.src=url;
+  $("#previewCap").textContent=`What the ${t.name} (${t.fl} mm) frames on your camera: ${f.w.toFixed(2)}° × ${f.h.toFixed(2)}°, north up, east left. Survey image: ${f.w>8?"Mellinger all-sky":"DSS2 colour"}, via CDS.`;
+  $("#frameBtns").innerHTML=S.trains.map((tt,k)=>`<button data-k="${k}" style="${k===i?"border-color:var(--accent);font-weight:700":""}">${tt.fl} mm${k===r.best?" (best)":""}</button>`).join("");
+  document.querySelectorAll("#frameBtns button").forEach(b=>b.onclick=()=>showPreview(r,+b.dataset.k));}
+function drawChart(id){const r=results.find(x=>x.o[0]===id);if(!r)return;const{pts}=track(r.o);
+  if(previewFor!==id){previewFor=id;showPreview(r,r.best);}
+  $("#chartBox").style.display="block";
+  $("#chartTitle").textContent=`${r.o[1]} (${r.o[0]}) — best train ${S.trains[r.best].name}${r.mosaic?" (mosaic)":""}${r.subs.length?`, ~${r.subs[r.best]} s subs`:""}`;
+  return; // altitude graph removed
+  const cv=$("#chart"),dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=220;cv.width=W*dpr;cv.height=H*dpr;
+  const g=cv.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);
+  const a=N.ds>=0?Math.max(0,N.ds-18):0,b=N.ds>=0?Math.min(NS-1,N.de+18):NS-1;
+  const L=36,Rm=10,T=10,B=24,x=i=>L+(i-a)/(b-a)*(W-L-Rm),y=v=>T+(1-Math.max(0,v)/90)*(H-T-B);
+  const C={bg:cssVar("--panel"),line:cssVar("--line"),muted:cssVar("--muted"),good:cssVar("--good"),west:cssVar("--west"),hl:cssVar("--hl"),moon:cssVar("--moon"),text:cssVar("--text")};
+  g.fillStyle=C.bg;g.fillRect(0,0,W,H);
+  if(N.ds>=0){g.fillStyle=C.hl;g.fillRect(x(N.ds),T,x(N.de)-x(N.ds),H-T-B);}
+  g.beginPath();g.moveTo(x(a),y(0));for(let i=a;i<=b;i++)g.lineTo(x(i),y(pts[i].hz));g.lineTo(x(b),y(0));g.closePath();
+  g.fillStyle=C.line;g.globalAlpha=0.6;g.fill();g.globalAlpha=1;
+  g.strokeStyle=C.line;g.fillStyle=C.muted;g.font="11px system-ui";g.lineWidth=1;
+  [0,30,60,90].forEach(v=>{g.beginPath();g.moveTo(L,y(v));g.lineTo(W-Rm,y(v));g.stroke();g.fillText(v+"°",4,y(v)+4);});
+  for(let i=a;i<=b;i++){const s=fmtTime(N.t[i]);if(s.endsWith(":00")){g.beginPath();g.moveTo(x(i),T);g.lineTo(x(i),H-B);g.stroke();g.fillText(s.slice(0,2),x(i)-6,H-8);}}
+  g.setLineDash([4,4]);g.strokeStyle=C.moon;g.beginPath();for(let i=a;i<=b;i++){const v=N.mAlt[i];i===a?g.moveTo(x(i),y(v)):g.lineTo(x(i),y(v));}g.stroke();g.setLineDash([]);
+  g.lineWidth=2.5;for(let i=a;i<b;i++){const p=pts[i];g.strokeStyle=p.ok?(p.ha<0?C.good:C.west):C.muted;
+    if(pts[i].alt<0&&pts[i+1].alt<0)continue;g.beginPath();g.moveTo(x(i),y(p.alt));g.lineTo(x(i+1),y(pts[i+1].alt));g.stroke();}
+  if(r.transit>=a&&r.transit<=b){g.strokeStyle=C.text;g.lineWidth=1;g.setLineDash([2,3]);g.beginPath();g.moveTo(x(r.transit),T);g.lineTo(x(r.transit),H-B);g.stroke();g.setLineDash([]);
+    g.fillStyle=C.text;g.fillText("meridian",x(r.transit)+3,T+10);}}
+
+$("#calGo").onclick=()=>{const t=S.trains[+$("#calTrain").value],exp=+$("#calExp").value,bg=+$("#calBg").value,bias=+$("#calBias").value,alt=+$("#calAlt").value;
+  if(!(exp>0&&bg>bias&&alt>5)){$("#calOut").textContent="Need exposure, a background above the bias, and an altitude.";return;}
+  const rate=(bg-bias)*S.eadu/exp,V=-2.5*Math.log10(rate/(K0*pixScale(t)**2*apArea(t)));
+  S.sqm=Math.round(zenithSqmFrom(V,alt)*100)/100;save();document.querySelector('[data-k="sqm"]').value=S.sqm;
+  $("#calOut").textContent=`${rate.toFixed(2)} e⁻/s/px → SQM ${S.sqm}`;run();};
+// ---------- saved locations ----------
+const LOC_KEYS=["lat","lon","tz","sqm","horizon"];
+// ---------- cameras ----------
+const CAM_KEYS=["sensorW","sensorH","px","rn","eadu"];
+const CAMERA_PRESETS=[
+  {name:"ZWO ASI2600MC Duo / Pro",sensorW:23.5,sensorH:15.7,px:3.76,rn:1.5,eadu:0.25},
+  {name:"ZWO ASI533MC Pro",sensorW:11.3,sensorH:11.3,px:3.76,rn:1.5,eadu:0.25},
+  {name:"ZWO ASI6200MC Pro (full frame)",sensorW:36.0,sensorH:24.0,px:3.76,rn:1.5,eadu:0.25},
+  {name:"ZWO ASI294MC Pro",sensorW:19.1,sensorH:13.0,px:4.63,rn:1.8,eadu:1.0},
+  {name:"ZWO ASI183MC Pro",sensorW:13.2,sensorH:8.8,px:2.4,rn:1.6,eadu:1.0},
+  {name:"ZWO ASI2400MC Pro (full frame)",sensorW:36.0,sensorH:24.0,px:5.94,rn:1.1,eadu:0.25},
+  {name:"Canon APS-C DSLR (e.g. 600D)",sensorW:22.3,sensorH:14.9,px:4.3,rn:3.0,eadu:0.5},
+  {name:"Full-frame mirrorless (e.g. Sony A7 III)",sensorW:35.6,sensorH:23.8,px:5.9,rn:1.5,eadu:0.5},
+];
+if(!S.cameras){S.cameras=JSON.parse(JSON.stringify(CAMERA_PRESETS));S.camName=S.camName||CAMERA_PRESETS[0].name;save();}
+function buildCameras(){const sel=$("#camSel"),esc=x=>x.replace(/</g,"&lt;");
+  sel.innerHTML=S.cameras.map((c,i)=>`<option value="${i}">${esc(c.name)}</option>`).join("")+(S.cameras.some(c=>c.name===S.camName)?"":`<option value="-1">${esc(S.camName||"Custom")} (unsaved)</option>`);
+  const i=S.cameras.findIndex(c=>c.name===S.camName);sel.value=i>=0?i:-1;
+  $("#camLegend").textContent=`${S.camName||"camera"}, ${S.px} µm, ${S.sensorW} × ${S.sensorH} mm`;}
+$("#camSel").onchange=()=>{const c=S.cameras[+$("#camSel").value];if(!c)return;CAM_KEYS.forEach(k=>S[k]=c[k]);S.camName=c.name;save();buildSettings();run();};
+$("#camSave").onclick=()=>{const name=(prompt("Name for this camera:",S.camName||"")||"").trim();if(!name)return;
+  const c={name};CAM_KEYS.forEach(k=>c[k]=S[k]);const i=S.cameras.findIndex(x=>x.name===name);if(i>=0)S.cameras[i]=c;else S.cameras.push(c);S.camName=name;save();buildCameras();};
+$("#camDel").onclick=()=>{const i=S.cameras.findIndex(c=>c.name===S.camName);if(i<0||S.cameras.length<2)return;
+  if(!confirm(`Delete saved camera "${S.camName}"?`))return;S.cameras.splice(i,1);const c=S.cameras[0];CAM_KEYS.forEach(k=>S[k]=c[k]);S.camName=c.name;save();buildSettings();run();};
+function buildLocations(){const sel=$("#locSel");
+  sel.innerHTML=S.locations.map((l,i)=>`<option value="${i}">${l.name.replace(/</g,"&lt;")}</option>`).join("")+
+    (S.locations.some(l=>l.name===S.locName)?"":`<option value="-1">${S.locName?S.locName.replace(/</g,"&lt;"):"Custom"} (unsaved)</option>`);
+  const i=S.locations.findIndex(l=>l.name===S.locName);sel.value=i>=0?i:-1;}
+$("#locSel").onchange=()=>{const l=S.locations[+$("#locSel").value];if(!l)return;
+  LOC_KEYS.forEach(k=>S[k]=JSON.parse(JSON.stringify(l[k])));S.locName=l.name;save();buildSettings();$("#date").value=todayStr();run();};
+$("#locSave").onclick=()=>{const name=(prompt("Name for this location:",S.locName||"")||"").trim();if(!name)return;
+  const l={name};LOC_KEYS.forEach(k=>l[k]=JSON.parse(JSON.stringify(S[k])));
+  const i=S.locations.findIndex(x=>x.name===name);if(i>=0)S.locations[i]=l;else S.locations.push(l);S.locName=name;save();buildLocations();};
+$("#locDel").onclick=()=>{const i=S.locations.findIndex(l=>l.name===S.locName);if(i<0)return;
+  if(!confirm(`Delete saved location "${S.locName}"?`))return;S.locations.splice(i,1);save();buildLocations();};
+$("#locHere").onclick=()=>{if(!navigator.geolocation){alert("This browser can't share its location.");return;}
+  $("#locHere").textContent="📍 Locating…";
+  navigator.geolocation.getCurrentPosition(p=>{S.lat=Math.round(p.coords.latitude*100)/100;S.lon=Math.round(p.coords.longitude*100)/100;
+      try{S.tz=Intl.DateTimeFormat().resolvedOptions().timeZone||S.tz;}catch(e){}
+      S.locName="My location";save();$("#locHere").textContent="📍 My location";buildSettings();run();},
+    e=>{$("#locHere").textContent="📍 My location";alert("Couldn't get the location: "+e.message);},{timeout:15000,maximumAge:600000});};
+
+$("#chartClose").onclick=closeChart;
+$("#reset").onclick=()=>{S=JSON.parse(JSON.stringify(DEFAULTS));save();buildSettings();run();};
+$("#prev").onclick=()=>shiftDate(-1);$("#next").onclick=()=>shiftDate(1);
+$("#today").onclick=()=>{$("#date").value=todayStr();run();};
+$("#date").onchange=run;
+["#q","#fType","#fTrain","#fEast","#fMag"].forEach(s=>$(s).oninput=render);$("#fSmall").value=S.minFill??15;$("#fMag").value=S.magMax??14;$("#fMag").addEventListener("input",()=>{S.magMax=$("#fMag").value;save();});$("#fSmall").oninput=()=>{S.minFill=parseFloat($("#fSmall").value)||0;save();render();};
+fWest.onchange=()=>{results=CAT.map(analyse);render();};
+$("#red").onclick=()=>{const h=document.documentElement;if(h.hasAttribute("data-red"))h.removeAttribute("data-red");else h.setAttribute("data-red","");
+  try{localStorage.setItem(STORE+".red",h.hasAttribute("data-red")?"1":"");}catch(e){}if(selected)drawChart(selected);};
+try{if(localStorage.getItem(STORE+".red"))document.documentElement.setAttribute("data-red","");}catch(e){}
+// type filter as a row of buttons (the hidden <select> still holds the value)
+{const sel=$("#fType"),row=document.createElement("div");row.className="chips";
+  const short={"":"All","neb":"Nebulae","pn":"Planetary","gx":"Galaxies","cl":"Clusters","field":"Wide fields"};
+  [...sel.options].forEach(o=>{const b=document.createElement("button");b.type="button";b.textContent=short[o.value]??o.textContent;b.title=o.textContent;b.dataset.v=o.value;
+    b.onclick=()=>{sel.value=o.value;row.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.dataset.v===sel.value));render();};row.appendChild(b);});
+  row.querySelector('button[data-v=""]').classList.add("on");
+  sel.closest(".bar").before(row);}
+// sliders for the number filters, each kept in step with its number box
+[["#fSmall",0,90,5],["#fMag",4,15,0.5],["#fEast",0,6,0.5]].forEach(([id,mn,mx,st])=>{const inp=$(id),sl=document.createElement("input");
+  sl.type="range";sl.min=mn;sl.max=mx;sl.step=st;sl.value=inp.value||mx;sl.className="slide";
+  inp.parentNode.insertBefore(sl,inp);sl.oninput=()=>{inp.value=sl.value;inp.dispatchEvent(new Event("input"));};
+  inp.addEventListener("input",()=>{if(inp.value!=="")sl.value=inp.value;});});
+// settings as its own page (#settings), so the browser's Back button also returns to the targets
+function showView(){const set=location.hash==="#settings";$("#settingsView").hidden=!set;$("#mainView").hidden=set;window.scrollTo(0,0);}
+$("#openSettings").onclick=()=>{location.hash="settings";};
+$("#back").onclick=()=>{if(location.hash==="#settings")history.back();else showView();};
+window.addEventListener("hashchange",()=>{showView();if(location.hash!=="#settings")run();});
+showView();
+// donate button: shown only once a PayPal link is set here
+const DONATE_URL="https://paypal.me/dpmilevski";
+if(DONATE_URL){$("#donate").href=DONATE_URL;$("#donate").hidden=false;}
+// installable app: offline cache when served over http(s) (not when opened as a file)
+if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+window.addEventListener("resize",()=>{if(selected)drawChart(selected);});
+buildSettings();$("#date").value=todayStr();run();
+</script>
+</body>
+</html>
