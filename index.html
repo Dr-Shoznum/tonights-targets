@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tonight's Targets</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#0d1117">
+<meta name="theme-color" content="#111316">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <style>
-:root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--text:#e6edf3;--muted:#8b949e;--accent:#58a6ff;--good:#3fb950;--west:#58a6ff;--warn:#d29922;--bad:#f85149;--hl:#1f2a38;--moon:#c9d1d9}
+:root{--bg:#111316;--panel:#181b20;--line:#2c3138;--text:#e6edf3;--muted:#8b949e;--accent:#58a6ff;--good:#3fb950;--west:#58a6ff;--warn:#d29922;--bad:#f85149;--hl:#1f2a38;--moon:#c9d1d9}
 html[data-red]{--bg:#000;--panel:#0b0000;--line:#3a0000;--text:#ff4040;--muted:#9a1c1c;--accent:#ff3030;--good:#ff5050;--west:#b02020;--warn:#d03030;--bad:#ff9090;--hl:#1c0000;--moon:#a02020}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -86,6 +86,18 @@ html.phone #locBar #locSel{max-width:none;font-size:13px;padding:5px 4px}
 html.phone #navBar{display:grid;grid-template-columns:auto 1fr auto auto;gap:6px}
 html.phone #navBar #date{min-width:0;width:100%}
 html.phone #navBar #prev,html.phone #navBar #next{min-width:40px}
+#cards{display:none}
+html.phone #cards{display:grid;gap:8px}
+html.phone .tablewrap,html.phone .tableOnly{display:none}
+.cardsOnly{display:none}.legend.cardsOnly span{margin-right:0}.legend.cardsOnly .badge{margin-right:4px}html.phone .cardsOnly{display:block}
+.tcard{border:1px solid var(--line);border-radius:10px;padding:9px 11px;cursor:pointer;background:var(--bg)}
+.tcard.sel{border-color:var(--accent);background:var(--hl)}
+.tc1{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.tc1 .tn{min-width:0}
+.badge{flex:0 0 auto;background:#2f9e6b33;color:#7fe0b0;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:600;white-space:nowrap}
+html[data-red] .badge{background:#3a0000;color:var(--good)}
+.tc2{color:var(--muted);font-size:12.5px;margin-top:2px}
+.tbar{position:relative;height:4px;background:var(--line);border-radius:2px;margin-top:7px}
+.tbar i{position:absolute;top:0;height:4px;background:var(--accent);border-radius:2px}
 .trainRow{margin:8px 0;padding-bottom:6px;border-bottom:1px solid var(--line)}
 .trTop{display:flex;gap:6px;align-items:center}.trName{width:180px}
 .trNums{margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
@@ -162,7 +174,9 @@ html.phone #settingsView .grid button{min-height:36px}
   </div>
 </div>
 
-<p class="legend muted" style="margin:6px 0"><b>Best train</b> = your longest focal length that fits the whole target. Click its heading to group targets by train.</p>
+<p class="legend muted tableOnly" style="margin:6px 0"><b>Best train</b> = your longest focal length that fits the whole target. Click its heading to group targets by train.</p>
+<p class="legend muted cardsOnly" style="margin:6px 0"><span class="badge">mm</span> your best train (longest that fits) · <span style="display:inline-block;width:22px;height:4px;background:var(--accent);border-radius:2px;vertical-align:middle"></span> when it's up in the east, across tonight's dark <span id="darkSpan"></span>. Tap a target to see its framing.</p>
+<div id="cards"></div>
 <div class="tablewrap"><table>
 <thead><tr id="head"></tr></thead>
 <tbody id="rows"></tbody>
@@ -606,6 +620,18 @@ function render(){const trSel=$("#fTrain").value;
   rows.sort((a,b)=>{const x=col.v(a),y=col.v(b);const c=(typeof x==="string"?x.localeCompare(y):x-y)||tie(a,b);return sortAsc?c:-c;});
   $("#rows").innerHTML=rows.map(r=>`<tr data-id="${r.o[0]}" class="${selected===r.o[0]?"sel":""}">${cols.map(c=>`<td>${c.f(r)}</td>`).join("")}</tr>`).join("");
   document.querySelectorAll("#rows tr").forEach(tr=>tr.onclick=()=>{if(selected===tr.dataset.id){closeChart();return;}selected=tr.dataset.id;render();drawChart(selected);});
+  // phone view: one card per target with its best train, sub length and a bar showing when in the dark it is up east
+  const span=Math.max(1,N.de-N.ds);
+  $("#darkSpan").textContent=N.ds>=0?`(${fmtTime(N.t[N.ds])} → ${fmtTime(N.t[N.de])})`:"";
+  $("#cards").innerHTML=rows.map(r=>{const t=S.trains[r.best],sub=r.subs[r.best]!=null?`${r.subs[r.best]} s subs`:"";
+    const win=r.eStart!=null?`up ${fmtTime(N.t[r.eStart])}–${fmtTime(N.t[r.eEnd])}`:"";
+    const tr=r.transit>=0?`transit ${fmtTime(N.t[r.transit])}`:"";
+    const L=r.eStart!=null?Math.max(0,(r.eStart-N.ds)/span*100):0,W=r.eStart!=null?Math.max(2,(r.eEnd-r.eStart)/span*100):0;
+    const id=r.o[0]!==r.o[1]&&!r.o[0].startsWith("WF ")?` <span class="muted">${r.o[0]}</span>`:"";
+    return `<div class="tcard${selected===r.o[0]?" sel":""}" data-id="${r.o[0]}"><div class="tc1"><span class="tn"><b>${r.o[1]}</b>${id}</span><span class="badge">${t.fl} mm</span></div>
+      <div class="tc2">${[sub,win,tr].filter(Boolean).join(" · ")}</div>${r.eStart!=null?`<div class="tbar"><i style="left:${L.toFixed(1)}%;width:${Math.min(W,100-L).toFixed(1)}%"></i></div>`:""}</div>`;}).join("");
+  document.querySelectorAll("#cards .tcard").forEach(c=>c.onclick=()=>{if(selected===c.dataset.id){closeChart();return;}selected=c.dataset.id;render();drawChart(selected);
+    $("#chartBox").scrollIntoView({behavior:"smooth",block:"start"});});
   $("#count").textContent=`${rows.length} of ${CAT.length} targets`+(rows.length?"":` — none match. Checked ${results.length}: search ${why.search}, type ${why.type}, size ${why.size}, mag ${why.mag}, not up east ${why.east}. Location ${S.lat}, ${S.lon}, ${S.tz}; date ${$("#date").value}.`);}
 
 function cssVar(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
