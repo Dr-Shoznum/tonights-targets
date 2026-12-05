@@ -213,6 +213,10 @@ html.phone #topLine #locSel{order:2;flex:1;min-width:0;font-size:13px!important;
 </div>
 <p class="muted" style="margin:8px 0 0">Settings are kept in this browser. <button id="reset">Reset to defaults</button></p>
 </section>
+<div id="gpsBox" class="modal" hidden><div class="modalCard">
+  <h2 style="margin:0 0 8px;font-size:17px">📍 My location</h2><div id="gpsMsg"></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap"><button id="gpsOk">OK</button><button id="gpsManual" class="primary">Enter manually</button></div>
+</div></div>
 <div id="locDelBox" class="modal" hidden><div class="modalCard">
   <h2 style="margin:0 0 8px;font-size:17px">Delete a saved location</h2>
   <p class="muted" style="margin:0 0 8px">Pick the location to delete.</p>
@@ -698,9 +702,14 @@ $("#locHere").onclick=()=>{const b=$("#locHere");
       try{const z=Intl.DateTimeFormat().resolvedOptions().timeZone;if(tzOK(z))S.tz=z;}catch(e){}
       S.locName="My location";save();b.textContent="📍 My location";buildSettings();buildLocations();$("#date").value=todayStr();run();},
     e=>{b.textContent="📍 My location";
-      if(e.code===1)alert("Location is blocked for this page.\n\nIn Firefox: tap the shield or lock icon left of the address → Permissions (or Site settings) → Location → Allow. Also check phone Settings → Apps → Firefox → Permissions → Location is allowed.\n\nThen tap 📍 My location again, or use ⚙ Settings → Enter manually.");
-      else alert("Couldn't get a position fix ("+(e.code===3?"timed out":"no position")+"). Indoors this can take a while: try again, or near a window, or use ⚙ Settings → Enter manually.");},
+      gpsHelp(e.code===1?`<p><b>Location is blocked for this page.</b> A page can't open Firefox settings, so to allow it:</p>
+<ol style="padding-left:20px;margin:6px 0"><li>Tap the <b>shield / lock</b> left of the address bar</li><li><b>Permissions</b> (or Site settings) → <b>Location</b> → <b>Allow</b></li><li>Tap 📍 My location again</li></ol>
+<p class="muted" style="font-size:13px">Still blocked? Phone Settings → Apps → Firefox → Permissions → Location.</p>`
+        :`<p><b>Couldn't get a position fix</b> (${e.code===3?"timed out":"no position"}). Indoors it can take a while: try again, or near a window.</p>`);},
     {enableHighAccuracy:false,timeout:20000,maximumAge:600000});};
+function gpsHelp(html){$("#gpsMsg").innerHTML=html;$("#gpsBox").hidden=false;}
+$("#gpsOk").onclick=()=>{$("#gpsBox").hidden=true;};
+$("#gpsManual").onclick=()=>{$("#gpsBox").hidden=true;location.hash="settings";setTimeout(()=>{const d=$("#locManual");d.open=true;d.scrollIntoView({block:"center"});$("#latV").focus();},50);};
 $("#chartClose").onclick=closeChart;
 $("#reset").onclick=()=>{S=JSON.parse(JSON.stringify(DEFAULTS));save();buildSettings();run();};
 $("#prev").onclick=()=>shiftDate(-1);$("#next").onclick=()=>shiftDate(1);
