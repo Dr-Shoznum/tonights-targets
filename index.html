@@ -133,7 +133,7 @@ html.phone #settingsView .grid button{min-height:36px}
 </div>
 <div class="bar" id="locBar">
   <select id="locSel" title="Saved locations"></select>
-  <button id="locHere" title="Use this phone's location">📍 Location</button>
+  <button id="locHere" title="Use this phone's location">Location</button>
 </div>
 <div class="bar" id="navBar">
   <button id="prev" title="Previous night">◀<span class="long"> Night</span></button>
@@ -187,8 +187,8 @@ html.phone #settingsView .grid button{min-height:36px}
 <h1>Settings</h1>
 <div class="grid">
   <fieldset><legend>Location</legend>
-    <p id="locFirst" hidden style="margin:0 0 8px;padding:8px;border:1px solid #f0b429;border-radius:6px">Stand at your imaging site and tap <b>📍 Use my location</b>, then <b>Save as location…</b> with a name. To plan for somewhere you're not, use <b>Enter manually</b> below.</p>
-    <div class="bar" style="margin:4px 0 8px"><button id="locHere2" class="primary">📍 Use my location</button> <span class="muted" id="locNow"></span></div>
+    <p id="locFirst" hidden style="margin:0 0 8px;padding:8px;border:1px solid #f0b429;border-radius:6px">Stand at your imaging site and tap <b>Use my location</b>, then <b>Save as location…</b> with a name. To plan for somewhere you're not, use <b>Enter manually</b> below.</p>
+    <div class="bar" style="margin:4px 0 8px"><button id="locHere2" class="primary">Use my location</button> <span class="muted" id="locNow"></span></div>
     <label>Sky SQM (mag/arcsec², moonless zenith)<input type="number" step="0.05" data-k="sqm" style="width:64px"></label>
     <div style="margin-top:6px"><button id="locSave">Save as location…</button> <button id="locDel">Delete a location…</button></div>
     <details id="locManual" style="margin:10px 0 4px;padding:6px 10px"><summary>Enter manually</summary>
@@ -236,7 +236,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <p class="muted" style="margin:8px 0 0">Settings are kept in this browser. <button id="reset">Reset to defaults</button></p>
 </section>
 <div id="gpsBox" class="modal" hidden><div class="modalCard">
-  <h2 style="margin:0 0 8px;font-size:17px">📍 Location</h2><div id="gpsMsg"></div>
+  <h2 style="margin:0 0 8px;font-size:17px">Location</h2><div id="gpsMsg"></div>
   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap"><button id="gpsOk">OK</button><button id="gpsManual" class="primary">Enter manually</button></div>
 </div></div>
 <div id="locDelBox" class="modal" hidden><div class="modalCard">
@@ -731,13 +731,13 @@ $("#locDelGo").onclick=()=>{const c=$("#locDelList input:checked");if(!c)return;
 
 $("#locHere").onclick=()=>{const b=$("#locHere");
   if(!navigator.geolocation||!window.isSecureContext){alert("This browser can't share its location here. Use ⚙ Settings → Enter manually instead.");return;}
-  b.textContent="📍 Locating…";
+  b.textContent="Locating…";
   navigator.geolocation.getCurrentPosition(p=>{S.lat=Math.round(p.coords.latitude*100)/100;S.lon=Math.round(p.coords.longitude*100)/100;
       try{const z=Intl.DateTimeFormat().resolvedOptions().timeZone;if(tzOK(z))S.tz=z;}catch(e){}
-      S.locName="My location";save();b.textContent="📍 Location";buildSettings();buildLocations();$("#date").value=todayStr();run();},
-    e=>{b.textContent="📍 Location";
+      S.locName="My location";save();b.textContent="Location";buildSettings();buildLocations();$("#date").value=todayStr();run();},
+    e=>{b.textContent="Location";
       gpsHelp(e.code===1?`<p><b>Location is blocked for this page.</b> A page can't open Firefox settings, so to allow it:</p>
-<ol style="padding-left:20px;margin:6px 0"><li>Tap the <b>shield / lock</b> left of the address bar</li><li><b>Permissions</b> (or Site settings) → <b>Location</b> → <b>Allow</b></li><li>Tap 📍 Location again</li></ol>
+<ol style="padding-left:20px;margin:6px 0"><li>Tap the <b>shield / lock</b> left of the address bar</li><li><b>Permissions</b> (or Site settings) → <b>Location</b> → <b>Allow</b></li><li>Tap Location again</li></ol>
 <p class="muted" style="font-size:13px">Still blocked? Phone Settings → Apps → Firefox → Permissions → Location.</p>`
         :`<p><b>Couldn't get a position fix</b> (${e.code===3?"timed out":"no position"}). Indoors it can take a while: try again, or near a window.</p>`);},
     {enableHighAccuracy:false,timeout:20000,maximumAge:600000});};
