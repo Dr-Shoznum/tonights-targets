@@ -87,14 +87,14 @@ html.phone #settingsView .grid button{min-height:36px}
   html.phone main{padding:8px 10px 32px}
   html.phone #topLine{font-size:18px;gap:6px 8px}
   html.phone #topLine #locLabel{font-size:13px;flex-basis:100%;order:1}
-  html.phone #topLine #locSel{order:2;flex:1;min-width:0}
+  html.phone #topLine #appTitle{flex-basis:100%}
+html.phone #topLine #locSel{order:2;flex:1;min-width:0;font-size:13px!important;padding:5px 4px}
   html.phone #topLine > span[style]{display:none}
   html.phone #topLine #openSettings{order:3}
   html.phone #navBar{display:grid;grid-template-columns:auto 1fr auto;gap:6px}
   html.phone #navBar > span{display:none}
   html.phone #navBar #date{min-width:0;width:100%}
-  html.phone #navBar{grid-template-areas:"p d n" "t l l" "r o o" "x x x"}
-  html.phone #landBtn{grid-area:x}
+  html.phone #navBar{grid-template-areas:"p d n" "t l l" "r o o"}
   html.phone #prev{grid-area:p}#date{grid-area:d}#next{grid-area:n}#today{grid-area:t}#locHere{grid-area:l}#red{grid-area:r}#donate{grid-area:o;justify-content:center}
   html.phone #filterBar{gap:4px 8px}
   html.phone #filterBar #q{width:100%!important}
@@ -111,7 +111,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <body>
 <main>
 <div id="mainView">
-<h1 id="topLine" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">Tonight's Targets <span class="muted" id="locLabel"></span> <select id="locSel" title="Saved locations" style="font-size:14px;font-weight:400"></select><span style="flex:1"></span><button id="openSettings" style="font-size:14px;font-weight:400">⚙ Settings</button></h1>
+<h1 id="topLine" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px"><span id="appTitle">Tonight's Targets</span> <span class="muted" id="locLabel" hidden></span> <select id="locSel" title="Saved locations" style="font-size:14px;font-weight:400"></select><span style="flex:1"></span><button id="openSettings" style="font-size:14px;font-weight:400">⚙ Settings</button></h1>
 
 <div class="bar" id="navBar">
   <button id="prev">◀ Night</button>
@@ -120,7 +120,6 @@ html.phone #settingsView .grid button{min-height:36px}
   <button id="today">Tonight</button>
   <button id="locHere" title="Use this phone's location">📍 My location</button>
   <span style="flex:1"></span>
-  <button id="landBtn" hidden title="Full screen, turned sideways">⤢ Landscape</button>
   <button id="red">Red mode</button>
   <a id="donate" class="donate" href="#" target="_blank" rel="noopener" hidden>♥ Donate</a>
 </div>
@@ -671,8 +670,9 @@ $("#camSave").onclick=()=>{const name=(prompt("Name for this camera:",S.camName|
 $("#camDel").onclick=()=>{const i=S.cameras.findIndex(c=>c.name===S.camName);if(i<0||S.cameras.length<2)return;
   if(!confirm(`Delete saved camera "${S.camName}"?`))return;S.cameras.splice(i,1);const c=S.cameras[0];CAM_KEYS.forEach(k=>S[k]=c[k]);S.camName=c.name;save();buildSettings();run();};
 function buildLocations(){const sel=$("#locSel");
-  sel.innerHTML=S.locations.map((l,i)=>`<option value="${i}">${l.name.replace(/</g,"&lt;")}</option>`).join("")+
-    (S.locations.some(l=>l.name===S.locName)?"":`<option value="-1">${S.locName?S.locName.replace(/</g,"&lt;"):"Custom"} (unsaved)</option>`);
+  const co=(la,lo)=>`${Math.abs(la).toFixed(2)}${la<0?"S":"N"} ${Math.abs(lo).toFixed(2)}${lo<0?"W":"E"}`;
+  sel.innerHTML=S.locations.map((l,i)=>`<option value="${i}">${l.name.replace(/</g,"&lt;")} · ${co(l.lat,l.lon)}</option>`).join("")+
+    (S.locations.some(l=>l.name===S.locName)?"":`<option value="-1">${S.locName?S.locName.replace(/</g,"&lt;"):"Custom"} (unsaved) · ${co(S.lat,S.lon)}</option>`);
   const i=S.locations.findIndex(l=>l.name===S.locName);sel.value=i>=0?i:-1;}
 $("#locSel").onchange=()=>{const l=S.locations[+$("#locSel").value];if(!l)return;
   LOC_KEYS.forEach(k=>S[k]=JSON.parse(JSON.stringify(l[k])));S.locName=l.name;save();buildSettings();$("#date").value=todayStr();run();};
@@ -697,15 +697,10 @@ $("#locHere").onclick=()=>{const b=$("#locHere");
   navigator.geolocation.getCurrentPosition(p=>{S.lat=Math.round(p.coords.latitude*100)/100;S.lon=Math.round(p.coords.longitude*100)/100;
       try{const z=Intl.DateTimeFormat().resolvedOptions().timeZone;if(tzOK(z))S.tz=z;}catch(e){}
       S.locName="My location";save();b.textContent="📍 My location";buildSettings();buildLocations();$("#date").value=todayStr();run();},
-    e=>{b.textContent="📍 My location";alert("Couldn't get your location ("+e.message+"). Check the browser is allowed to use location, or use ⚙ Settings → Enter manually.");},
+    e=>{b.textContent="📍 My location";
+      if(e.code===1)alert("Location is blocked for this page.\n\nIn Firefox: tap the shield or lock icon left of the address → Permissions (or Site settings) → Location → Allow. Also check phone Settings → Apps → Firefox → Permissions → Location is allowed.\n\nThen tap 📍 My location again, or use ⚙ Settings → Enter manually.");
+      else alert("Couldn't get a position fix ("+(e.code===3?"timed out":"no position")+"). Indoors this can take a while: try again, or near a window, or use ⚙ Settings → Enter manually.");},
     {enableHighAccuracy:false,timeout:20000,maximumAge:600000});};
-// landscape: an installed app opens sideways (manifest); in a browser tab a tap goes full screen and turns it
-{const lb=$("#landBtn"),touch=matchMedia("(pointer:coarse)").matches,standalone=matchMedia("(display-mode: standalone)").matches;
- const upd=()=>{lb.hidden=!(touch&&!standalone&&!document.fullscreenElement&&screen.orientation&&screen.orientation.type.startsWith("portrait"));};
- upd();if(screen.orientation)screen.orientation.addEventListener("change",upd);document.addEventListener("fullscreenchange",upd);
- lb.onclick=async()=>{try{await document.documentElement.requestFullscreen();await screen.orientation.lock("landscape");}
-   catch(e){alert("This browser won't turn the page by itself. Turn your phone sideways (switch off rotation lock), or install the app: it opens in landscape.");}upd();};}
-$("#locHere2").onclick=()=>$("#locHere").click();
 $("#chartClose").onclick=closeChart;
 $("#reset").onclick=()=>{S=JSON.parse(JSON.stringify(DEFAULTS));save();buildSettings();run();};
 $("#prev").onclick=()=>shiftDate(-1);$("#next").onclick=()=>shiftDate(1);
