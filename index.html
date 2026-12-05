@@ -227,6 +227,7 @@ html.phone #settingsView .grid button{min-height:36px}
     <p class="muted" style="font-size:12px;margin:6px 0 0"><b>Privacy:</b> locations and all settings are kept in this browser on this device only. The app has no server and never sends them to its website. The cloud forecast asks Open-Meteo for your coordinates rounded to about 1 km; nothing else leaves the device.</p>
     <div style="margin-top:8px"><button id="exportS">Export settings</button> <button id="importS">Import settings</button><input type="file" id="importFile" accept=".json,application/json" hidden></div>
     <p class="muted" style="font-size:12px;margin:4px 0 0">To use your locations and all settings on another phone or tablet, export a file here and import it there.</p>
+    <p class="muted" style="font-size:12px;margin:4px 0 0"><b>Keep an export as a backup.</b> If your browser clears site data when it closes, or you use private browsing, your settings are lost: allow this site in your browser's privacy settings. On iPhone or iPad, add the app to your Home Screen, or Safari deletes its settings after 7 days unused.</p>
   </fieldset>
   <fieldset><legend>Target list</legend>
     <label style="margin:4px 0" title="Hide targets fainter than this magnitude. Leave empty for no limit. Objects with no listed magnitude (most nebulae) are always shown.">Brighter than mag <input type="number" id="fMag" step="0.5" min="0" placeholder="any" style="width:64px"></label>
@@ -454,7 +455,14 @@ if(!hasLoc()){S.lat=null;S.lon=null;}
 S.locations=(S.locations||[]).filter(l=>Number.isFinite(l.lat)&&Number.isFinite(l.lon));
 // one-off: add the Canon 50 mm wide-field train to settings saved before it existed
 if(!S.addedCanon50){if(!S.trains.some(t=>t.fl===50))S.trains.unshift({name:"Canon 50 f/4",fl:50,ap:12.5});S.addedCanon50=true;save();}
-function save(){try{localStorage.setItem(STORE,JSON.stringify(S));}catch(e){}}
+function save(){try{localStorage.setItem(STORE,JSON.stringify(S));}catch(e){}keepData();}
+// ask the browser not to delete our settings to free space. Phones and Chrome decide silently;
+// Firefox would show a pop-up for it, so it isn't asked there.
+var keepAsked; // no initial value: save() can run before this line
+function keepData(){if(keepAsked||!hasLoc())return;keepAsked=true;
+  try{if(/Firefox\//.test(navigator.userAgent)||!navigator.storage||!navigator.storage.persist)return;
+    navigator.storage.persisted().then(p=>{if(!p)navigator.storage.persist().catch(()=>{});}).catch(()=>{});}catch(e){}}
+keepData();
 
 // ---------- astronomy ----------
 const DEG=Math.PI/180,RAD=180/Math.PI;

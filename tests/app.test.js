@@ -454,6 +454,22 @@ test("A filter factor saved without a filter name does not break the page", asyn
   await ctx.close();
 });
 
+test("Asks the browser to keep its data, once there is a location (never before)", async () => {
+  for (const [settings, want] of [[SYD, 1], [null, 0]]) {
+    const ctx = await browser.newContext({ serviceWorkers: "block" });
+    await ctx.addInitScript(() => { window.__persist = 0; const st = navigator.storage;
+      st.persisted = () => Promise.resolve(false); st.persist = () => { window.__persist++; return Promise.resolve(true); }; });
+    await ctx.route("**/*", r => r.request().url().startsWith(base) ? r.continue() : r.abort());
+    if (settings) await ctx.addInitScript(s => localStorage.setItem("astroTargets.v1", s), JSON.stringify(settings));
+    const page = await ctx.newPage(); const errors = []; page.on("pageerror", e => errors.push(e.message));
+    await page.goto(base); await page.waitForFunction(() => typeof run === "function"); await page.waitForTimeout(300);
+    await page.evaluate(() => { save(); save(); });
+    assert.equal(await page.evaluate(() => window.__persist), want, settings ? "with a location" : "first visit");
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
+
 test("Red mode is remembered", async () => {
   const { page, ctx } = await open();
   await page.click("#red");
