@@ -95,6 +95,8 @@ html.phone .tablewrap,html.phone .tableOnly{display:none}
 .tcard{border:1px solid var(--line);border-radius:10px;padding:9px 11px;cursor:pointer;background:var(--bg)}
 .tcard.sel{border-color:var(--accent);background:var(--hl)}
 .tc1{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.tc1 .tn{min-width:0}
+.combo{text-align:right;line-height:1.25;padding:2px 8px}.combo small{display:block;font-weight:400;font-size:11px;opacity:.85}
+.tgt{display:flex;justify-content:space-between;align-items:center;gap:14px}
 .badge{flex:0 0 auto;background:#2f9e6b33;color:#7fe0b0;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:600;white-space:nowrap}
 html[data-red] .badge{background:#3a0000;color:var(--good)}
 .tc2{color:var(--muted);font-size:12.5px;margin-top:2px}
@@ -184,8 +186,8 @@ html.phone #settingsView .grid button{min-height:36px}
   </div>
 </div>
 
-<p class="legend muted tableOnly" style="margin:6px 0"><b>Best train</b> = the scope and camera that frame the target largest while it still fits whole. Click its heading to group targets by train.</p>
-<p class="legend muted cardsOnly" style="margin:6px 0"><span class="badge">mm</span> your best train (frames it largest while it fits) · <span style="display:inline-block;width:22px;height:4px;background:var(--accent);border-radius:2px;vertical-align:middle"></span> when it's up in the east, across tonight's dark <span id="darkSpan"></span>. Tap a target to see its framing.</p>
+<p class="legend muted tableOnly" style="margin:6px 0">Beside each target: its <b>best scope and camera</b>, the pair that frames it largest while it still fits whole. Sub is the exposure for that pair.</p>
+<p class="legend muted cardsOnly" style="margin:6px 0"><span class="badge">scope</span> your best scope and camera (frames it largest while it fits) · <span style="display:inline-block;width:22px;height:4px;background:var(--accent);border-radius:2px;vertical-align:middle"></span> when it's up in the east, across tonight's dark <span id="darkSpan"></span>. Tap a target to see its framing.</p>
 <div id="cards"></div>
 <div class="tablewrap"><table>
 <thead><tr id="head"></tr></thead>
@@ -595,7 +597,7 @@ function buildSettings(){fillLatLon();document.querySelectorAll("[data-k]").forE
 function buildFilters(){$("#calTrain").innerHTML=S.trains.map((t,i)=>`<option value="${i}">${escH(t.name)}</option>`).join("");}
 
 const COLS=[
- {k:"name",h:"Target",v:r=>r.o[0]+" "+r.o[1],f:r=>`<b>${r.o[1]}</b> <span class="muted">${r.o[0]!==r.o[1]&&!r.o[0].startsWith("WF ")?r.o[0]:""}</span>`},
+ {k:"name",h:"Target · best scope + camera",v:r=>r.o[0]+" "+r.o[1],f:r=>`<div class="tgt"><span><b>${r.o[1]}</b> <span class="muted">${r.o[0]!==r.o[1]&&!r.o[0].startsWith("WF ")?r.o[0]:""}</span></span>${comboBadge(r)}</div>`},
  {k:"type",h:"Type",v:r=>r.o[2],f:r=>TYPE_NAME[r.o[2]]},
  {k:"mag",h:"Mag",v:r=>r.o[7],f:r=>r.o[7]===99?`<span class="muted">–</span>`:r.o[7].toFixed(1)},
  {k:"size",h:"Size ′",v:r=>r.o[5],f:r=>r.o[5]>=r.o[6]&&r.o[6]!==r.o[5]?`${r.o[5]}×${r.o[6]}`:`${r.o[5]}`},
@@ -610,11 +612,13 @@ const COLS=[
 const minFill=()=>{const v=parseFloat($("#fSmall").value);return isNaN(v)?0:v/100;};
 const isGreen=(r,i)=>r.fits[i]&&r.fills[i]>=minFill();
 // One column: your best train (the longest that fits) and its sub length
+// the best scope + camera for a target, shown on the right of its name
+function comboBadge(r){const t=S.trains[r.best],fp=r.fills[r.best]*100;
+  const tip=`${r.o[1]} spans ${fp<1?"under 1":fp.toFixed(0)}% of the frame on ${t.name} (${t.fl} mm) with the ${camOf(t).name}: the train that frames it largest while it still fits.`;
+  return `<span class="badge combo" title="${escH(tip)}">${escH(t.name)}<small>${escH(camShort(camOf(t).name))}</small></span>`;}
+// sub length on the best train
 function trainCol(){
-  return {k:"train",h:"Best train · sub",v:r=>S.trains[r.best].fl*1e4+r.best*10+r.fills[r.best],
-    f:r=>{const t=S.trains[r.best],fp=r.fills[r.best]*100,sub=r.subs[r.best]!=null?` · ${r.subs[r.best]} s`:"";
-      const tip=`${r.o[1]} spans ${fp<1?"under 1":fp.toFixed(0)}% of the frame on ${t.name} with the ${camOf(t).name}. Your best train for it: the one it fills most while still fitting.`;
-      return `<span title="${escH(tip)}"><b>${escH(trainShort(t))}${sub}</b></span>`;}};}
+  return {k:"train",h:"Sub",v:r=>r.subs[r.best]??9999,f:r=>r.subs[r.best]!=null?`${r.subs[r.best]} s`:"–"};}
 
 // Moon as seen in the sky: lit side on the right when waxing in the north, mirrored in the south
 function moonSVG(k,waxing,south){const r=11,rx=(r*Math.abs(1-2*k)).toFixed(2),flip=(waxing!==south)?"":' transform="scale(-1,1)"';
@@ -718,7 +722,7 @@ function render(){
     const tr=r.transit>=0?`transit ${fmtTime(N.t[r.transit])}`:"";
     const L=r.eStart!=null?Math.max(0,(r.eStart-N.ds)/span*100):0,W=r.eStart!=null?Math.max(2,(r.eEnd-r.eStart)/span*100):0;
     const id=r.o[0]!==r.o[1]&&!r.o[0].startsWith("WF ")?` <span class="muted">${r.o[0]}</span>`:"";
-    return `<div class="tcard${selected===r.o[0]?" sel":""}" data-id="${r.o[0]}"><div class="tc1"><span class="tn"><b>${r.o[1]}</b>${id}</span><span class="badge">${escH(trainShort(t))}</span></div>
+    return `<div class="tcard${selected===r.o[0]?" sel":""}" data-id="${r.o[0]}"><div class="tc1"><span class="tn"><b>${r.o[1]}</b>${id}</span>${comboBadge(r)}</div>
       <div class="tc2">${[sub,win,tr].filter(Boolean).join(" · ")}</div>${r.eStart!=null?`<div class="tbar"><i style="left:${L.toFixed(1)}%;width:${Math.min(W,100-L).toFixed(1)}%"></i></div>`:""}</div>`;}).join("");
   document.querySelectorAll("#cards .tcard").forEach(c=>c.onclick=()=>{if(selected===c.dataset.id){closeChart();return;}selected=c.dataset.id;render();drawChart(selected);
     $("#chartBox").scrollIntoView({behavior:"smooth",block:"start"});});
@@ -820,6 +824,7 @@ $("#locHere").onclick=()=>{const b=$("#locHere");
 <p class="muted" style="font-size:13px">Still blocked? Phone Settings → Apps → Firefox → Permissions → Location.</p>`
         :`<p><b>Couldn't get a position fix</b> (${e.code===3?"timed out":"no position"}). Indoors it can take a while: try again, or near a window.</p>`);},
     {enableHighAccuracy:false,timeout:20000,maximumAge:600000});};
+$("#locHere2").onclick=()=>$("#locHere").click(); // Settings button: same as Location on the main page
 function gpsHelp(html){$("#gpsMsg").innerHTML=html;$("#gpsBox").hidden=false;}
 $("#gpsOk").onclick=()=>{$("#gpsBox").hidden=true;};
 $("#gpsManual").onclick=()=>{$("#gpsBox").hidden=true;location.hash="settings";setTimeout(()=>{const d=$("#locManual");d.open=true;d.scrollIntoView({block:"center"});$("#latV").focus();},50);};
