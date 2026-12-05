@@ -71,7 +71,6 @@ canvas{width:100%;height:220px;display:block}
   <input type="date" id="date">
   <button id="next">Night ▶</button>
   <button id="today">Tonight</button>
-  <button id="locHere" title="Use this device's location">📍 My location</button>
   <span style="flex:1"></span>
   <button id="openSettings">⚙ Settings</button>
   <button id="red">Red mode</button>
@@ -124,8 +123,10 @@ canvas{width:100%;height:220px;display:block}
 <h1>Settings</h1>
 <div class="grid">
   <fieldset><legend>Location</legend>
-    <label>Latitude (° , S negative)<input type="number" step="0.01" data-k="lat"></label>
-    <label>Longitude (° , E positive)<input type="number" step="0.01" data-k="lon"></label>
+    <p id="locFirst" hidden style="margin:0 0 8px;padding:8px;border:1px solid #f0b429;border-radius:6px">Enter your site's latitude and longitude in decimal degrees and pick S/N and E/W (e.g. 33.87 S, 151.21 E), then <b>Save as location…</b>. Everything is worked out for that place.</p>
+    <label>Latitude (°)<span><input type="text" inputmode="decimal" id="latV" style="width:90px" placeholder="33.87"> <select id="latH"><option value="S">S</option><option value="N">N</option></select></span></label>
+    <label>Longitude (°)<span><input type="text" inputmode="decimal" id="lonV" style="width:90px" placeholder="151.21"> <select id="lonH"><option value="E">E</option><option value="W">W</option></select></span></label>
+    <p id="locErr" class="muted" hidden style="color:#ff6b6b;margin:2px 0 6px"></p>
     <label>Time zone<input type="text" data-k="tz" style="width:170px"></label>
     <label>Sky SQM (mag/arcsec², moonless zenith)<input type="number" step="0.05" data-k="sqm"></label>
     <div style="margin-top:6px"><button id="locSave">Save as location…</button> <button id="locDel">Delete selected location</button></div>
@@ -326,7 +327,10 @@ const DEFAULTS={lat:-33.87,lon:151.21,tz:"Australia/Sydney",sqm:21.0,minAlt:20,t
   locName:"Sydney (example)"};
 const STORE="astroTargets.v1";
 let S=JSON.parse(JSON.stringify(DEFAULTS));
-try{const raw=localStorage.getItem(STORE);if(raw)S=Object.assign(S,JSON.parse(raw));}catch(e){}
+let firstVisit=true;
+try{const raw=localStorage.getItem(STORE);if(raw){S=Object.assign(S,JSON.parse(raw));firstVisit=false;}}catch(e){}
+if(!isFinite(S.lat)||!isFinite(S.lon)||S.lat===null||S.lon===null){S.lat=DEFAULTS.lat;S.lon=DEFAULTS.lon;firstVisit=true;}
+(S.locations||[]).forEach(l=>{if(!isFinite(l.lat)||l.lat===null)l.lat=DEFAULTS.lat;if(!isFinite(l.lon)||l.lon===null)l.lon=DEFAULTS.lon;});
 // one-off: add the Canon 50 mm wide-field train to settings saved before it existed
 if(!S.addedCanon50){if(!S.trains.some(t=>t.fl===50))S.trains.unshift({name:"Canon 50 f/4",fl:50,ap:12.5});S.addedCanon50=true;save();}
 function save(){try{localStorage.setItem(STORE,JSON.stringify(S));}catch(e){}}
@@ -428,8 +432,17 @@ function todayStr(){const now=new Date();const parts=new Intl.DateTimeFormat("en
   if(+g("hour")<12)d=new Date(d-86400000);return d.toISOString().slice(0,10);}
 function shiftDate(n){const d=new Date($("#date").value+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+n);$("#date").value=d.toISOString().slice(0,10);run();}
 
-function buildSettings(){document.querySelectorAll("[data-k]").forEach(el=>{el.value=S[el.dataset.k];
-  el.onchange=()=>{const k=el.dataset.k;S[k]=(k==="tz")?el.value.trim():parseFloat(el.value);
+function fillLatLon(){$("#latV").value=Math.abs(S.lat).toFixed(2);$("#latH").value=S.lat<0?"S":"N";
+  $("#lonV").value=Math.abs(S.lon).toFixed(2);$("#lonH").value=S.lon<0?"W":"E";}
+function setLatLon(){const rd=id=>parseFloat($(id).value.trim().replace(",",".").replace(/^[−–]/,"-"));
+  let la=rd("#latV"),lo=rd("#lonV");const err=$("#locErr");
+  if(!isFinite(la)||Math.abs(la)>90||!isFinite(lo)||Math.abs(lo)>180){err.textContent="Enter latitude 0–90 and longitude 0–180 as numbers, e.g. 33.87 S and 151.21 E.";err.hidden=false;return;}
+  err.hidden=true;if(la<0){la=-la;$("#latH").value="S";}if(lo<0){lo=-lo;$("#lonH").value="W";}
+  S.lat=Math.round(($("#latH").value==="S"?-la:la)*1e4)/1e4;S.lon=Math.round(($("#lonH").value==="W"?-lo:lo)*1e4)/1e4;
+  const l=S.locations.find(x=>x.name===S.locName);if(l){l.lat=S.lat;l.lon=S.lon;}save();fillLatLon();run();}
+["#latV","#lonV","#latH","#lonH"].forEach(id=>document.querySelector(id).addEventListener("change",setLatLon));
+function buildSettings(){fillLatLon();document.querySelectorAll("[data-k]").forEach(el=>{el.value=S[el.dataset.k];
+  el.onchange=()=>{const k=el.dataset.k;if(k!=="tz"){const v=parseFloat(String(el.value).replace(",","."));if(!isFinite(v)){el.value=S[k];return;}S[k]=v;}else S[k]=el.value.trim();
     const l=S.locations.find(x=>x.name===S.locName);if(l&&LOC_KEYS.includes(k))l[k]=S[k];
     const cm=S.cameras.find(x=>x.name===S.camName);if(cm&&CAM_KEYS.includes(k))cm[k]=S[k];
     save();if(CAM_KEYS.includes(k))buildSettings();run();};});
@@ -505,7 +518,7 @@ function render(){const trSel=$("#fTrain").value;
   rows.sort((a,b)=>{const x=col.v(a),y=col.v(b);const c=(typeof x==="string"?x.localeCompare(y):x-y)||tie(a,b);return sortAsc?c:-c;});
   $("#rows").innerHTML=rows.map(r=>`<tr data-id="${r.o[0]}" class="${selected===r.o[0]?"sel":""}">${cols.map(c=>`<td>${c.f(r)}</td>`).join("")}</tr>`).join("");
   document.querySelectorAll("#rows tr").forEach(tr=>tr.onclick=()=>{if(selected===tr.dataset.id){closeChart();return;}selected=tr.dataset.id;render();drawChart(selected);});
-  $("#count").textContent=`${rows.length} of ${CAT.length} targets`;}
+  $("#count").textContent=`${rows.length} of ${CAT.length} targets`+(rows.length?"":" — none match. Try lowering Smallest target or East of meridian, or check your location in ⚙ Settings.");}
 
 function cssVar(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
 // sky-survey picture of exactly what one train frames (CDS hips2fits; north up, east left)
@@ -589,12 +602,6 @@ $("#locSave").onclick=()=>{const name=(prompt("Name for this location:",S.locNam
   const i=S.locations.findIndex(x=>x.name===name);if(i>=0)S.locations[i]=l;else S.locations.push(l);S.locName=name;save();buildLocations();};
 $("#locDel").onclick=()=>{const i=S.locations.findIndex(l=>l.name===S.locName);if(i<0)return;
   if(!confirm(`Delete saved location "${S.locName}"?`))return;S.locations.splice(i,1);save();buildLocations();};
-$("#locHere").onclick=()=>{if(!navigator.geolocation){alert("This browser can't share its location.");return;}
-  $("#locHere").textContent="📍 Locating…";
-  navigator.geolocation.getCurrentPosition(p=>{S.lat=Math.round(p.coords.latitude*100)/100;S.lon=Math.round(p.coords.longitude*100)/100;
-      try{S.tz=Intl.DateTimeFormat().resolvedOptions().timeZone||S.tz;}catch(e){}
-      S.locName="My location";save();$("#locHere").textContent="📍 My location";buildSettings();run();},
-    e=>{$("#locHere").textContent="📍 My location";alert("Couldn't get the location: "+e.message);},{timeout:15000,maximumAge:600000});};
 
 $("#chartClose").onclick=closeChart;
 $("#reset").onclick=()=>{S=JSON.parse(JSON.stringify(DEFAULTS));save();buildSettings();run();};
@@ -621,8 +628,9 @@ try{if(localStorage.getItem(STORE+".red"))document.documentElement.setAttribute(
 // settings as its own page (#settings), so the browser's Back button also returns to the targets
 function showView(){const set=location.hash==="#settings";$("#settingsView").hidden=!set;$("#mainView").hidden=set;window.scrollTo(0,0);}
 $("#openSettings").onclick=()=>{location.hash="settings";};
-$("#back").onclick=()=>{if(location.hash==="#settings")history.back();else showView();};
+$("#back").onclick=()=>{history.replaceState(null,"",location.pathname+location.search);showView();run();};
 window.addEventListener("hashchange",()=>{showView();if(location.hash!=="#settings")run();});
+if(firstVisit){save();$("#locFirst").hidden=false;location.hash="settings";}
 showView();
 // donate button: shown only once a PayPal link is set here
 const DONATE_URL="https://paypal.me/dpmilevski";
