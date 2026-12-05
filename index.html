@@ -65,7 +65,7 @@ canvas{width:100%;height:220px;display:block}
 input[type=number]{-moz-appearance:textfield;appearance:textfield}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 html.phone #horizonInputs{grid-template-columns:1fr}
-html.phone #settingsView label.hz > input{margin-left:0}
+html.phone #settingsView label.hz > input,html.phone #settingsView label.chk > input{margin-left:0}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
 .modal[hidden]{display:none}
 .modalCard{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;width:100%;max-width:380px;max-height:85vh;overflow:auto}
@@ -151,9 +151,6 @@ html.phone #settingsView .grid button{min-height:36px}
     <option value="">All types</option><option value="neb">Nebulae (emission, reflection, dark, SNR)</option><option value="pn">Planetary nebulae</option><option value="gx">Galaxies</option><option value="cl">Star clusters</option><option value="field">Wide fields / star clouds</option>
   </select>
   <select id="fTrain" hidden autocomplete="off"><option value="">Any train</option></select>
-  <label style="margin:0" title="Hide targets fainter than this magnitude. Leave empty for no limit. Objects with no listed magnitude (most nebulae) are always shown.">Brighter than mag <input type="number" id="fMag" step="0.5" min="0" placeholder="any" style="width:64px"></label>
-  <label style="margin:0">East of meridian for at least <input type="number" id="fEast" step="0.5" min="0" value="1" style="width:60px"> h</label>
-  <label style="margin:0"><input type="checkbox" id="fWest"> include targets already past the meridian</label>
   <label style="margin:0" title="How much of the frame width a target must fill to be listed (and to count as a good fit for a train). 15% keeps targets big enough to crop to a good image; raise it for frame-filling targets only. Set 0 to show everything.">Smallest target <input type="number" id="fSmall" min="0" max="90" step="5" style="width:60px"> % of frame</label>
 </div>
 
@@ -202,6 +199,11 @@ html.phone #settingsView .grid button{min-height:36px}
     <label>Time zone<input type="text" data-k="tz" style="width:170px"></label>
     </details>
     <p class="muted" style="font-size:12px;margin:4px 0 0">A saved location keeps its coordinates, time zone, SQM and horizon.</p>
+  </fieldset>
+  <fieldset><legend>Target list</legend>
+    <label style="margin:4px 0" title="Hide targets fainter than this magnitude. Leave empty for no limit. Objects with no listed magnitude (most nebulae) are always shown.">Brighter than mag <input type="number" id="fMag" step="0.5" min="0" placeholder="any" style="width:64px"></label>
+    <label style="margin:4px 0">East of meridian for at least <input type="number" id="fEast" step="0.5" min="0" value="1" style="width:60px"> h</label>
+    <label class="chk" style="margin:6px 0;justify-content:flex-start"><input type="checkbox" id="fWest" style="width:20px;height:20px;margin:0"> include targets already past the meridian</label>
   </fieldset>
   <fieldset><legend>Horizon (obstructed up to this altitude °)</legend>
     <div id="horizonInputs"></div>
@@ -748,7 +750,9 @@ $("#prev").onclick=()=>shiftDate(-1);$("#next").onclick=()=>shiftDate(1);
 $("#today").onclick=()=>{$("#date").value=todayStr();run();};
 $("#date").onchange=run;
 $("#fType").value="";$("#fTrain").value="";$("#q").value="";["#q","#fType","#fTrain","#fEast","#fMag"].forEach(s=>$(s).oninput=render);$("#fSmall").value=S.minFill??15;$("#fMag").value=S.magMax??14;$("#fMag").addEventListener("input",()=>{S.magMax=$("#fMag").value;save();});$("#fSmall").oninput=()=>{S.minFill=parseFloat($("#fSmall").value)||0;save();render();};
-fWest.onchange=()=>{results=CAT.map(analyse);render();};
+fWest.checked=!!S.incWest;$("#fEast").value=S.eastMin??1;
+fWest.onchange=()=>{S.incWest=fWest.checked;save();results=CAT.map(analyse);render();};
+$("#fEast").addEventListener("input",()=>{const v=parseFloat($("#fEast").value);if(isFinite(v)){S.eastMin=v;save();}});
 $("#red").onclick=()=>{const h=document.documentElement;if(h.hasAttribute("data-red"))h.removeAttribute("data-red");else h.setAttribute("data-red","");
   try{localStorage.setItem(STORE+".red",h.hasAttribute("data-red")?"1":"");}catch(e){}if(selected)drawChart(selected);};
 try{if(localStorage.getItem(STORE+".red"))document.documentElement.setAttribute("data-red","");}catch(e){}
