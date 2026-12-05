@@ -101,7 +101,12 @@ html[data-red] .badge{background:#3a0000;color:var(--good)}
 .tbar{position:relative;height:4px;background:var(--line);border-radius:2px;margin-top:7px}
 .tbar i{position:absolute;top:0;height:4px;background:var(--accent);border-radius:2px}
 .cloudRow{margin-top:8px}.cloudBar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line);margin-top:4px}.cloudBar i{display:block;height:8px}
-.cloudEnds{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+.cloudScale{position:relative;height:30px;font-size:11px;color:var(--muted);margin-top:1px}
+.cloudScale span{position:absolute;top:4px;transform:translateX(-50%);white-space:nowrap;line-height:1.2}
+.cloudScale span::before{content:"";position:absolute;left:50%;top:-4px;height:4px;border-left:1px solid var(--muted)}
+.cloudScale .cs0{left:0;transform:none;text-align:left}.cloudScale .cs0::before{left:0}
+.cloudScale .cs1{left:auto;right:0;transform:none;text-align:right}.cloudScale .cs1::before{left:auto;right:0}
+.cloudScale .cs0,.cloudScale .cs1{color:var(--text)}.cloudScale small{display:block;color:var(--muted);font-size:10px}
 .nw{white-space:nowrap}.moonRow{display:flex;align-items:center;gap:10px;margin-top:6px}.moonIcon{flex:0 0 auto}
 html[data-red] .moonIcon path{fill:#a02020}
 .trainRow{margin:8px 0;padding-bottom:6px;border-bottom:1px solid var(--line)}
@@ -633,22 +638,34 @@ async function loadClouds(){const key=cloudKey();if(CL.busy)return;CL.busy=true;
     CL={key,at:Date.now(),t:num(h.time),c:num(h.cloud_cover),lo:num(h.cloud_cover_low),mi:num(h.cloud_cover_mid),hi:num(h.cloud_cover_high),busy:false,err:""};}
   catch(e){CL.busy=false;CL.err="Cloud forecast unavailable (offline?)";CL.key=key;CL.at=Date.now();}
   renderClouds();}
-function cloudAt(ms){if(!CL.t.length)return null;const i=Math.floor((ms/1000-CL.t[0])/3600);return i>=0&&i<CL.t.length&&CL.c[i]!=null?i:null;}
+function cloudAt(ms){if(!CL.t.length)return null;const i=Math.round((ms/1000-CL.t[0])/3600);return i>=0&&i<CL.t.length&&CL.c[i]!=null?i:null;}
 const cloudCls=v=>v<20?"good":v<50?"warn":"bad";
+// time scale under the cloud bar: the imaging session's start and end, and each whole hour between
+function cloudScale(){const tS=N.t[N.ds],len=Math.max(1,N.t[N.de]-tS),pos=i=>(N.t[i]-tS)/len*100,marks=[];
+  for(let i=N.ds+1;i<N.de;i++){const t=fmtTime(N.t[i]);if(t.endsWith(":00"))marks.push(`<span style="left:${pos(i).toFixed(2)}%">${t}</span>`);}
+  return `<div class="cloudScale"><span class="cs0">${fmtTime(N.t[N.ds])}<small>session start</small></span>${marks.join("")}<span class="cs1">${fmtTime(N.t[N.de])}<small>session end</small></span></div>`;}
+// hide any hour label that would run into its neighbour or the start/end labels (narrow screens)
+function fitCloudScale(){const sc=document.querySelector(".cloudScale");if(!sc)return;const all=[...sc.children],end=all[all.length-1];
+  all.forEach(e=>e.style.visibility="");let prev=all[0].getBoundingClientRect().right;const endL=end.getBoundingClientRect().left;
+  all.slice(1,-1).forEach(e=>{const r=e.getBoundingClientRect();if(r.left<prev+6||r.right>endL-6)e.style.visibility="hidden";else prev=r.right;});}
+addEventListener("resize",fitCloudScale);
 function renderClouds(){const el=$("#clouds");if(!el||!N)return;
   if(CL.key!==cloudKey()||Date.now()-CL.at>(CL.err?2:30)*60000){if(!CL.busy){el.innerHTML=`<span class="muted">Loading cloud forecast…</span>`;loadClouds();}return;}
   if(CL.err){el.innerHTML=`<span class="muted">${CL.err}</span>`;return;}
   if(N.ds<0){el.innerHTML="";return;}
-  const hrs=[];for(let i=N.ds;i<=N.de;i+=60/STEP){const k=cloudAt(N.t[i]);if(k!=null)hrs.push([i,k]);}
-  if(!hrs.length){el.innerHTML=`<span class="muted">No cloud forecast this far ahead (16 days).</span>`;return;}
-  const avg=Math.round(hrs.reduce((a,[,k])=>a+CL.c[k],0)/hrs.length),clear=hrs.filter(([,k])=>CL.c[k]<20).length;
+  // each forecast value is the cloud at its hour, so it covers half an hour either side, cut to the session
+  const tS=N.t[N.ds],tE=N.t[N.de],len=Math.max(1,tE-tS),H=3600000,hrs=[];
+  CL.t.forEach((t,k)=>{const T=t*1000,a=Math.max(tS,T-H/2),b=Math.min(tE,T+H/2);if(b>a)hrs.push({k,a,b,v:CL.c[k]});});
+  const known=hrs.filter(h=>h.v!=null);
+  if(!known.length){el.innerHTML=`<span class="muted">No cloud forecast this far ahead (16 days).</span>`;return;}
+  const kLen=known.reduce((s,h)=>s+h.b-h.a,0),avg=Math.round(known.reduce((s,h)=>s+h.v*(h.b-h.a),0)/kLen);
+  const whole=known.filter(h=>h.b-h.a>=H/2),clear=whole.filter(h=>h.v<20).length;
   const nowK=cloudAt(Date.now()),isTonight=$("#date").value===todayStr();
   const nowTxt=isTonight&&nowK!=null?`now <b class="${cloudCls(CL.c[nowK])}">${CL.c[nowK]}%</b> · `:"";
-  const span=N.de-N.ds||1;
-  const cells=hrs.map(([i,k],n)=>{const nx=n+1<hrs.length?hrs[n+1][0]:N.de;const w=(Math.max(nx,i+1)-i)/span*100;const v=CL.c[k];
-    return `<i title="${fmtTime(N.t[i])}: ${v}% (low ${CL.lo[k]}, mid ${CL.mi[k]}, high ${CL.hi[k]})" style="width:${w.toFixed(2)}%;background:${v<20?"var(--good)":v<50?"var(--warn)":"var(--muted)"};opacity:${(0.35+v/100*0.65).toFixed(2)}"></i>`;}).join("");
-  el.innerHTML=`<div class="cloudRow"><span>☁ Clouds: ${nowTxt}dark-hours average <b class="${cloudCls(avg)}">${avg}%</b> · clear hours ${clear} of ${hrs.length}</span>
-    <div class="cloudBar">${cells}</div><div class="cloudEnds"><span>${fmtTime(N.t[N.ds])}</span><span>${fmtTime(N.t[N.de])}</span></div></div>`;}
+  const cells=hrs.map(({k,a,b,v})=>{const w=((b-a)/len*100).toFixed(3);if(v==null)return `<i style="width:${w}%;background:transparent"></i>`;
+    return `<i title="${fmtTime(Math.max(a,CL.t[k]*1000))}: ${v}% (low ${CL.lo[k]}, mid ${CL.mi[k]}, high ${CL.hi[k]})" style="width:${w}%;background:${v<20?"var(--good)":v<50?"var(--warn)":"var(--muted)"};opacity:${(0.35+v/100*0.65).toFixed(2)}"></i>`;}).join("");
+  el.innerHTML=`<div class="cloudRow"><span>☁ Clouds: ${nowTxt}dark-hours average <b class="${cloudCls(avg)}">${avg}%</b> · clear hours ${clear} of ${whole.length}</span>
+    <div class="cloudBar">${cells}</div>${cloudScale()}</div>`;fitCloudScale();}
 
 
 
