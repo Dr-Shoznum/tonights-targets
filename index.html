@@ -221,6 +221,8 @@ html.phone #settingsView .grid button{min-height:36px}
     </details>
     <p class="muted" style="font-size:12px;margin:4px 0 0">A saved location keeps its coordinates, time zone, SQM and horizon.</p>
     <p class="muted" style="font-size:12px;margin:6px 0 0"><b>Privacy:</b> locations and all settings are kept in this browser on this device only. The app has no server and never sends them to its website. The cloud forecast asks Open-Meteo for your coordinates rounded to about 1 km; nothing else leaves the device.</p>
+    <div style="margin-top:8px"><button id="exportS">Export settings</button> <button id="importS">Import settings</button><input type="file" id="importFile" accept=".json,application/json" hidden></div>
+    <p class="muted" style="font-size:12px;margin:4px 0 0">To use your locations and all settings on another phone or tablet, export a file here and import it there.</p>
   </fieldset>
   <fieldset><legend>Target list</legend>
     <label style="margin:4px 0" title="Hide targets fainter than this magnitude. Leave empty for no limit. Objects with no listed magnitude (most nebulae) are always shown.">Brighter than mag <input type="number" id="fMag" step="0.5" min="0" placeholder="any" style="width:64px"></label>
@@ -266,7 +268,7 @@ html.phone #settingsView .grid button{min-height:36px}
     <button id="calGo">Set SQM from this sub</button> <span id="calOut" class="muted"></span>
   </fieldset>
 </div>
-<p class="muted" style="margin:8px 0 0">Settings are kept in this browser only. To move them to another phone or tablet, export a file here and import it there. <span class="nw"><button id="exportS">Export settings</button> <button id="importS">Import settings</button></span> <button id="reset">Reset to defaults</button><input type="file" id="importFile" accept=".json,application/json" hidden></p>
+<p class="muted" style="margin:8px 0 0">Settings are kept in this browser only. <button id="reset">Reset to defaults</button></p>
 </section>
 <div id="gpsBox" class="modal" hidden><div class="modalCard">
   <h2 style="margin:0 0 8px;font-size:17px">Location</h2><div id="gpsMsg"></div>
