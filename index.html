@@ -193,8 +193,8 @@ html.phone #settingsView .grid button{min-height:36px}
   </div>
 </div>
 
-<p class="legend muted tableOnly" style="margin:6px 0">Beside each target: the <b>best of your scope + camera pairings</b>, the one that frames it largest while it still fits whole. Sub is the exposure for that pairing.</p>
-<p class="legend muted cardsOnly" style="margin:6px 0"><span class="badge">scope</span> your best scope and camera (frames it largest while it fits) · <span style="display:inline-block;width:22px;height:4px;background:var(--accent);border-radius:2px;vertical-align:middle"></span> when it's up in the east, across tonight's dark <span id="darkSpan"></span>. Tap a target to see its framing.</p>
+<p class="legend muted tableOnly" style="margin:6px 0">Beside each target: the <b>best of your scope + camera pairings</b>, the one that frames it largest while it still fits whole. Sub is the exposure for that pairing, ×count how many fit in the time it is up (east h, or total h when past-meridian targets are included). Transit is when the target crosses the meridian, which is when an equatorial mount flips.</p>
+<p class="legend muted cardsOnly" style="margin:6px 0"><span class="badge">scope</span> your best scope and camera (frames it largest while it fits) · <span style="display:inline-block;width:22px;height:4px;background:var(--accent);border-radius:2px;vertical-align:middle"></span> when it's up in the east, across tonight's dark <span id="darkSpan"></span>. Subs: how many fit in the time it is up. Flip: when it crosses the meridian. Tap a target to see its framing.</p>
 <div id="cards"></div>
 <div class="tablewrap"><table>
 <thead><tr id="head"></tr></thead>
@@ -558,7 +558,7 @@ function analyse(o){const{p,pts}=track(o);let east=[],all=[],transit=-1,maxAlt=-
   for(let i=0;i<NS;i++){const q=pts[i];if(q.ok){all.push(i);if(q.ha<0)east.push(i);if(q.alt>maxAlt)maxAlt=q.alt;}
     if(i>0&&pts[i-1].ha<0&&q.ha>=0&&transit<0)transit=i;}
   const win=(fWest.checked?all:east);const mid=win.length?win[Math.floor(win.length/2)]:-1;
-  const r={o,p,eastH:east.length*STEP/60,totH:all.length*STEP/60,eStart:east[0],eEnd:east[east.length-1],
+  const r={o,p,eastH:east.length*STEP/60,totH:all.length*STEP/60,eStart:east[0],eEnd:east[east.length-1],aStart:all[0],aEnd:all[all.length-1],
     transit,transitAlt:90-Math.abs(S.lat-p.dec),maxAlt,mid,moonSep:null,skyV:null,subs:[],fills:[],best:-1,mosaic:false};
   if(mid>=0){r.moonSep=angSep(p.ra,p.dec,N.mRa[mid],N.mDec[mid]);
     r.skyV=skyMag(pts[mid].alt,N.mAlt[mid],r.moonSep,N.mPhase[mid],S.sqm);
@@ -643,7 +643,7 @@ const COLS=[
  {k:"size",h:"Size ′",v:r=>r.o[5],f:r=>r.o[5]>=r.o[6]&&r.o[6]!==r.o[5]?`${r.o[5]}×${r.o[6]}`:`${r.o[5]}`},
  {k:"eastH",h:"East h",v:r=>r.eastH,f:r=>r.eastH?r.eastH.toFixed(1):"–"},
  {k:"eStart",h:"East window (order)",v:r=>r.eStart??999,f:r=>r.eStart!=null?`${fmtTime(N.t[r.eStart])}–${fmtTime(N.t[r.eEnd])}`:"–"},
- {k:"transit",h:"Transit",v:r=>r.transit,f:r=>r.transit>=0?`${fmtTime(N.t[r.transit])} <span class="muted">${r.transitAlt.toFixed(0)}°</span>`:"–"},
+ {k:"transit",h:"Transit (flip)",v:r=>r.transit,f:r=>r.transit>=0?`${fmtTime(N.t[r.transit])} <span class="muted">${r.transitAlt.toFixed(0)}°</span>`:"–"},
  {k:"totH",h:"Total h",v:r=>r.totH,f:r=>r.totH.toFixed(1)},
  {k:"moon",h:"Moon °",v:r=>r.moonSep??999,f:r=>r.moonSep==null?"–":(N.mAlt[r.mid]<=0?`<span class="muted">down</span>`:`<span class="${r.moonSep<30?"bad":r.moonSep<60?"warn":""}">${r.moonSep.toFixed(0)}</span>`)},
  {k:"sky",h:"Sky",v:r=>r.skyV??0,f:r=>r.skyV==null?"–":r.skyV.toFixed(2)},
@@ -656,9 +656,11 @@ const isGreen=(r,i)=>r.fits[i]&&r.fills[i]>=minFill();
 function comboBadge(r){const t=TR[r.best],fp=r.fills[r.best]*100;
   const tip=`${r.o[1]} spans ${fp<1?"under 1":fp.toFixed(0)}% of the frame on ${t.name} (${t.fl} mm) with the ${camOf(t).name}: the train that frames it largest while it still fits.`;
   return `<span class="badge combo" title="${escH(tip)}">${escH(t.name)}<small>${escH(camShort(camOf(t).name))}</small></span>`;}
-// sub length on the best train
+// sub length on the best train, and how many fit in the window shown
+const winH=r=>fWest.checked?r.totH:r.eastH;
+const nSubs=r=>r.subs[r.best]!=null?Math.floor(winH(r)*3600/r.subs[r.best]):0;
 function trainCol(){
-  return {k:"train",h:"Sub",v:r=>r.subs[r.best]??9999,f:r=>r.subs[r.best]!=null?`${r.subs[r.best]} s`:"–"};}
+  return {k:"train",h:"Sub × count",v:r=>r.subs[r.best]??9999,f:r=>r.subs[r.best]!=null?`${r.subs[r.best]} s <span class="muted">×${nSubs(r)}</span>`:"–"};}
 
 // the Moon's age and its next main phases (new, first quarter, full, last quarter) from the middle of the night
 const elong=ms=>{const jd=jdOf(ms);return n360(moonPos(jd).lam-sunPos(jd).lam);};
@@ -781,9 +783,9 @@ function render(){if(!N)return;
   // phone view: one card per target with its best train, sub length and a bar showing when in the dark it is up east
   const span=Math.max(1,N.de-N.ds);
   $("#darkSpan").textContent=N.ds>=0?`(${fmtTime(N.t[N.ds])} → ${fmtTime(N.t[N.de])})`:"";
-  $("#cards").innerHTML=rows.map(r=>{const t=TR[r.best],sub=r.subs[r.best]!=null?`${r.subs[r.best]} s subs`:"";
-    const win=r.eStart!=null?`up ${fmtTime(N.t[r.eStart])}–${fmtTime(N.t[r.eEnd])}`:"";
-    const tr=r.transit>=0?`transit ${fmtTime(N.t[r.transit])}`:"";
+  $("#cards").innerHTML=rows.map(r=>{const t=TR[r.best],sub=r.subs[r.best]!=null?`${nSubs(r)} × ${r.subs[r.best]} s`:"";
+    const[ws,we]=fWest.checked?[r.aStart,r.aEnd]:[r.eStart,r.eEnd],win=ws!=null?`up ${fmtTime(N.t[ws])}–${fmtTime(N.t[we])}`:"";
+    const tr=r.transit>=0?`flip ${fmtTime(N.t[r.transit])}`:"";
     const L=r.eStart!=null?Math.max(0,(r.eStart-N.ds)/span*100):0,W=r.eStart!=null?Math.max(2,(r.eEnd-r.eStart)/span*100):0;
     const id=r.o[0]!==r.o[1]&&!r.o[0].startsWith("WF ")?` <span class="muted">${r.o[0]}</span>`:"";
     return `<div class="tcard${selected===r.o[0]?" sel":""}" data-id="${r.o[0]}"><div class="tc1"><span class="tn"><b>${r.o[1]}</b>${id}</span>${comboBadge(r)}</div>
