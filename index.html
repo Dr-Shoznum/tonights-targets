@@ -74,6 +74,18 @@ html.phone #settingsView label.hz > input{margin-left:0}
 button.primary{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600;min-height:38px}
 button.danger{background:var(--bad);border-color:var(--bad);color:#fff;font-weight:600}
 .modalCard button{min-height:38px;padding:6px 16px}
+#topLine{display:flex;align-items:center;gap:8px;margin:4px 0 6px}
+#topLine #appTitle{margin:0;flex:1;min-width:0;font-size:20px}
+.byline{font-size:12px;font-weight:400;color:var(--muted);white-space:nowrap}
+#openSettings.icon{font-size:20px;line-height:1;padding:4px 9px;min-height:34px}
+#locBar{margin:6px 0}#locBar #locSel{flex:1;min-width:0;max-width:520px}
+#navBar{margin:6px 0}
+html.phone #topLine{gap:6px}html.phone #topLine #appTitle{font-size:17px}
+html.phone #topLine .long,html.phone #navBar .long{display:none}
+html.phone #locBar #locSel{max-width:none;font-size:13px;padding:5px 4px}
+html.phone #navBar{display:grid;grid-template-columns:auto 1fr auto auto;gap:6px}
+html.phone #navBar #date{min-width:0;width:100%}
+html.phone #navBar #prev,html.phone #navBar #next{min-width:40px}
 .trainRow{margin:8px 0;padding-bottom:6px;border-bottom:1px solid var(--line)}
 .trTop{display:flex;gap:6px;align-items:center}.trName{width:180px}
 .trNums{margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
@@ -85,17 +97,6 @@ html.phone .trTop .trName{flex:1;min-width:0;width:auto}
 html.phone #settingsView .grid button{min-height:36px}
 /* phone layout: switched on by fitLayout() from the width the page really has, in units of its rendered text */
   html.phone main{padding:8px 10px 32px}
-  html.phone #topLine{font-size:18px;gap:6px 8px}
-  html.phone #topLine #locLabel{font-size:13px;flex-basis:100%;order:1}
-  html.phone #topLine #appTitle{flex-basis:100%}
-html.phone #topLine #locSel{order:2;flex:1;min-width:0;font-size:13px!important;padding:5px 4px}
-  html.phone #topLine > span[style]{display:none}
-  html.phone #topLine #openSettings{order:3}
-  html.phone #navBar{display:grid;grid-template-columns:auto 1fr auto;gap:6px}
-  html.phone #navBar > span{display:none}
-  html.phone #navBar #date{min-width:0;width:100%}
-  html.phone #navBar{grid-template-areas:"p d n" "t l l" "r o o"}
-  html.phone #prev{grid-area:p}#date{grid-area:d}#next{grid-area:n}#today{grid-area:t}#locHere{grid-area:l}#red{grid-area:r}#donate{grid-area:o;justify-content:center}
   html.phone #filterBar{gap:4px 8px}
   html.phone #filterBar #q{width:100%!important}
   html.phone label.sl{flex-wrap:wrap;width:100%;gap:2px 8px}
@@ -111,17 +112,22 @@ html.phone #topLine #locSel{order:2;flex:1;min-width:0;font-size:13px!important;
 <body>
 <main>
 <div id="mainView">
-<h1 id="topLine" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px"><span id="appTitle">Tonight's Targets</span> <span class="muted" id="locLabel" hidden></span> <select id="locSel" title="Saved locations" style="font-size:14px;font-weight:400"></select><span style="flex:1"></span><button id="openSettings" style="font-size:14px;font-weight:400">⚙ Settings</button></h1>
-
-<div class="bar" id="navBar">
-  <button id="prev">◀ Night</button>
-  <input type="date" id="date">
-  <button id="next">Night ▶</button>
-  <button id="today">Tonight</button>
-  <button id="locHere" title="Use this phone's location">📍 My location</button>
-  <span style="flex:1"></span>
-  <button id="red">Red mode</button>
+<div id="topLine">
+  <h1 id="appTitle">Tonight's Targets <small class="byline">by Petar Milevski © 2026</small></h1>
+  <span class="muted" id="locLabel" hidden></span>
+  <button id="red" title="Red light for night vision">Red<span class="long"> mode</span></button>
   <a id="donate" class="donate" href="#" target="_blank" rel="noopener" hidden>♥ Donate</a>
+  <button id="openSettings" class="icon" title="Settings" aria-label="Settings">⚙</button>
+</div>
+<div class="bar" id="locBar">
+  <select id="locSel" title="Saved locations"></select>
+  <button id="locHere" title="Use this phone's location">📍 My location</button>
+</div>
+<div class="bar" id="navBar">
+  <button id="prev" title="Previous night">◀<span class="long"> Night</span></button>
+  <input type="date" id="date">
+  <button id="next" title="Next night"><span class="long">Night </span>▶</button>
+  <button id="today">Tonight</button>
 </div>
 
 <div class="summary" id="summary"></div>
