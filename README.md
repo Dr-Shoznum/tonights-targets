@@ -19,7 +19,7 @@ Open it at **https://dr-shoznum.github.io/tonights-targets/**.
 
 **On a computer**, you can also open the downloaded `index.html` directly (`firefox index.html`). Phone browsers don't run a downloaded file properly, so use the address above there.
 
-The first time, open **⚙ Settings** and set your location, your horizon, imaging trains and camera.
+The first time, open **⚙ Settings** and set your location (or tap **📍 My location**), your horizon, imaging trains and camera.
 
 - **◀ Night / Night ▶ / Tonight** pick the night; everything is recalculated for that date, so targets follow the seasons.
 - **Filters**: type buttons (Nebulae, Galaxies, Clusters, Wide fields…), *Brighter than mag*, *East of meridian for at least* (hours) and *Smallest target* (% of the frame width). Clicking a column heading sorts by it; clicking *Best train · sub* groups targets by train.

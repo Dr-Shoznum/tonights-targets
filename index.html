@@ -71,6 +71,7 @@ canvas{width:100%;height:220px;display:block}
   <input type="date" id="date">
   <button id="next">Night ▶</button>
   <button id="today">Tonight</button>
+  <button id="locHere" title="Use this phone's location">📍 My location</button>
   <span style="flex:1"></span>
   <button id="openSettings">⚙ Settings</button>
   <button id="red">Red mode</button>
@@ -123,7 +124,7 @@ canvas{width:100%;height:220px;display:block}
 <h1>Settings</h1>
 <div class="grid">
   <fieldset><legend>Location</legend>
-    <p id="locFirst" hidden style="margin:0 0 8px;padding:8px;border:1px solid #f0b429;border-radius:6px">Enter your site's latitude and longitude in decimal degrees and pick S/N and E/W (e.g. 33.87 S, 151.21 E), then <b>Save as location…</b>. Everything is worked out for that place.</p>
+    <p id="locFirst" hidden style="margin:0 0 8px;padding:8px;border:1px solid #f0b429;border-radius:6px">Tap <b>📍 My location</b> on the main page, or enter your site's latitude and longitude in decimal degrees and pick S/N and E/W (e.g. 33.87 S, 151.21 E), then <b>Save as location…</b>. Everything is worked out for that place.</p>
     <label>Latitude (°)<span><input type="text" inputmode="decimal" id="latV" style="width:90px" placeholder="33.87"> <select id="latH"><option value="S">S</option><option value="N">N</option></select></span></label>
     <label>Longitude (°)<span><input type="text" inputmode="decimal" id="lonV" style="width:90px" placeholder="151.21"> <select id="lonH"><option value="E">E</option><option value="W">W</option></select></span></label>
     <p id="locErr" class="muted" hidden style="color:#ff6b6b;margin:2px 0 6px"></p>
@@ -610,6 +611,14 @@ $("#locSave").onclick=()=>{const name=(prompt("Name for this location:",S.locNam
 $("#locDel").onclick=()=>{const i=S.locations.findIndex(l=>l.name===S.locName);if(i<0)return;
   if(!confirm(`Delete saved location "${S.locName}"?`))return;S.locations.splice(i,1);save();buildLocations();};
 
+$("#locHere").onclick=()=>{const b=$("#locHere");
+  if(!navigator.geolocation||!window.isSecureContext){alert("This browser can't share its location here. Enter it in ⚙ Settings instead.");return;}
+  b.textContent="📍 Locating…";
+  navigator.geolocation.getCurrentPosition(p=>{S.lat=Math.round(p.coords.latitude*100)/100;S.lon=Math.round(p.coords.longitude*100)/100;
+      try{const z=Intl.DateTimeFormat().resolvedOptions().timeZone;if(tzOK(z))S.tz=z;}catch(e){}
+      S.locName="My location";save();b.textContent="📍 My location";buildSettings();buildLocations();$("#date").value=todayStr();run();},
+    e=>{b.textContent="📍 My location";alert("Couldn't get your location ("+e.message+"). Check the browser is allowed to use location, or enter it in ⚙ Settings.");},
+    {enableHighAccuracy:false,timeout:20000,maximumAge:600000});};
 $("#chartClose").onclick=closeChart;
 $("#reset").onclick=()=>{S=JSON.parse(JSON.stringify(DEFAULTS));save();buildSettings();run();};
 $("#prev").onclick=()=>shiftDate(-1);$("#next").onclick=()=>shiftDate(1);
