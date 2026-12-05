@@ -283,6 +283,33 @@ test("Manual entry sets the location", async () => {
   await ctx.close();
 });
 
+test("Locations: edit a saved one in place, add a new one, delete", async () => {
+  const locs = [{ name: "Sydney", lat: -33.87, lon: 151.21, tz: "Australia/Sydney", sqm: 19, horizon: [0, 0, 0, 0, 0, 0, 0, 0] },
+                { name: "Dark site", lat: -34, lon: 150, tz: "Australia/Sydney", sqm: 21.5, horizon: [0, 0, 0, 0, 0, 0, 0, 0] }];
+  const { page, ctx, errors } = await open({ settings: { ...SYD, locName: "Sydney", locations: locs } });
+  page.on("dialog", d => d.type() === "prompt" ? d.accept("Test site") : d.accept());
+  await openSettings(page);
+  await page.selectOption("#locEdit", "1");
+  assert.deepEqual(await ev(page, () => [S.locName, S.sqm]), ["Dark site", 21.5]);
+  await page.fill("#latV", "34.10"); await page.dispatchEvent("#latV", "change");
+  await page.fill("[data-k=sqm]", "21.8"); await page.dispatchEvent("[data-k=sqm]", "change");
+  await page.fill("#locNameV", "Dark site 2"); await page.dispatchEvent("#locNameV", "change");
+  assert.deepEqual(await ev(page, () => S.locations.map(l => [l.name, l.lat, l.sqm])), [["Sydney", -33.87, 19], ["Dark site 2", -34.1, 21.8]]);
+  await page.fill("#locNameV", "Sydney"); await page.dispatchEvent("#locNameV", "change");
+  assert.equal(await ev(page, () => S.locName), "Dark site 2", "a duplicate name is refused");
+  await page.selectOption("#locEdit", "new");
+  await page.fill("#latV", "35.5"); await page.dispatchEvent("#latV", "change");
+  assert.deepEqual(await ev(page, () => [S.lat, S.locations.length, S.locations[1].lat]), [-35.5, 2, -34.1], "a new location leaves the saved ones alone");
+  await page.click("#locSave");
+  assert.deepEqual(await ev(page, () => [S.locName, S.locations.map(l => l.name)]), ["Test site", ["Sydney", "Dark site 2", "Test site"]]);
+  await page.click("#locDel");
+  assert.deepEqual(await ev(page, () => [S.locName, S.locations.map(l => l.name)]), ["Sydney", ["Sydney", "Dark site 2"]]);
+  await page.reload(); await page.waitForFunction(() => typeof run === "function");
+  assert.deepEqual(await ev(page, () => S.locations.map(l => [l.name, l.lat])), [["Sydney", -33.87], ["Dark site 2", -34.1]]);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test("Cloud forecast: only rounded coordinates are sent, and the bar is drawn", async () => {
   const { page, ctx, outside } = await open({ settings: { ...SYD, lat: -33.87654, lon: 151.20987 } });
   await page.waitForSelector("#clouds .cloudRow", { timeout: 5000 });
