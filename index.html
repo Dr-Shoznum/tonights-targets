@@ -156,7 +156,6 @@ html.phone #settingsView .grid button{min-height:36px}
   <select id="fType" hidden autocomplete="off">
     <option value="">All types</option><option value="neb">Nebulae (emission, reflection, dark, SNR)</option><option value="pn">Planetary nebulae</option><option value="gx">Galaxies</option><option value="cl">Star clusters</option><option value="field">Wide fields / star clouds</option>
   </select>
-  <select id="fTrain" hidden autocomplete="off"><option value="">Any train</option></select>
   <label style="margin:0" title="How much of the frame width a target must fill to be listed (and to count as a good fit for a train). 15% keeps targets big enough to crop to a good image; raise it for frame-filling targets only. Set 0 to show everything.">Smallest target <input type="number" id="fSmall" min="0" max="90" step="5" style="width:60px"> % of frame</label>
 </div>
 
@@ -478,7 +477,8 @@ function subFor(t,V){let s=S.swamp*S.rn*S.rn/skyRate(t,V);s=Math.min(Math.max(s,
 // ---------- the night ----------
 const STEP=5,NS=289;
 let N=null;
-function fmtTime(ms){return new Intl.DateTimeFormat("en-AU",{timeZone:S.tz,hour:"2-digit",minute:"2-digit",hour12:false}).format(ms);}
+let fmtCache={tz:null,f:null};
+function fmtTime(ms){if(fmtCache.tz!==S.tz)fmtCache={tz:S.tz,f:new Intl.DateTimeFormat("en-AU",{timeZone:S.tz,hour:"2-digit",minute:"2-digit",hour12:false})};return fmtCache.f.format(ms);}
 function computeNight(dateStr){const[y,m,d]=dateStr.split("-").map(Number);
   const t0=Date.UTC(y,m-1,d,12)-S.lon/15*3600000;
   const R={t:[],lst:[],sunAlt:[],mAlt:[],mRa:[],mDec:[],mPhase:[],dark:[]};
@@ -515,6 +515,7 @@ function analyse(o){const{p,pts}=track(o);let east=[],all=[],transit=-1,maxAlt=-
 
 // ---------- UI ----------
 const $=s=>document.querySelector(s);
+const escH=x=>String(x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
 // layout from what the phone really shows: screen width divided by how big text renders (the phone's display size and font size settings both count)
 function fitLayout(){const pr=document.createElement("span");pr.textContent="MMMMMMMMMM";pr.style.cssText="position:absolute;visibility:hidden;font:14px system-ui,sans-serif;white-space:nowrap";
   document.body.appendChild(pr);const scale=Math.max(0.75,pr.getBoundingClientRect().width/117);pr.remove();
@@ -561,20 +562,19 @@ function buildSettings(){fillLatLon();document.querySelectorAll("[data-k]").forE
   $("#trainInputs").innerHTML="";
   S.trains.forEach((t,i)=>{const d=document.createElement("div");d.style.margin="6px 0";
     d.className="trainRow";
-    d.innerHTML=`<div class="trTop"><input type="text" class="trName" value="${t.name}"> <button title="Remove this train">✕</button></div>
+    d.innerHTML=`<div class="trTop"><input type="text" class="trName" value="${escH(t.name)}"> <button title="Remove this train">✕</button></div>
       <div class="trNums">FL <input type="number" style="width:70px" value="${t.fl}"> mm &nbsp; aperture <input type="number" style="width:70px" step="0.5" value="${t.ap}"> mm</div>
       <div class="muted" style="font-size:12px"></div>`;
     const[nm,fl,ap]=d.querySelectorAll("input");
     const upd=()=>{t.name=nm.value;t.fl=parseFloat(fl.value)||t.fl;t.ap=parseFloat(ap.value)||t.ap;const f=fov(t);
       d.querySelector(".muted").textContent=`f/${(t.fl/t.ap).toFixed(1)} · ${pixScale(t).toFixed(2)}″/px · ${f.w.toFixed(2)}° × ${f.h.toFixed(2)}°`;};
     upd();[nm,fl,ap].forEach(x=>x.onchange=()=>{upd();save();buildFilters();run();});
-    d.querySelector("button").onclick=()=>{if(S.trains.length<2||!confirm(`Remove ${t.name}?`))return;S.trains.splice(i,1);$("#fTrain").value="";save();buildSettings();run();};
+    d.querySelector("button").onclick=()=>{if(S.trains.length<2||!confirm(`Remove ${t.name}?`))return;S.trains.splice(i,1);save();buildSettings();run();};
     $("#trainInputs").appendChild(d);});
   const add=document.createElement("button");add.textContent="+ Add train";
   add.onclick=()=>{S.trains.push({name:"New train",fl:300,ap:60});save();buildSettings();run();};$("#trainInputs").appendChild(add);
   buildFilters();}
-function buildFilters(){const cur=$("#fTrain").value;$("#fTrain").innerHTML='<option value="">Any train</option>'+S.trains.map((t,i)=>`<option value="${i}">Good fit at ${t.fl} mm</option>`).join("");$("#fTrain").value=cur;
-  $("#calTrain").innerHTML=S.trains.map((t,i)=>`<option value="${i}">${t.name}</option>`).join("");}
+function buildFilters(){$("#calTrain").innerHTML=S.trains.map((t,i)=>`<option value="${i}">${escH(t.name)}</option>`).join("");}
 
 const COLS=[
  {k:"name",h:"Target",v:r=>r.o[0]+" "+r.o[1],f:r=>`<b>${r.o[1]}</b> <span class="muted">${r.o[0]!==r.o[1]&&!r.o[0].startsWith("WF ")?r.o[0]:""}</span>`},
@@ -591,13 +591,12 @@ const COLS=[
 // green = fills at least 15% of the frame's long side and fits inside 90% of the frame both ways
 const minFill=()=>{const v=parseFloat($("#fSmall").value);return isNaN(v)?0:v/100;};
 const isGreen=(r,i)=>r.fits[i]&&r.fills[i]>=minFill();
-// One column: your best train and its sub length; with a train chosen, that train (outlined when it is the best)
-function trainCol(trSel){const pick=r=>trSel===""?r.best:+trSel;
-  return {k:"train",h:trSel===""?"Best train · sub":`${S.trains[+trSel].fl} mm · sub`,v:r=>S.trains[pick(r)].fl*1000+r.fills[pick(r)],
-    f:r=>{const i=pick(r),t=S.trains[i],fp=r.fills[i]*100,sub=r.subs[i]!=null?` · ${r.subs[i]} s`:"",isBest=i===r.best;
-      const txt=`${t.fl} mm${sub}`;
-      const tip=`${r.o[1]} spans ${fp<1?"under 1":fp.toFixed(0)}% of the ${t.fl} mm frame.`+(isBest?" Your best train for it: the longest that fits.":` Your best train for it is ${S.trains[r.best].fl} mm.`);
-      return `<span title="${tip.replace(/"/g,"&quot;")}">${isBest?`<b>${txt}</b>`:txt+` <span class="muted">(best ${S.trains[r.best].fl} mm)</span>`}</span>`;}};}
+// One column: your best train (the longest that fits) and its sub length
+function trainCol(){
+  return {k:"train",h:"Best train · sub",v:r=>S.trains[r.best].fl*1000+r.fills[r.best],
+    f:r=>{const t=S.trains[r.best],fp=r.fills[r.best]*100,sub=r.subs[r.best]!=null?` · ${r.subs[r.best]} s`:"";
+      const tip=`${r.o[1]} spans ${fp<1?"under 1":fp.toFixed(0)}% of the ${t.fl} mm frame. Your best train for it: the longest that fits.`;
+      return `<span title="${escH(tip)}"><b>${t.fl} mm${sub}</b></span>`;}};}
 
 // Moon as seen in the sky: lit side on the right when waxing in the north, mirrored in the south
 function moonSVG(k,waxing,south){const r=11,rx=(r*Math.abs(1-2*k)).toFixed(2),flip=(waxing!==south)?"":' transform="scale(-1,1)"';
@@ -625,17 +624,19 @@ function run(){N=computeNight($("#date").value);
 
 // ---------- cloud forecast: Open-Meteo (free, no key; only the rounded coordinates are sent) ----------
 let CL={key:"",at:0,t:[],c:[],lo:[],mi:[],hi:[],busy:false,err:""};
+addEventListener("online",()=>{if(CL.err){CL.at=0;renderClouds();}});
 function cloudKey(){return S.lat.toFixed(2)+","+S.lon.toFixed(2);}
 async function loadClouds(){const key=cloudKey();if(CL.busy)return;CL.busy=true;
   try{const u=`https://api.open-meteo.com/v1/forecast?latitude=${S.lat.toFixed(2)}&longitude=${S.lon.toFixed(2)}&hourly=cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high&forecast_days=16&past_days=1&timeformat=unixtime&timezone=GMT`;
     const r=await fetch(u);if(!r.ok)throw new Error("HTTP "+r.status);const j=await r.json(),h=j.hourly;
-    CL={key,at:Date.now(),t:h.time,c:h.cloud_cover,lo:h.cloud_cover_low,mi:h.cloud_cover_mid,hi:h.cloud_cover_high,busy:false,err:""};}
+    const num=a=>(a||[]).map(v=>v==null?null:Math.round(Number(v)));
+    CL={key,at:Date.now(),t:num(h.time),c:num(h.cloud_cover),lo:num(h.cloud_cover_low),mi:num(h.cloud_cover_mid),hi:num(h.cloud_cover_high),busy:false,err:""};}
   catch(e){CL.busy=false;CL.err="Cloud forecast unavailable (offline?)";CL.key=key;CL.at=Date.now();}
   renderClouds();}
 function cloudAt(ms){if(!CL.t.length)return null;const i=Math.floor((ms/1000-CL.t[0])/3600);return i>=0&&i<CL.t.length&&CL.c[i]!=null?i:null;}
 const cloudCls=v=>v<20?"good":v<50?"warn":"bad";
-function renderClouds(){const el=$("#clouds");if(!el)return;
-  if(CL.key!==cloudKey()||Date.now()-CL.at>30*60000){if(!CL.busy){el.innerHTML=`<span class="muted">Loading cloud forecast…</span>`;loadClouds();}return;}
+function renderClouds(){const el=$("#clouds");if(!el||!N)return;
+  if(CL.key!==cloudKey()||Date.now()-CL.at>(CL.err?2:30)*60000){if(!CL.busy){el.innerHTML=`<span class="muted">Loading cloud forecast…</span>`;loadClouds();}return;}
   if(CL.err){el.innerHTML=`<span class="muted">${CL.err}</span>`;return;}
   if(N.ds<0){el.innerHTML="";return;}
   const hrs=[];for(let i=N.ds;i<=N.de;i+=60/STEP){const k=cloudAt(N.t[i]);if(k!=null)hrs.push([i,k]);}
@@ -651,20 +652,18 @@ function renderClouds(){const el=$("#clouds");if(!el)return;
 
 
 
-function render(){const trSel=$("#fTrain").value;
-  const cols=[...COLS.slice(0,4),trainCol(trSel),...COLS.slice(4)];
+function render(){
+  const cols=[...COLS.slice(0,4),trainCol(),...COLS.slice(4)];
   if(!cols.some(c=>c.k===sortKey)){sortKey="eStart";sortAsc=true;}
   $("#head").innerHTML=cols.map(c=>`<th data-k="${c.k}" class="${c.k===sortKey?"sorted"+(sortAsc?" asc":""):""}">${c.h}</th>`).join("");
   document.querySelectorAll("#head th").forEach(th=>th.onclick=()=>{const k=th.dataset.k;if(sortKey===k)sortAsc=!sortAsc;else{sortKey=k;sortAsc=(k==="name"||k==="eStart"||k==="transit");}render();});
-  const q=$("#q").value.trim().toLowerCase(),ft=$("#fType").value,tr=$("#fTrain").value,minE=parseFloat($("#fEast").value)||0;
+  const q=$("#q").value.trim().toLowerCase(),ft=$("#fType").value,minE=parseFloat($("#fEast").value)||0;
   const mv=parseFloat($("#fMag").value),magMax=isNaN(mv)?null:mv;
-  const why={search:0,type:0,size:0,mag:0,train:0,east:0};
+  const why={search:0,type:0,size:0,mag:0,east:0};
   let rows=results.filter(r=>{if(q&&!(r.o[0]+" "+r.o[1]).toLowerCase().includes(q)){why.search++;return false;}
     if(ft&&TYPE_GROUP[r.o[2]]!==ft){why.type++;return false;}
     if(!S.trains.some((t,i)=>isGreen(r,i))){why.size++;return false;}
     if(magMax!=null&&r.o[7]!==99&&r.o[7]>magMax){why.mag++;return false;}
-    if(!r.fits.some(Boolean)){why.size++;return false;} // too big for every train (mosaic only): not listed
-    if(tr!==""&&!isGreen(r,+tr)){why.train++;return false;}
     const ok=fWest.checked?r.totH>=Math.max(minE,STEP/60):r.eastH>=Math.max(minE,STEP/60);if(!ok)why.east++;return ok;});
   lastWhy=why;
   const col=cols.find(c=>c.k===sortKey)||cols[3];
@@ -687,7 +686,6 @@ function render(){const trSel=$("#fTrain").value;
     $("#chartBox").scrollIntoView({behavior:"smooth",block:"start"});});
   $("#count").textContent=`${rows.length} of ${CAT.length} targets`+(rows.length?"":` — none match. Checked ${results.length}: search ${why.search}, type ${why.type}, size ${why.size}, mag ${why.mag}, not up east ${why.east}. Location ${S.lat}, ${S.lon}, ${S.tz}; date ${$("#date").value}.`);}
 
-function cssVar(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
 // sky-survey picture of exactly what one train frames (CDS hips2fits; north up, east left)
 let previewFor=null,previewTrain=-1,previewReq=0;
 function closeChart(){selected=null;previewFor=null;$("#chartBox").style.display="none";render();}
@@ -706,28 +704,10 @@ function showPreview(r,i){previewTrain=i;const t=S.trains[i],f=fov(t),W=900,H=Ma
   $("#previewCap").textContent=`What the ${t.name} (${t.fl} mm) frames on your camera: ${f.w.toFixed(2)}° × ${f.h.toFixed(2)}°, north up, east left. Survey image: ${f.w>8?"Mellinger all-sky":"DSS2 colour"}, via CDS.`;
   $("#frameBtns").innerHTML=S.trains.map((tt,k)=>`<button data-k="${k}" style="${k===i?"border-color:var(--accent);font-weight:700":""}">${tt.fl} mm${k===r.best?" (best)":""}</button>`).join("");
   document.querySelectorAll("#frameBtns button").forEach(b=>b.onclick=()=>showPreview(r,+b.dataset.k));}
-function drawChart(id){const r=results.find(x=>x.o[0]===id);if(!r)return;const{pts}=track(r.o);
+function drawChart(id){const r=results.find(x=>x.o[0]===id);if(!r)return;
   if(previewFor!==id){previewFor=id;showPreview(r,r.best);}
   $("#chartBox").style.display="block";
-  $("#chartTitle").textContent=`${r.o[1]} (${r.o[0]}) — best train ${S.trains[r.best].name}${r.mosaic?" (mosaic)":""}${r.subs.length?`, ~${r.subs[r.best]} s subs`:""}`;
-  return; // altitude graph removed
-  const cv=$("#chart"),dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=220;cv.width=W*dpr;cv.height=H*dpr;
-  const g=cv.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);
-  const a=N.ds>=0?Math.max(0,N.ds-18):0,b=N.ds>=0?Math.min(NS-1,N.de+18):NS-1;
-  const L=36,Rm=10,T=10,B=24,x=i=>L+(i-a)/(b-a)*(W-L-Rm),y=v=>T+(1-Math.max(0,v)/90)*(H-T-B);
-  const C={bg:cssVar("--panel"),line:cssVar("--line"),muted:cssVar("--muted"),good:cssVar("--good"),west:cssVar("--west"),hl:cssVar("--hl"),moon:cssVar("--moon"),text:cssVar("--text")};
-  g.fillStyle=C.bg;g.fillRect(0,0,W,H);
-  if(N.ds>=0){g.fillStyle=C.hl;g.fillRect(x(N.ds),T,x(N.de)-x(N.ds),H-T-B);}
-  g.beginPath();g.moveTo(x(a),y(0));for(let i=a;i<=b;i++)g.lineTo(x(i),y(pts[i].hz));g.lineTo(x(b),y(0));g.closePath();
-  g.fillStyle=C.line;g.globalAlpha=0.6;g.fill();g.globalAlpha=1;
-  g.strokeStyle=C.line;g.fillStyle=C.muted;g.font="11px system-ui";g.lineWidth=1;
-  [0,30,60,90].forEach(v=>{g.beginPath();g.moveTo(L,y(v));g.lineTo(W-Rm,y(v));g.stroke();g.fillText(v+"°",4,y(v)+4);});
-  for(let i=a;i<=b;i++){const s=fmtTime(N.t[i]);if(s.endsWith(":00")){g.beginPath();g.moveTo(x(i),T);g.lineTo(x(i),H-B);g.stroke();g.fillText(s.slice(0,2),x(i)-6,H-8);}}
-  g.setLineDash([4,4]);g.strokeStyle=C.moon;g.beginPath();for(let i=a;i<=b;i++){const v=N.mAlt[i];i===a?g.moveTo(x(i),y(v)):g.lineTo(x(i),y(v));}g.stroke();g.setLineDash([]);
-  g.lineWidth=2.5;for(let i=a;i<b;i++){const p=pts[i];g.strokeStyle=p.ok?(p.ha<0?C.good:C.west):C.muted;
-    if(pts[i].alt<0&&pts[i+1].alt<0)continue;g.beginPath();g.moveTo(x(i),y(p.alt));g.lineTo(x(i+1),y(pts[i+1].alt));g.stroke();}
-  if(r.transit>=a&&r.transit<=b){g.strokeStyle=C.text;g.lineWidth=1;g.setLineDash([2,3]);g.beginPath();g.moveTo(x(r.transit),T);g.lineTo(x(r.transit),H-B);g.stroke();g.setLineDash([]);
-    g.fillStyle=C.text;g.fillText("meridian",x(r.transit)+3,T+10);}}
+  $("#chartTitle").textContent=`${r.o[1]} (${r.o[0]}) — best train ${S.trains[r.best].name}${r.mosaic?" (mosaic)":""}${r.subs.length?`, ~${r.subs[r.best]} s subs`:""}`;}
 
 $("#calGo").onclick=()=>{const t=S.trains[+$("#calTrain").value],exp=+$("#calExp").value,bg=+$("#calBg").value,bias=+$("#calBias").value,alt=+$("#calAlt").value;
   if(!(exp>0&&bg>bias&&alt>5)){$("#calOut").textContent="Need exposure, a background above the bias, and an altitude.";return;}
@@ -796,11 +776,15 @@ function gpsHelp(html){$("#gpsMsg").innerHTML=html;$("#gpsBox").hidden=false;}
 $("#gpsOk").onclick=()=>{$("#gpsBox").hidden=true;};
 $("#gpsManual").onclick=()=>{$("#gpsBox").hidden=true;location.hash="settings";setTimeout(()=>{const d=$("#locManual");d.open=true;d.scrollIntoView({block:"center"});$("#latV").focus();},50);};
 $("#chartClose").onclick=closeChart;
-$("#reset").onclick=()=>{S=JSON.parse(JSON.stringify(DEFAULTS));save();buildSettings();run();};
+$("#reset").onclick=()=>{if(!confirm("Reset all settings? Saved locations, cameras and trains go back to the defaults."))return;
+  S=JSON.parse(JSON.stringify(DEFAULTS));S.cameras=JSON.parse(JSON.stringify(CAMERA_PRESETS));S.camName=CAMERA_PRESETS[0].name;S.addedCanon50=true;
+  $("#fSmall").value=15;$("#fMag").value=14;$("#fEast").value=1;fWest.checked=true;
+  ["#fSmall","#fMag","#fEast"].forEach(s=>$(s).dispatchEvent(new Event("input")));
+  save();buildSettings();run();};
 $("#prev").onclick=()=>shiftDate(-1);$("#next").onclick=()=>shiftDate(1);
 $("#today").onclick=()=>{$("#date").value=todayStr();run();};
 $("#date").onchange=run;
-$("#fType").value="";$("#fTrain").value="";$("#q").value="";["#q","#fType","#fTrain","#fEast","#fMag"].forEach(s=>$(s).oninput=render);$("#fSmall").value=S.minFill??15;$("#fMag").value=S.magMax??14;$("#fMag").addEventListener("input",()=>{S.magMax=$("#fMag").value;save();});$("#fSmall").oninput=()=>{S.minFill=parseFloat($("#fSmall").value)||0;save();render();};
+$("#fType").value="";$("#q").value="";["#q","#fType","#fEast","#fMag"].forEach(s=>$(s).oninput=render);$("#fSmall").value=S.minFill??15;$("#fMag").value=S.magMax??14;$("#fMag").addEventListener("input",()=>{S.magMax=$("#fMag").value;save();});$("#fSmall").oninput=()=>{S.minFill=parseFloat($("#fSmall").value)||0;save();render();};
 fWest.checked=S.incWest!==false;$("#fEast").value=S.eastMin??1;
 fWest.onchange=()=>{S.incWest=fWest.checked;save();results=CAT.map(analyse);render();};
 $("#fEast").addEventListener("input",()=>{const v=parseFloat($("#fEast").value);if(isFinite(v)){S.eastMin=v;save();}});
