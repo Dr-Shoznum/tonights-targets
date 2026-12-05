@@ -115,7 +115,7 @@ html[data-red] .badge{background:#3a0000;color:var(--good)}
 .nw{white-space:nowrap}.moonRow{display:flex;align-items:center;gap:10px;margin-top:6px}.moonIcon{flex:0 0 auto}
 html[data-red] .moonIcon path{fill:#a02020}
 .trainRow{margin:8px 0;padding-bottom:6px;border-bottom:1px solid var(--line)}
-.trTop{display:flex;gap:6px;align-items:center}.trName{width:180px}
+.trTop{display:flex;gap:6px;align-items:center}.camRow.on{border-color:var(--accent)}.trName{width:180px}
 .trNums{margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
 html.phone #settingsView .grid{display:block}
 html.phone #settingsView fieldset{width:100%;margin:0 0 12px;padding:10px 10px}
@@ -238,16 +238,17 @@ html.phone #settingsView .grid button{min-height:36px}
     <div id="trainInputs"></div>
   </fieldset>
   <fieldset><legend>My cameras</legend>
+    <p class="muted" style="font-size:12px;margin:0 0 6px">The cameras you own. Each one is paired with every scope / lens above. Tap a camera to see or change its details.</p>
     <div id="myCams"></div>
     <label>Add a camera I own<select id="camAdd"></select></label>
-    <p class="muted" style="font-size:12px;margin:2px 0 10px">Not listed? Pick the closest, change its details below and tap <b>Save as camera…</b> with its name.</p>
-    <label>Camera details<select id="camSel"></select></label>
+    <h3 id="camDetailsH" style="font-size:14px;margin:12px 0 4px"></h3>
     <label>Sensor width × height (mm)<span><input type="number" step="0.1" data-k="sensorW" style="width:64px"> × <input type="number" step="0.1" data-k="sensorH" style="width:64px"></span></label>
     <label>Pixel size (µm)<input type="number" step="0.01" data-k="px"></label>
     <label>Read noise at your gain (e⁻)<input type="number" step="0.05" data-k="rn"></label>
     <label>Conversion at your gain (e⁻/ADU)<input type="number" step="0.01" data-k="eadu"></label>
-    <div style="margin:6px 0"><button id="camSave">Save as camera…</button> <button id="camDel">Delete selected camera</button></div>
-    <p class="muted" style="font-size:12px;margin:4px 0">Listed values are typical, not measured: read noise at unity / HCG gain (ZWO, ToupTek), high-gain mode (QHY) or ISO 800 (Canon, Nikon), and conversion per ADU as saved in your files. Check your maker's chart, then Save as camera. Read noise sets the sub length; conversion is only used to calibrate from a real sub.</p>
+    <p class="muted" style="font-size:12px;margin:4px 0">Listed values are typical, not measured: read noise at unity / HCG gain (ZWO, ToupTek), high-gain mode (QHY) or ISO 800 (Canon, Nikon), and conversion per ADU as saved in your files. Check your maker's chart and change them here if needed. Read noise sets the sub length; conversion is only used to calibrate from a real sub.</p>
+  </fieldset>
+  <fieldset><legend>Subs</legend>
     <label>Sky ≥ this × read noise²<select data-k="swamp"><option value="10">10 (read noise adds ~5%)</option><option value="5">5 (~10%)</option><option value="20">20 (~2.5%)</option></select></label>
     <label>Shortest / longest sub (s)<span><input type="number" data-k="minSub" style="width:60px"> <input type="number" data-k="maxSub" style="width:70px"></span></label>
     <label title="Time lost between subs: download, plus dithering and settling averaged over each sub. Used only to count how many subs fit.">Gap between subs (s)<input type="number" step="1" min="0" data-k="gapSub" style="width:60px"></label>
@@ -606,8 +607,8 @@ function buildSettings(){fillLatLon();document.querySelectorAll("[data-k]").forE
   el.onchange=()=>{const k=el.dataset.k;if(k!=="tz"){const v=parseFloat(String(el.value).replace(",","."));if(!isFinite(v)){el.value=S[k];return;}S[k]=v;}else{const z=el.value.trim();if(!tzOK(z)){alert("Unknown time zone \""+z+"\". Use a name like Australia/Sydney.");el.value=S.tz;return;}S[k]=z;}
     const l=curLoc();if(l&&LOC_KEYS.includes(k))l[k]=JSON.parse(JSON.stringify(S[k]));
     const cm=S.cameras.find(x=>x.name===S.camName);if(cm&&CAM_KEYS.includes(k))cm[k]=S[k];
-    save();if(CAM_KEYS.includes(k))buildSettings();run();};});
-  settingSliders();  buildFilter();buildLocations();buildCameras();buildMyCams();
+    save();if(CAM_KEYS.includes(k))refreshCamText();run();};});
+  settingSliders();  buildFilter();buildLocations();buildMyCams();
   const dirs=["N","NE","E","SE","S","SW","W","NW"];$("#horizonInputs").innerHTML="";
   dirs.forEach((d,i)=>{const l=document.createElement("label");l.style.margin="0";l.className="hz";l.innerHTML=`<span class="hzd">${d}</span><input type="range" class="slide" min="0" max="60" step="1" value="${S.horizon[i]}"><input type="number" inputmode="decimal" style="width:56px" value="${S.horizon[i]}">`;
     {const [rg,nb]=l.querySelectorAll("input");rg.oninput=()=>{nb.value=rg.value;};rg.onchange=()=>{nb.value=rg.value;nb.onchange({target:nb});};nb.addEventListener("input",()=>{if(nb.value!=="")rg.value=nb.value;});}
@@ -623,7 +624,7 @@ function buildSettings(){fillLatLon();document.querySelectorAll("[data-k]").forE
     const upd=()=>{t.name=nm.value;t.fl=parseFloat(fl.value)||t.fl;t.ap=parseFloat(ap.value)||t.ap;
       d.querySelector(".muted").innerHTML=`f/${(t.fl/t.ap).toFixed(1)}`+ownedCams().map(c=>{const rg={fl:t.fl,ap:t.ap,cam:c},f=fov(rg);
         return `<br>with ${escH(camShort(c))}: ${pixScale(rg).toFixed(2)}″/px · ${f.w.toFixed(2)}° × ${f.h.toFixed(2)}°`;}).join("");};
-    upd();[nm,fl,ap].forEach(x=>x.onchange=()=>{upd();save();buildFilters();run();});
+    d._upd=upd;upd();[nm,fl,ap].forEach(x=>x.onchange=()=>{upd();save();buildFilters();run();});
     d.querySelector("button").onclick=()=>{if(S.trains.length<2||!confirm(`Remove ${t.name}?`))return;S.trains.splice(i,1);save();buildSettings();run();};
     $("#trainInputs").appendChild(d);});
   const add=document.createElement("button");add.textContent="+ Add scope / lens";
@@ -898,29 +899,30 @@ function ensureTrainCams(){if(S.myCams&&S.myCams.length&&!S.trains.some(t=>t.cam
   const used=[...new Set(S.trains.map(t=>t.cam).filter(Boolean))];S.myCams=S.myCams&&S.myCams.length?S.myCams:(used.length?used:[S.camName]);
   S.trains.forEach(t=>delete t.cam);save();}
 ensureTrainCams();
+// a camera from before "Save as camera" was required: keep it in the list so it can be picked again
+if(S.camName&&!S.cameras.some(c=>c.name===S.camName)){const c={name:S.camName};CAM_KEYS.forEach(k=>c[k]=S[k]);S.cameras.push(c);save();}
 function buildMyCams(){const own=ownedCams();
-  $("#myCams").innerHTML=own.map((n,i)=>`<div class="trTop" style="margin:4px 0"><span style="flex:1"><b>${escH(n)}</b></span>${own.length>1?`<button data-i="${i}" title="I don't own this camera">✕</button>`:""}</div>`).join("");
-  $("#myCams").querySelectorAll("button").forEach(b=>b.onclick=()=>{S.myCams=own.filter((_,k)=>k!==+b.dataset.i);save();buildSettings();run();});
-  const names=[...S.cameras.map(c=>c.name),...(S.cameras.some(c=>c.name===S.camName)?[]:[S.camName])].filter(n=>!own.includes(n));
-  $("#camAdd").innerHTML=`<option value="">Choose…</option>`+groupedOptions(names.map(n=>({name:n})),c=>`<option>${escH(c.name)}</option>`);}
-$("#camAdd").onchange=()=>{const n=$("#camAdd").value;if(!n)return;S.myCams=[...ownedCams(),n];
-  const c=S.cameras.find(x=>x.name===n);if(c){CAM_KEYS.forEach(k=>S[k]=c[k]);S.camName=c.name;}save();buildSettings();run();};
-function buildCameras(){const sel=$("#camSel"),esc=x=>x.replace(/</g,"&lt;");
-  sel.innerHTML=groupedOptions(S.cameras.map((c,i)=>({name:c.name,i})),c=>`<option value="${c.i}">${esc(c.name)}</option>`)+(S.cameras.some(c=>c.name===S.camName)?"":`<option value="-1">${esc(S.camName||"Custom")} (unsaved)</option>`);
-  const i=S.cameras.findIndex(c=>c.name===S.camName);sel.value=i>=0?i:-1;
-}
-// picking a camera's details: someone who owns just the camera they were looking at switches to the new one
-$("#camSel").onchange=()=>{const c=S.cameras[+$("#camSel").value];if(!c)return;const own=ownedCams(),old=S.camName;
-  CAM_KEYS.forEach(k=>S[k]=c[k]);S.camName=c.name;if(own.length===1&&own[0]===old)S.myCams=[c.name];save();buildSettings();run();};
-$("#camSave").onclick=()=>{const name=(prompt("Name for this camera:",S.camName||"")||"").trim();if(!name)return;
-  const c={name},old=S.camName,oldSaved=S.cameras.some(x=>x.name===old);CAM_KEYS.forEach(k=>c[k]=S[k]);const i=S.cameras.findIndex(x=>x.name===name);if(i>=0)S.cameras[i]=c;else S.cameras.push(c);S.camName=name;
-  if(!oldSaved)S.myCams=ownedCams().map(n=>n===old?name:n); // an unsaved camera now has a name
-  save();buildSettings();run();};
-$("#camDel").onclick=()=>{const i=S.cameras.findIndex(c=>c.name===S.camName);if(i<0||S.cameras.length<2)return;
-  const mine=ownedCams().includes(S.camName);
-  if(!confirm(`Delete saved camera "${S.camName}" from the camera list?`+(mine?" It is also removed from My cameras.":"")))return;
-  const gone=S.camName;S.cameras.splice(i,1);const c=S.cameras[0];CAM_KEYS.forEach(k=>S[k]=c[k]);S.camName=c.name;
-  S.myCams=ownedCams().filter(n=>n!==gone);if(!S.myCams.length)S.myCams=[c.name];save();buildSettings();run();};
+  if(!own.includes(S.camName))pickCam(own[0],true);
+  const info=n=>{const c=n===S.camName?S:S.cameras.find(x=>x.name===n);return c?`${c.sensorW}×${c.sensorH} mm · ${c.px} µm`:"";};
+  $("#myCams").innerHTML=own.map((n,i)=>`<label class="pick camRow${n===S.camName?" on":""}"><input type="radio" name="camPick" value="${i}"${n===S.camName?" checked":""}><span style="flex:1"><b>${escH(n)}</b><br><span class="muted" style="font-size:12px">${info(n)}</span></span>${own.length>1?`<button type="button" data-i="${i}" title="Remove from My cameras">Remove</button>`:""}</label>`).join("");
+  $("#myCams").querySelectorAll("input").forEach(r=>r.onchange=()=>{pickCam(own[+r.value]);buildSettings();});
+  $("#myCams").querySelectorAll("button").forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();const gone=own[+b.dataset.i];
+    if(!confirm(`Remove "${gone}" from My cameras? (It stays in the camera list, so you can add it back.)`))return;
+    S.myCams=own.filter(n=>n!==gone);if(S.camName===gone)pickCam(S.myCams[0],true);save();buildSettings();run();});
+  $("#camDetailsH").textContent=`Details: ${S.camName}`;
+  const names=S.cameras.map(c=>c.name).filter(n=>!own.includes(n));
+  $("#camAdd").innerHTML=`<option value="">Choose…</option>`+groupedOptions(names.map(n=>({name:n})),c=>`<option>${escH(c.name)}</option>`)+`<option value="+new">Not listed: enter my own…</option>`;}
+// after a camera value changes: update only the text that shows it, so a tap elsewhere isn't lost to a redraw
+function refreshCamText(){document.querySelectorAll("#trainInputs .trainRow").forEach(d=>d._upd&&d._upd());
+  const r=document.querySelector("#myCams .camRow.on .muted");if(r)r.textContent=`${S.sensorW}×${S.sensorH} mm · ${S.px} µm`;buildFilters();}
+// the camera whose details the fields show and change
+function pickCam(n,quiet){const c=S.cameras.find(x=>x.name===n);if(!c)return;CAM_KEYS.forEach(k=>S[k]=c[k]);S.camName=c.name;if(!quiet)save();}
+$("#camAdd").onchange=()=>{let n=$("#camAdd").value;if(!n)return;
+  if(n==="+new"){n=(prompt("Name of your camera:","")||"").trim();if(!n){buildMyCams();return;}
+    if(S.cameras.some(c=>c.name===n)){alert(`"${n}" is already in the list: pick it from Add a camera I own.`);buildMyCams();return;}
+    const c={name:n};CAM_KEYS.forEach(k=>c[k]=S[k]);S.cameras.push(c);
+    setTimeout(()=>alert(`"${n}" was added with the details of the camera you had selected. Change them below to match yours.`),50);}
+  S.myCams=[...ownedCams(),n];pickCam(n);save();buildSettings();run();};
 function buildLocations(){const sel=$("#locSel");
   const co=(la,lo)=>`${Math.abs(la).toFixed(2)}${la<0?"S":"N"} ${Math.abs(lo).toFixed(2)}${lo<0?"W":"E"}`;
   sel.innerHTML=S.locations.map((l,i)=>`<option value="${i}">${l.name.replace(/</g,"&lt;")} · ${co(l.lat,l.lon)}</option>`).join("")+

@@ -145,6 +145,26 @@ test("Best pairing = the largest fill that still fits; otherwise the widest (mos
   await ctx.close();
 });
 
+test("My cameras: add, pick to edit, enter my own, remove", async () => {
+  const { page, ctx, errors } = await open();
+  await openSettings(page);
+  await page.selectOption("#camAdd", "ZWO ASI533MC Pro");
+  assert.deepEqual(await ev(page, () => [S.myCams, S.camName, rigs().length]), [["ZWO ASI2600MC Duo / Pro", "ZWO ASI533MC Pro"], "ZWO ASI533MC Pro", 8]);
+  await page.click("#myCams label:nth-child(1)");
+  assert.equal(await ev(page, () => document.querySelector("#camDetailsH").textContent), "Details: ZWO ASI2600MC Duo / Pro");
+  await page.fill("[data-k=rn]", "1.2"); await page.dispatchEvent("[data-k=rn]", "change");
+  assert.equal(await ev(page, () => S.cameras.find(c => c.name === "ZWO ASI2600MC Duo / Pro").rn), 1.2, "details change the picked camera");
+  assert.equal(await ev(page, () => S.cameras.find(c => c.name === "ZWO ASI533MC Pro").rn), 1.5, "and no other");
+  page.on("dialog", d => d.type() === "prompt" ? d.accept("My Astro Cam") : d.accept());
+  await page.selectOption("#camAdd", "+new"); await page.waitForTimeout(300);
+  assert.deepEqual(await ev(page, () => [S.myCams.length, S.camName, S.cameras.some(c => c.name === "My Astro Cam")]), [3, "My Astro Cam", true]);
+  await page.click("#myCams label:nth-child(2) button"); await page.waitForTimeout(200);
+  assert.deepEqual(await ev(page, () => S.myCams), ["ZWO ASI2600MC Duo / Pro", "My Astro Cam"]);
+  assert.ok(await ev(page, () => S.cameras.some(c => c.name === "ZWO ASI533MC Pro")), "removed from mine, still in the list");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test("Older settings (camera stored per train) migrate to My cameras", async () => {
   const { page, ctx } = await open({ settings: { ...SYD, trains: [{ name: "X", fl: 400, ap: 80, cam: "ZWO ASI533MC Pro" }, { name: "Y", fl: 800, ap: 150, cam: "ZWO ASI533MC Pro" }] } });
   // (the app also adds its Canon 50 mm lens once to settings saved before that lens existed)
@@ -286,6 +306,18 @@ test("GPS: position rounded to 0.01°, saved on the device only", async () => {
   await page.waitForFunction(() => S.lat != null);
   const s = await ev(page, () => [S.lat, S.lon, JSON.parse(localStorage.getItem("astroTargets.v1")).lat]);
   assert.deepEqual(s, [-33.88, 151.21, -33.88]);
+  await ctx.close();
+});
+
+test("GPS then Save as new location keeps it under a name", async () => {
+  const { page, ctx } = await open({ context: { geolocation: { latitude: -35.2809, longitude: 149.13 }, permissions: ["geolocation"] } });
+  await openSettings(page);
+  await page.click("#locHere2");
+  await page.waitForFunction(() => S.locName === "My location");
+  assert.match(await ev(page, () => document.querySelector("#locHint").textContent), /Not saved/);
+  page.once("dialog", d => d.accept("Canberra"));
+  await page.click("#locSave");
+  assert.deepEqual(await ev(page, () => [S.locName, S.locations.map(l => [l.name, l.lat, l.lon])]), ["Canberra", [["Canberra", -35.28, 149.13]]]);
   await ctx.close();
 });
 
