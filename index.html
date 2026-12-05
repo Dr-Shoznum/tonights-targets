@@ -100,6 +100,8 @@ html[data-red] .badge{background:#3a0000;color:var(--good)}
 .tc2{color:var(--muted);font-size:12.5px;margin-top:2px}
 .tbar{position:relative;height:4px;background:var(--line);border-radius:2px;margin-top:7px}
 .tbar i{position:absolute;top:0;height:4px;background:var(--accent);border-radius:2px}
+.cloudRow{margin-top:8px}.cloudBar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line);margin-top:4px}.cloudBar i{display:block;height:8px}
+.cloudEnds{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
 .nw{white-space:nowrap}.moonRow{display:flex;align-items:center;gap:10px;margin-top:6px}.moonIcon{flex:0 0 auto}
 html[data-red] .moonIcon path{fill:#a02020}
 .trainRow{margin:8px 0;padding-bottom:6px;border-bottom:1px solid var(--line)}
@@ -185,6 +187,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <p class="muted" id="count"></p>
 
 <p class="foot muted" style="font-size:12px;margin-top:16px">Sub length: the shortest exposure where sky noise swamps read noise; calibrate it from a real sub in Settings.</p>
+<p class="foot muted" style="font-size:12px;margin-top:4px">Cloud forecast: <a href="https://open-meteo.com/" target="_blank" rel="noopener" style="color:inherit">Weather data by Open-Meteo.com</a> (CC BY 4.0).</p>
 </div>
 <section id="settingsView" hidden>
 <div class="bar" style="margin-top:4px;justify-content:flex-end"><button id="back">Back to targets →</button></div>
@@ -615,8 +618,38 @@ function run(){N=computeNight($("#date").value);
   const riseSet=`${rise>=0?`<span class="nw">rises <b>${fmtTime(N.t[rise])}</b></span>`:""}${rise>=0&&set>=0?" · ":""}${set>=0?`<span class="nw">sets <b>${fmtTime(N.t[set])}</b></span>`:""}${rise<0&&set<0?(N.mAlt[144]>0?"up all night":"down all night"):""}`;
   $("#summary").innerHTML=`<div>${dark} · sky SQM ${S.sqm}</div>
     <div class="moonRow">${moonSVG(ill,waxing,S.lat<0)}<div><b>${pname}</b> ${(ill*100).toFixed(0)}% · ${riseSet}<br>
-    <span class="${freeH>=2?"good":freeH>0?"warn":"bad"}">Moon-free dark: ${freeTxt}${free.length?` (${freeH.toFixed(1)} h)`:""}</span></div></div>`;
+    <span class="${freeH>=2?"good":freeH>0?"warn":"bad"}">Moon-free dark: ${freeTxt}${free.length?` (${freeH.toFixed(1)} h)`:""}</span></div></div>
+    <div id="clouds"></div>`;
+  renderClouds();
   results=CAT.map(analyse);render();if(selected)drawChart(selected);}
+
+// ---------- cloud forecast: Open-Meteo (free, no key; only the rounded coordinates are sent) ----------
+let CL={key:"",at:0,t:[],c:[],lo:[],mi:[],hi:[],busy:false,err:""};
+function cloudKey(){return S.lat.toFixed(2)+","+S.lon.toFixed(2);}
+async function loadClouds(){const key=cloudKey();if(CL.busy)return;CL.busy=true;
+  try{const u=`https://api.open-meteo.com/v1/forecast?latitude=${S.lat.toFixed(2)}&longitude=${S.lon.toFixed(2)}&hourly=cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high&forecast_days=16&past_days=1&timeformat=unixtime&timezone=GMT`;
+    const r=await fetch(u);if(!r.ok)throw new Error("HTTP "+r.status);const j=await r.json(),h=j.hourly;
+    CL={key,at:Date.now(),t:h.time,c:h.cloud_cover,lo:h.cloud_cover_low,mi:h.cloud_cover_mid,hi:h.cloud_cover_high,busy:false,err:""};}
+  catch(e){CL.busy=false;CL.err="Cloud forecast unavailable (offline?)";CL.key=key;CL.at=Date.now();}
+  renderClouds();}
+function cloudAt(ms){if(!CL.t.length)return null;const i=Math.floor((ms/1000-CL.t[0])/3600);return i>=0&&i<CL.t.length&&CL.c[i]!=null?i:null;}
+const cloudCls=v=>v<20?"good":v<50?"warn":"bad";
+function renderClouds(){const el=$("#clouds");if(!el)return;
+  if(CL.key!==cloudKey()||Date.now()-CL.at>30*60000){if(!CL.busy){el.innerHTML=`<span class="muted">Loading cloud forecast…</span>`;loadClouds();}return;}
+  if(CL.err){el.innerHTML=`<span class="muted">${CL.err}</span>`;return;}
+  if(N.ds<0){el.innerHTML="";return;}
+  const hrs=[];for(let i=N.ds;i<=N.de;i+=60/STEP){const k=cloudAt(N.t[i]);if(k!=null)hrs.push([i,k]);}
+  if(!hrs.length){el.innerHTML=`<span class="muted">No cloud forecast this far ahead (16 days).</span>`;return;}
+  const avg=Math.round(hrs.reduce((a,[,k])=>a+CL.c[k],0)/hrs.length),clear=hrs.filter(([,k])=>CL.c[k]<20).length;
+  const nowK=cloudAt(Date.now()),isTonight=$("#date").value===todayStr();
+  const nowTxt=isTonight&&nowK!=null?`now <b class="${cloudCls(CL.c[nowK])}">${CL.c[nowK]}%</b> · `:"";
+  const span=N.de-N.ds||1;
+  const cells=hrs.map(([i,k],n)=>{const nx=n+1<hrs.length?hrs[n+1][0]:N.de;const w=(Math.max(nx,i+1)-i)/span*100;const v=CL.c[k];
+    return `<i title="${fmtTime(N.t[i])}: ${v}% (low ${CL.lo[k]}, mid ${CL.mi[k]}, high ${CL.hi[k]})" style="width:${w.toFixed(2)}%;background:${v<20?"var(--good)":v<50?"var(--warn)":"var(--muted)"};opacity:${(0.35+v/100*0.65).toFixed(2)}"></i>`;}).join("");
+  el.innerHTML=`<div class="cloudRow"><span>☁ Clouds: ${nowTxt}dark-hours average <b class="${cloudCls(avg)}">${avg}%</b> · clear hours ${clear} of ${hrs.length}</span>
+    <div class="cloudBar">${cells}</div><div class="cloudEnds"><span>${fmtTime(N.t[N.ds])}</span><span>${fmtTime(N.t[N.de])}</span></div></div>`;}
+
+
 
 function render(){const trSel=$("#fTrain").value;
   const cols=[...COLS.slice(0,4),trainCol(trSel),...COLS.slice(4)];

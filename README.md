@@ -8,6 +8,8 @@ For a chosen night and location it lists the deep-sky targets that are east of t
 - **Sub length**: the shortest exposure where sky noise swamps read noise, so longer subs add almost nothing.
 - **East window, transit and total hours**: when it clears your horizon in astronomical dark, and when it crosses the meridian.
 - **Moon distance and sky brightness** at the middle of its window.
+- **Moon phase, rise and set, and moon-free dark hours** for the night.
+- **Cloud forecast** (now, the dark-hours average, and an hour-by-hour strip) from Open-Meteo, up to 16 days ahead.
 
 Click a target to see a sky-survey picture of exactly what your camera frames on each train.
 
@@ -38,6 +40,7 @@ Sub lengths depend on your sky brightness (SQM) and your camera's read noise at 
 - Sky brightness follows Krisciunas & Schaefer (1991): your SQM, brightened for airmass and for the Moon's phase and distance.
 - The catalogue is about 150 hand-picked southern-sky imaging targets, including Milky Way wide fields for short lenses. Positions and sizes are approximate.
 - Framing pictures come from the CDS hips2fits service (DSS2 colour, or the Mellinger all-sky survey for wide fields), north up and east left. Only the target's coordinates and frame size are sent.
+- The cloud forecast comes from [Open-Meteo](https://open-meteo.com/) (free, no account; weather data CC BY 4.0). Only your location's coordinates, rounded to 0.01°, are sent.
 
 Camera presets hold typical read-noise and conversion figures; check them against your camera maker's gain chart.
 
