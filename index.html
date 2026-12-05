@@ -100,7 +100,9 @@ html[data-red] .badge{background:#3a0000;color:var(--good)}
 .tc2{color:var(--muted);font-size:12.5px;margin-top:2px}
 .tbar{position:relative;height:4px;background:var(--line);border-radius:2px;margin-top:7px}
 .tbar i{position:absolute;top:0;height:4px;background:var(--accent);border-radius:2px}
-.cloudRow{margin-top:8px}.cloudBar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line);margin-top:4px}.cloudBar i{display:block;height:8px}
+.cloudRow{margin-top:8px}.cloudBar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line);margin-top:4px}.cloudBar i{display:block;height:8px}.cloudBar{position:relative}
+.cloudBar .twi{position:absolute;left:0;top:0;bottom:0;background:repeating-linear-gradient(135deg,rgba(0,0,0,.6) 0 3px,transparent 3px 6px)}
+.cloudScale .cs2{transform:none;color:var(--text)}.cloudScale .cs2::before{left:0}
 .cloudScale{position:relative;height:30px;font-size:11px;color:var(--muted);margin-top:1px}
 .cloudScale span{position:absolute;top:4px;transform:translateX(-50%);white-space:nowrap;line-height:1.2}
 .cloudScale span::before{content:"";position:absolute;left:50%;top:-4px;height:4px;border-left:1px solid var(--muted)}
@@ -494,7 +496,7 @@ function computeNight(dateStr){const[y,m,d]=dateStr.split("-").map(Number);
     R.t.push(ms);R.lst.push(lst);R.sunAlt.push(sa);R.mAlt.push(ma);R.mRa.push(mo.ra);R.mDec.push(mo.dec);R.mPhase.push(180-elong);
     R.dark.push(sa<S.twilight);}
   R.jdMid=jdOf(R.t[144]);
-  R.ds=R.dark.indexOf(true);R.de=R.dark.lastIndexOf(true);
+  R.ds=R.dark.indexOf(true);R.de=R.dark.lastIndexOf(true);R.ss=R.sunAlt.findIndex(a=>a<-0.833);
   return R;}
 
 function track(o){const p=precess(o[3]*15,o[4],N.jdMid),pts=[];
@@ -612,7 +614,7 @@ function run(){N=computeNight($("#date").value);
   const ill=(1+cos(N.mPhase[144]))/2;
   let rise=-1,set=-1;for(let i=1;i<NS;i++){if(N.mAlt[i-1]<0&&N.mAlt[i]>=0&&rise<0)rise=i;if(N.mAlt[i-1]>=0&&N.mAlt[i]<0&&set<0)set=i;}
   $("#locLabel").textContent=`${Math.abs(S.lat)}°${S.lat<0?"S":"N"} ${Math.abs(S.lon)}°${S.lon<0?"W":"E"}`;
-  const dark=N.ds>=0?`Dark <b>${fmtTime(N.t[N.ds])} – ${fmtTime(N.t[N.de])}</b> (${((N.de-N.ds)*STEP/60).toFixed(1)} h)`:"<b class=bad>No astronomical darkness tonight</b>";
+  const dark=N.ds>=0?(N.ss>=0&&N.ss<N.ds?`Sunset <b>${fmtTime(N.t[N.ss])}</b> · `:"")+`Dark <b>${fmtTime(N.t[N.ds])} – ${fmtTime(N.t[N.de])}</b> (${((N.de-N.ds)*STEP/60).toFixed(1)} h)`:"<b class=bad>No astronomical darkness tonight</b>";
   const waxing=(1+cos(N.mPhase[150]))/2>ill;
   const pname=ill<0.03?"New moon":ill>0.97?"Full moon":Math.abs(ill-0.5)<0.04?(waxing?"First quarter":"Last quarter"):(waxing?"Waxing ":"Waning ")+(ill<0.5?"crescent":"gibbous");
   // moon-free dark: stretches of darkness with the Moon below the horizon (best for imaging)
@@ -640,23 +642,29 @@ async function loadClouds(){const key=cloudKey();if(CL.busy)return;CL.busy=true;
   renderClouds();}
 function cloudAt(ms){if(!CL.t.length)return null;const i=Math.round((ms/1000-CL.t[0])/3600);return i>=0&&i<CL.t.length&&CL.c[i]!=null?i:null;}
 const cloudCls=v=>v<20?"good":v<50?"warn":"bad";
-// time scale under the cloud bar: the imaging session's start and end, and each whole hour between
-function cloudScale(){const tS=N.t[N.ds],len=Math.max(1,N.t[N.de]-tS),pos=i=>(N.t[i]-tS)/len*100,marks=[];
-  for(let i=N.ds+1;i<N.de;i++){const t=fmtTime(N.t[i]);if(t.endsWith(":00"))marks.push(`<span style="left:${pos(i).toFixed(2)}%">${t}</span>`);}
-  return `<div class="cloudScale"><span class="cs0">${fmtTime(N.t[N.ds])}<small>session start</small></span>${marks.join("")}<span class="cs1">${fmtTime(N.t[N.de])}<small>session end</small></span></div>`;}
-// hide any hour label that would run into its neighbour or the start/end labels (narrow screens)
-function fitCloudScale(){const sc=document.querySelector(".cloudScale");if(!sc)return;const all=[...sc.children],end=all[all.length-1];
-  all.forEach(e=>e.style.visibility="");let prev=all[0].getBoundingClientRect().right;const endL=end.getBoundingClientRect().left;
-  all.slice(1,-1).forEach(e=>{const r=e.getBoundingClientRect();if(r.left<prev+6||r.right>endL-6)e.style.visibility="hidden";else prev=r.right;});}
+// time scale under the cloud bar: sunset (twilight, for setting up), the session's start and end, and each whole hour between
+function cloudScale(i0){const t0=N.t[i0],len=Math.max(1,N.t[N.de]-t0),pos=i=>(N.t[i]-t0)/len*100,marks=[],twi=i0<N.ds;
+  for(let i=i0+1;i<N.de;i++){if(twi&&i===N.ds)continue;const t=fmtTime(N.t[i]);if(t.endsWith(":00"))marks.push([pos(i),`<span style="left:${pos(i).toFixed(2)}%">${t}</span>`]);}
+  if(twi)marks.push([pos(N.ds),`<span class="cs2 keep" style="left:${pos(N.ds).toFixed(2)}%">${fmtTime(N.t[N.ds])}<small>session start</small></span>`]);
+  marks.sort((a,b)=>a[0]-b[0]);
+  return `<div class="cloudScale"><span class="cs0 keep">${fmtTime(t0)}<small>${twi?"sunset":"session start"}</small></span>${marks.map(m=>m[1]).join("")}<span class="cs1 keep">${fmtTime(N.t[N.de])}<small>session end</small></span></div>`;}
+// narrow screens: drop the sunset label if session start runs into it (sunset is also in the summary line),
+// then hide any hour label that would run into a kept label or the hour before it
+function fitCloudScale(){const sc=document.querySelector(".cloudScale");if(!sc)return;const all=[...sc.children];
+  all.forEach(e=>e.style.visibility="");const R=e=>e.getBoundingClientRect(),hit=(a,b)=>a.left<b.right+6&&b.left<a.right+6;
+  const s0=sc.querySelector(".cs0"),s2=sc.querySelector(".cs2");if(s2&&hit(R(s0),R(s2)))s0.style.visibility="hidden";
+  const kept=all.filter(e=>e.classList.contains("keep")&&e.style.visibility!=="hidden").map(R);let prev=null;
+  all.filter(e=>!e.classList.contains("keep")).forEach(e=>{const r=R(e);if(kept.some(k=>hit(r,k))||(prev&&hit(r,prev)))e.style.visibility="hidden";else prev=r;});}
 addEventListener("resize",fitCloudScale);
 function renderClouds(){const el=$("#clouds");if(!el||!N)return;
   if(CL.key!==cloudKey()||Date.now()-CL.at>(CL.err?2:30)*60000){if(!CL.busy){el.innerHTML=`<span class="muted">Loading cloud forecast…</span>`;loadClouds();}return;}
   if(CL.err){el.innerHTML=`<span class="muted">${CL.err}</span>`;return;}
   if(N.ds<0){el.innerHTML="";return;}
   // each forecast value is the cloud at its hour, so it covers half an hour either side, cut to the session
-  const tS=N.t[N.ds],tE=N.t[N.de],len=Math.max(1,tE-tS),H=3600000,hrs=[];
+  // the bar starts at sunset, so the twilight (setting-up time) shows too; the average and clear hours count the dark only
+  const i0=N.ss>=0&&N.ss<N.ds?N.ss:N.ds,tS=N.t[i0],tD=N.t[N.ds],tE=N.t[N.de],len=Math.max(1,tE-tS),H=3600000,hrs=[];
   CL.t.forEach((t,k)=>{const T=t*1000,a=Math.max(tS,T-H/2),b=Math.min(tE,T+H/2);if(b>a)hrs.push({k,a,b,v:CL.c[k]});});
-  const known=hrs.filter(h=>h.v!=null);
+  const known=hrs.filter(h=>h.v!=null&&h.b>tD).map(h=>({...h,a:Math.max(h.a,tD)}));
   if(!known.length){el.innerHTML=`<span class="muted">No cloud forecast this far ahead (16 days).</span>`;return;}
   const kLen=known.reduce((s,h)=>s+h.b-h.a,0),avg=Math.round(known.reduce((s,h)=>s+h.v*(h.b-h.a),0)/kLen);
   const whole=known.filter(h=>h.b-h.a>=H/2),clear=whole.filter(h=>h.v<20).length;
@@ -665,7 +673,7 @@ function renderClouds(){const el=$("#clouds");if(!el||!N)return;
   const cells=hrs.map(({k,a,b,v})=>{const w=((b-a)/len*100).toFixed(3);if(v==null)return `<i style="width:${w}%;background:transparent"></i>`;
     return `<i title="${fmtTime(Math.max(a,CL.t[k]*1000))}: ${v}% (low ${CL.lo[k]}, mid ${CL.mi[k]}, high ${CL.hi[k]})" style="width:${w}%;background:${v<20?"var(--good)":v<50?"var(--warn)":"var(--muted)"};opacity:${(0.35+v/100*0.65).toFixed(2)}"></i>`;}).join("");
   el.innerHTML=`<div class="cloudRow"><span>☁ Clouds: ${nowTxt}dark-hours average <b class="${cloudCls(avg)}">${avg}%</b> · clear hours ${clear} of ${whole.length}</span>
-    <div class="cloudBar">${cells}</div>${cloudScale()}</div>`;fitCloudScale();}
+    <div class="cloudBar">${cells}${i0<N.ds?`<b class="twi" title="Twilight: time to set up" style="width:${((tD-tS)/len*100).toFixed(2)}%"></b>`:""}</div>${cloudScale(i0)}</div>`;fitCloudScale();}
 
 
 
