@@ -100,6 +100,8 @@ html[data-red] .badge{background:#3a0000;color:var(--good)}
 .tc2{color:var(--muted);font-size:12.5px;margin-top:2px}
 .tbar{position:relative;height:4px;background:var(--line);border-radius:2px;margin-top:7px}
 .tbar i{position:absolute;top:0;height:4px;background:var(--accent);border-radius:2px}
+.nw{white-space:nowrap}.moonRow{display:flex;align-items:center;gap:10px;margin-top:6px}.moonIcon{flex:0 0 auto}
+html[data-red] .moonIcon path{fill:#a02020}
 .trainRow{margin:8px 0;padding-bottom:6px;border-bottom:1px solid var(--line)}
 .trTop{display:flex;gap:6px;align-items:center}.trName{width:180px}
 .trNums{margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
@@ -594,12 +596,26 @@ function trainCol(trSel){const pick=r=>trSel===""?r.best:+trSel;
       const tip=`${r.o[1]} spans ${fp<1?"under 1":fp.toFixed(0)}% of the ${t.fl} mm frame.`+(isBest?" Your best train for it: the longest that fits.":` Your best train for it is ${S.trains[r.best].fl} mm.`);
       return `<span title="${tip.replace(/"/g,"&quot;")}">${isBest?`<b>${txt}</b>`:txt+` <span class="muted">(best ${S.trains[r.best].fl} mm)</span>`}</span>`;}};}
 
+// Moon as seen in the sky: lit side on the right when waxing in the north, mirrored in the south
+function moonSVG(k,waxing,south){const r=11,rx=(r*Math.abs(1-2*k)).toFixed(2),flip=(waxing!==south)?"":' transform="scale(-1,1)"';
+  const sw=k<0.5?0:1;
+  return `<svg class="moonIcon" viewBox="-12 -12 24 24" width="30" height="30" aria-hidden="true"><circle r="${r}" fill="#2a2e35" stroke="#555b66" stroke-width="0.6"/>`+
+    (k<0.01?"":`<path${flip} d="M0,-${r} A${r},${r} 0 0 1 0,${r} A${rx},${r} 0 0 ${sw} 0,-${r}Z" fill="#e9e4d4"/>`)+`</svg>`;}
 function run(){N=computeNight($("#date").value);
   const ill=(1+cos(N.mPhase[144]))/2;
   let rise=-1,set=-1;for(let i=1;i<NS;i++){if(N.mAlt[i-1]<0&&N.mAlt[i]>=0&&rise<0)rise=i;if(N.mAlt[i-1]>=0&&N.mAlt[i]<0&&set<0)set=i;}
   $("#locLabel").textContent=`${Math.abs(S.lat)}°${S.lat<0?"S":"N"} ${Math.abs(S.lon)}°${S.lon<0?"W":"E"}`;
   const dark=N.ds>=0?`Dark <b>${fmtTime(N.t[N.ds])} – ${fmtTime(N.t[N.de])}</b> (${((N.de-N.ds)*STEP/60).toFixed(1)} h)`:"<b class=bad>No astronomical darkness tonight</b>";
-  $("#summary").innerHTML=`${dark} · Moon <b>${(ill*100).toFixed(0)}%</b> lit${rise>=0?`, rises ${fmtTime(N.t[rise])}`:""}${set>=0?`, sets ${fmtTime(N.t[set])}`:""}${rise<0&&set<0?(N.mAlt[144]>0?", up all night":", down all night"):""} · sky SQM ${S.sqm}`;
+  const waxing=(1+cos(N.mPhase[150]))/2>ill;
+  const pname=ill<0.03?"New moon":ill>0.97?"Full moon":Math.abs(ill-0.5)<0.04?(waxing?"First quarter":"Last quarter"):(waxing?"Waxing ":"Waning ")+(ill<0.5?"crescent":"gibbous");
+  // moon-free dark: stretches of darkness with the Moon below the horizon (best for imaging)
+  const free=[];if(N.ds>=0){let st=-1;for(let i=N.ds;i<=N.de+1;i++){const ok=i<=N.de&&N.dark[i]&&N.mAlt[i]<0;if(ok&&st<0)st=i;if(!ok&&st>=0){free.push([st,i-1]);st=-1;}}}
+  const freeTxt=N.ds<0?"":free.length?free.map(([a,b])=>`${fmtTime(N.t[a])}–${fmtTime(N.t[b])}`).join(", "):"none";
+  const freeH=free.reduce((h,[a,b])=>h+(b-a)*STEP/60,0);
+  const riseSet=`${rise>=0?`<span class="nw">rises <b>${fmtTime(N.t[rise])}</b></span>`:""}${rise>=0&&set>=0?" · ":""}${set>=0?`<span class="nw">sets <b>${fmtTime(N.t[set])}</b></span>`:""}${rise<0&&set<0?(N.mAlt[144]>0?"up all night":"down all night"):""}`;
+  $("#summary").innerHTML=`<div>${dark} · sky SQM ${S.sqm}</div>
+    <div class="moonRow">${moonSVG(ill,waxing,S.lat<0)}<div><b>${pname}</b> ${(ill*100).toFixed(0)}% · ${riseSet}<br>
+    <span class="${freeH>=2?"good":freeH>0?"warn":"bad"}">Moon-free dark: ${freeTxt}${free.length?` (${freeH.toFixed(1)} h)`:""}</span></div></div>`;
   results=CAT.map(analyse);render();if(selected)drawChart(selected);}
 
 function render(){const trSel=$("#fTrain").value;
