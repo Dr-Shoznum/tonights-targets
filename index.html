@@ -268,7 +268,7 @@ html.phone #settingsView .grid button{min-height:36px}
     <button id="calGo">Set SQM from this sub</button> <span id="calOut" class="muted"></span>
   </fieldset>
 </div>
-<p class="muted" style="margin:8px 0 0">Settings are kept in this browser. <button id="reset">Reset to defaults</button></p>
+<p class="muted" style="margin:8px 0 0">Settings are kept in this browser only. To move them to another phone or tablet, export a file here and import it there. <span class="nw"><button id="exportS">Export settings</button> <button id="importS">Import settings</button></span> <button id="reset">Reset to defaults</button><input type="file" id="importFile" accept=".json,application/json" hidden></p>
 </section>
 <div id="gpsBox" class="modal" hidden><div class="modalCard">
   <h2 style="margin:0 0 8px;font-size:17px">Location</h2><div id="gpsMsg"></div>
@@ -834,6 +834,19 @@ $("#filterSel").onchange=()=>pickFilter(+$("#filterSel").value);
 $("#qFilter").onchange=()=>pickFilter(+$("#qFilter").value);
 $("#filterF").onchange=()=>{const v=parseFloat(String($("#filterF").value).replace(",","."));if(!(v>=0.005&&v<=3)){alert("Use a factor between 0.005 and 3.");$("#filterF").value=filterF();return;}
   S.filterF=v;const p=FILTERS.find(x=>x[0]===S.filter);if(!p||p[1]!==v)S.filter="Other";save();buildFilter();run();};
+// ---------- export / import settings (a file the user keeps; nothing is uploaded) ----------
+$("#exportS").onclick=()=>{const blob=new Blob([JSON.stringify({app:"tonights-targets",v:1,settings:S},null,1)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="tonights-targets-settings.json";document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);};
+$("#importS").onclick=()=>$("#importFile").click();
+$("#importFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+  let d;try{d=JSON.parse(await f.text());}catch(_){alert("That file isn't a settings file from this app.");return;}
+  const x=d&&d.app==="tonights-targets"?d.settings:null;
+  if(!x||typeof x!=="object"||!Array.isArray(x.trains)||!x.trains.every(t=>t&&+t.fl>0&&+t.ap>0)){alert("That file isn't a settings file from this app.");return;}
+  if(!confirm("Replace all settings on this device (location, scopes, cameras, filter, horizon) with the ones in this file?"))return;
+  if(typeof x.tz!=="string"||!tzOK(x.tz))x.tz=DEVICE_TZ;if(Array.isArray(x.locations))x.locations.forEach(l=>{if(l&&(typeof l.tz!=="string"||!tzOK(l.tz)))l.tz=x.tz;});
+  try{localStorage.setItem(STORE,JSON.stringify(x));}catch(_){alert("Couldn't save the settings on this device.");return;}
+  location.reload();};
 // ---------- saved locations ----------
 const LOC_KEYS=["lat","lon","tz","sqm","horizon"];
 // ---------- cameras ----------

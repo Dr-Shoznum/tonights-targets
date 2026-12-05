@@ -32,6 +32,8 @@ The first time, the app asks where you are imaging from: tap **Use my location**
 
 Your location and all settings are kept in the browser's local storage on your own device, and nowhere else. The app is a static page with no server, no accounts, no cookies and no analytics: it never sends your location or settings to its website or to GitHub. The only outside requests are listed under *How it works* below.
 
+To use the same settings on another phone or tablet, tap **Settings → Export settings** to save them to a file, then **Import settings** on the other device. The file stays wherever you put it; the app uploads nothing. It holds your location, so share it only where you'd share that.
+
 ## Getting accurate sub lengths
 
 Sub lengths depend on your sky brightness (SQM) and your camera's read noise at your gain. Both defaults are estimates. The best fix is **Settings → Calibrate sky from a real sub**: enter one moonless sub's background median and your bias median, and the page sets your SQM from your real data.
