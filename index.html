@@ -66,6 +66,13 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 html.phone #horizonInputs{grid-template-columns:1fr}
 html.phone #settingsView label.hz > input{margin-left:0}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modal[hidden]{display:none}
+.modalCard{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;width:100%;max-width:380px;max-height:85vh;overflow:auto}
+.pick{display:flex;justify-content:flex-start;align-items:center;gap:10px;padding:8px;border:1px solid var(--line);border-radius:8px;margin:6px 0;cursor:pointer}
+.pick input{width:20px;height:20px;flex:0 0 auto}
+button.danger{background:var(--bad);border-color:var(--bad);color:#fff;font-weight:600}
+.modalCard button{min-height:38px;padding:6px 16px}
 .trainRow{margin:8px 0;padding-bottom:6px;border-bottom:1px solid var(--line)}
 .trTop{display:flex;gap:6px;align-items:center}.trName{width:180px}
 .trNums{margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
@@ -169,7 +176,7 @@ html.phone #settingsView .grid button{min-height:36px}
     <p id="locErr" class="muted" hidden style="color:#ff6b6b;margin:2px 0 6px"></p>
     <label>Time zone<input type="text" data-k="tz" style="width:170px"></label>
     <label>Sky SQM (mag/arcsec², moonless zenith)<input type="number" step="0.05" data-k="sqm" style="width:64px"></label>
-    <div style="margin-top:6px"><button id="locSave">Save as location…</button> <button id="locDel">Delete selected location</button></div>
+    <div style="margin-top:6px"><button id="locSave">Save as location…</button> <button id="locDel">Delete a location…</button></div>
     <p class="muted" style="font-size:12px;margin:4px 0 0">A saved location keeps its coordinates, time zone, SQM and horizon.</p>
   </fieldset>
   <fieldset><legend>Horizon (obstructed up to this altitude °)</legend>
@@ -202,6 +209,12 @@ html.phone #settingsView .grid button{min-height:36px}
 </div>
 <p class="muted" style="margin:8px 0 0">Settings are kept in this browser. <button id="reset">Reset to defaults</button></p>
 </section>
+<div id="locDelBox" class="modal" hidden><div class="modalCard">
+  <h2 style="margin:0 0 8px;font-size:17px">Delete a saved location</h2>
+  <p class="muted" style="margin:0 0 8px">Pick the location to delete.</p>
+  <div id="locDelList"></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button id="locDelCancel">Cancel</button><button id="locDelGo" class="danger">Delete</button></div>
+</div></div>
 </main>
 
 <script>
@@ -661,8 +674,17 @@ $("#locSel").onchange=()=>{const l=S.locations[+$("#locSel").value];if(!l)return
 $("#locSave").onclick=()=>{const name=(prompt("Name for this location:",S.locName||"")||"").trim();if(!name)return;
   const l={name};LOC_KEYS.forEach(k=>l[k]=JSON.parse(JSON.stringify(S[k])));
   const i=S.locations.findIndex(x=>x.name===name);if(i>=0)S.locations[i]=l;else S.locations.push(l);S.locName=name;save();buildLocations();};
-$("#locDel").onclick=()=>{const i=S.locations.findIndex(l=>l.name===S.locName);if(i<0)return;
-  if(!confirm(`Delete saved location "${S.locName}"?`))return;S.locations.splice(i,1);save();buildLocations();};
+$("#locDel").onclick=()=>{const box=$("#locDelBox"),list=$("#locDelList");
+  if(!S.locations.length){alert("There are no saved locations.");return;}
+  list.innerHTML=S.locations.map((l,i)=>`<label class="pick"><input type="radio" name="locDelPick" value="${i}" ${l.name===S.locName?"checked":""}> <span><b>${l.name.replace(/</g,"&lt;")}</b><br><span class="muted">${Math.abs(l.lat)}°${l.lat<0?"S":"N"} ${Math.abs(l.lon)}°${l.lon<0?"W":"E"}</span></span></label>`).join("");
+  if(!list.querySelector("input:checked"))list.querySelector("input").checked=true;
+  box.hidden=false;};
+$("#locDelCancel").onclick=()=>{$("#locDelBox").hidden=true;};
+$("#locDelBox").onclick=e=>{if(e.target.id==="locDelBox")$("#locDelBox").hidden=true;};
+$("#locDelGo").onclick=()=>{const c=$("#locDelList input:checked");if(!c)return;const i=+c.value,l=S.locations[i];if(!l)return;
+  S.locations.splice(i,1);
+  if(l.name===S.locName){const n=S.locations[0];if(n){LOC_KEYS.forEach(k=>S[k]=JSON.parse(JSON.stringify(n[k])));S.locName=n.name;}}
+  save();$("#locDelBox").hidden=true;buildSettings();buildLocations();run();};
 
 $("#locHere").onclick=()=>{const b=$("#locHere");
   if(!navigator.geolocation||!window.isSecureContext){alert("This browser can't share its location here. Enter it in ⚙ Settings instead.");return;}
