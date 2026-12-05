@@ -43,8 +43,9 @@ tbody tr:hover,tbody tr.sel{background:var(--hl)}
 .best{font-weight:700;outline:1px solid var(--good);border-radius:4px;padding:1px 4px}
 #chartBox{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0;display:none}
 canvas{width:100%;height:220px;display:block}
-.detail{max-width:520px;margin-top:6px}
+.detail{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);gap:14px;margin-top:6px;align-items:start}
 @media (max-width:800px){.detail{grid-template-columns:1fr}}
+#altBox canvas{width:100%;height:240px;display:block;border-radius:6px}
 .legend span{margin-right:14px}
 .donate{display:inline-flex;align-items:center;padding:5px 8px;border:1px solid #ffc439;line-height:1.4;border-radius:6px;background:#ffc439;color:#111;font-weight:600;text-decoration:none}
 .donate[hidden]{display:none}
@@ -187,6 +188,10 @@ html.phone #settingsView .grid button{min-height:36px}
         <div id="previewMsg" class="muted" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center"></div>
       </div>
       <div class="muted" id="previewCap" style="font-size:12px;margin-top:4px"></div>
+    </div>
+    <div id="altBox">
+      <canvas id="chart" aria-label="Altitude through the night"></canvas>
+      <div class="muted" id="altCap" style="font-size:12px;margin-top:4px"></div>
     </div>
   </div>
 </div>
@@ -805,7 +810,41 @@ function showPreview(r,i){previewTrain=i;const t=TR[i],f=fov(t),W=900,H=Math.rou
 function drawChart(id){const r=results.find(x=>x.o[0]===id);if(!r)return;
   if(previewFor!==id){previewFor=id;showPreview(r,r.best);}
   $("#chartBox").style.display="block";
-  $("#chartTitle").textContent=`${r.o[1]} (${r.o[0]}) — best train ${TR[r.best].name} + ${camOf(TR[r.best]).name}${r.mosaic?" (mosaic)":""}${r.subs.length?`, ~${r.subs[r.best]} s subs`:""}`;}
+  $("#chartTitle").textContent=`${r.o[1]} (${r.o[0]}) — best train ${TR[r.best].name} + ${camOf(TR[r.best]).name}${r.mosaic?" (mosaic)":""}${r.subs.length?`, ~${r.subs[r.best]} s subs`:""}`;
+  drawAlt(r);}
+const cssVar=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+// altitude through the night: the target (green before the meridian, blue after, grey where it is too low or it isn't dark),
+// your horizon / minimum altitude shaded, the Moon dashed, and when it rises, flips and sets
+function drawAlt(r){const cv=$("#chart");if(!cv||!N)return;const{pts}=track(r.o);
+  const dpr=window.devicePixelRatio||1,W=cv.clientWidth||600,H=240;cv.width=W*dpr;cv.height=H*dpr;
+  const g=cv.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);
+  const a=N.ss>=0?N.ss:(N.ds>=0?Math.max(0,N.ds-18):0),b=N.de>=0?Math.min(NS-1,N.de+12):NS-1;
+  const L=32,Rm=8,T=16,B=22,x=i=>L+(i-a)/Math.max(1,b-a)*(W-L-Rm),y=v=>T+(1-Math.max(0,Math.min(90,v))/90)*(H-T-B);
+  const C={bg:cssVar("--panel"),line:cssVar("--line"),muted:cssVar("--muted"),good:cssVar("--good"),west:cssVar("--west"),hl:cssVar("--hl"),moon:cssVar("--moon"),text:cssVar("--text")};
+  g.fillStyle=C.bg;g.fillRect(0,0,W,H);
+  if(N.ds>=0){g.fillStyle=C.hl;g.fillRect(x(N.ds),T,x(N.de)-x(N.ds),H-T-B);}
+  // horizon / minimum altitude along the target's path
+  g.beginPath();g.moveTo(x(a),y(0));for(let i=a;i<=b;i++)g.lineTo(x(i),y(pts[i].hz));g.lineTo(x(b),y(0));g.closePath();
+  g.fillStyle=C.line;g.globalAlpha=0.7;g.fill();g.globalAlpha=1;
+  g.strokeStyle=C.line;g.fillStyle=C.muted;g.font="11px system-ui";g.lineWidth=1;
+  [0,30,60,90].forEach(v=>{g.beginPath();g.moveTo(L,y(v));g.lineTo(W-Rm,y(v));g.stroke();g.fillText(v+"°",4,y(v)+4);});
+  let lastX=-99;for(let i=a;i<=b;i++){const s=fmtTime(N.t[i]);if(s.endsWith(":00")&&x(i)-lastX>34){lastX=x(i);g.beginPath();g.moveTo(x(i),T);g.lineTo(x(i),H-B);g.stroke();g.fillText(s,x(i)-15,H-7);}}
+  // the Moon
+  g.setLineDash([4,4]);g.strokeStyle=C.moon;g.lineWidth=1.2;g.beginPath();let on=false;
+  for(let i=a;i<=b;i++){const v=N.mAlt[i];if(v<0){on=false;continue;}on?g.lineTo(x(i),y(v)):g.moveTo(x(i),y(v));on=true;}g.stroke();g.setLineDash([]);
+  // the target
+  g.lineWidth=2.5;for(let i=a;i<b;i++){const p=pts[i],q=pts[i+1];if(p.alt<0&&q.alt<0)continue;
+    g.strokeStyle=p.ok?(p.ha<0?C.good:C.west):C.muted;g.beginPath();g.moveTo(x(i),y(p.alt));g.lineTo(x(i+1),y(q.alt));g.stroke();}
+  // rises above / sinks below your horizon, and the meridian flip
+  const tag=(i,txt,col,top)=>{g.fillStyle=col;g.font="600 11px system-ui";const w=g.measureText(txt).width,xx=Math.min(Math.max(x(i)-w/2,L),W-Rm-w);g.fillText(txt,xx,top);};
+  let up=-1,down=-1;for(let i=Math.max(a,1);i<=b;i++){const was=pts[i-1].alt>=pts[i-1].hz,is=pts[i].alt>=pts[i].hz;if(is&&!was&&up<0)up=i;if(!is&&was)down=i;}
+  if(r.transit>=a&&r.transit<=b){g.strokeStyle=C.text;g.lineWidth=1;g.setLineDash([2,3]);g.beginPath();g.moveTo(x(r.transit),T);g.lineTo(x(r.transit),H-B);g.stroke();g.setLineDash([]);
+    tag(r.transit,`flip ${fmtTime(N.t[r.transit])}`,C.text,T-4);}
+  if(up>=0){g.fillStyle=C.good;g.beginPath();g.arc(x(up),y(pts[up].alt),3.5,0,7);g.fill();tag(up,`rises ${fmtTime(N.t[up])}`,C.good,Math.max(T+10,y(pts[up].alt)-8));}
+  if(down>=0){g.fillStyle=C.west;g.beginPath();g.arc(x(down),y(pts[down].alt),3.5,0,7);g.fill();tag(down,`sets ${fmtTime(N.t[down])}`,C.west,Math.max(T+10,y(pts[down].alt)-8));}
+  const peak=pts.slice(a,b+1).reduce((m,p)=>Math.max(m,p.alt),-90);
+  $("#altCap").innerHTML=`Altitude tonight: <span class="good">before the flip</span>, <span style="color:var(--west)">after</span>, grey when it isn't dark or is behind your horizon (shaded). Dashed: the Moon. Highest ${peak.toFixed(0)}°.`+
+    (up>=0||down>=0?` ${up>=0?`Rises above your horizon ${fmtTime(N.t[up])}`:"Already up at sunset"}${down>=0?`, sets below it ${fmtTime(N.t[down])}`:", still up at dawn"}.`:"");}
 
 $("#calGo").onclick=()=>{const t=rigs()[+$("#calTrain").value],exp=+$("#calExp").value,bg=+$("#calBg").value,bias=+$("#calBias").value,alt=+$("#calAlt").value;
   if(!(exp>0&&bg>bias&&alt>5)){$("#calOut").textContent="Need exposure, a background above the bias, and an altitude.";return;}

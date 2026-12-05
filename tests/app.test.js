@@ -481,6 +481,21 @@ test("Every view renders with no script errors (desktop and phone, through the y
   }
 });
 
+test("Tapping a target shows its altitude chart with rise / flip / set", async () => {
+  const { page, ctx, errors } = await open({ date: "2026-12-06" });
+  await page.fill("#q", "Orion Nebula"); await page.dispatchEvent("#q", "input");
+  await page.click("#rows tr"); await page.waitForTimeout(300);
+  const c = await ev(page, () => { const cv = document.querySelector("#chart"), d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data;
+    let lit = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 1] > 150 && d[i] < 120) lit++;   // green curve pixels
+    return { w: cv.width, lit, cap: document.querySelector("#altCap").textContent }; });
+  assert.ok(c.w > 100, "canvas sized");
+  assert.ok(c.lit > 50, "curve drawn");
+  assert.match(c.cap, /Highest \d+°/);
+  assert.match(c.cap, /Rises above your horizon \d\d:\d\d|Already up at sunset/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test("A polar night with no darkness does not break the page", async () => {
   const { page, ctx, errors } = await open({ settings: { lat: 69.65, lon: 18.96, tz: "Europe/Oslo" }, date: "2026-06-21" });
   assert.equal(await ev(page, () => N.ds), -1);
