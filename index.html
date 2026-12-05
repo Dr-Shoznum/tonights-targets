@@ -71,6 +71,7 @@ html.phone #settingsView label.hz > input{margin-left:0}
 .modalCard{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;width:100%;max-width:380px;max-height:85vh;overflow:auto}
 .pick{display:flex;justify-content:flex-start;align-items:center;gap:10px;padding:8px;border:1px solid var(--line);border-radius:8px;margin:6px 0;cursor:pointer}
 .pick input{width:20px;height:20px;flex:0 0 auto}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600;min-height:38px}
 button.danger{background:var(--bad);border-color:var(--bad);color:#fff;font-weight:600}
 .modalCard button{min-height:38px;padding:6px 16px}
 .trainRow{margin:8px 0;padding-bottom:6px;border-bottom:1px solid var(--line)}
@@ -170,13 +171,17 @@ html.phone #settingsView .grid button{min-height:36px}
 <h1>Settings</h1>
 <div class="grid">
   <fieldset><legend>Location</legend>
-    <p id="locFirst" hidden style="margin:0 0 8px;padding:8px;border:1px solid #f0b429;border-radius:6px">Tap <b>📍 My location</b> on the main page, or enter your site's latitude and longitude in decimal degrees and pick S/N and E/W (e.g. 33.87 S, 151.21 E), then <b>Save as location…</b>. Everything is worked out for that place.</p>
+    <p id="locFirst" hidden style="margin:0 0 8px;padding:8px;border:1px solid #f0b429;border-radius:6px">Stand at your imaging site and tap <b>📍 Use my location</b>, then <b>Save as location…</b> with a name. To plan for somewhere you're not, use <b>Enter manually</b> below.</p>
+    <div class="bar" style="margin:4px 0 8px"><button id="locHere2" class="primary">📍 Use my location</button> <span class="muted" id="locNow"></span></div>
+    <label>Sky SQM (mag/arcsec², moonless zenith)<input type="number" step="0.05" data-k="sqm" style="width:64px"></label>
+    <div style="margin-top:6px"><button id="locSave">Save as location…</button> <button id="locDel">Delete a location…</button></div>
+    <details id="locManual" style="margin:10px 0 4px;padding:6px 10px"><summary>Enter manually</summary>
+    <p class="muted" style="font-size:12px;margin:6px 0">For a site you're not at. Changes only what you're viewing; tap <b>Save as location…</b> to keep it.</p>
     <label>Latitude (°)<span><input type="text" inputmode="decimal" id="latV" style="width:90px" placeholder="33.87"> <select id="latH"><option value="S">S</option><option value="N">N</option></select></span></label>
     <label>Longitude (°)<span><input type="text" inputmode="decimal" id="lonV" style="width:90px" placeholder="151.21"> <select id="lonH"><option value="E">E</option><option value="W">W</option></select></span></label>
     <p id="locErr" class="muted" hidden style="color:#ff6b6b;margin:2px 0 6px"></p>
     <label>Time zone<input type="text" data-k="tz" style="width:170px"></label>
-    <label>Sky SQM (mag/arcsec², moonless zenith)<input type="number" step="0.05" data-k="sqm" style="width:64px"></label>
-    <div style="margin-top:6px"><button id="locSave">Save as location…</button> <button id="locDel">Delete a location…</button></div>
+    </details>
     <p class="muted" style="font-size:12px;margin:4px 0 0">A saved location keeps its coordinates, time zone, SQM and horizon.</p>
   </fieldset>
   <fieldset><legend>Horizon (obstructed up to this altitude °)</legend>
@@ -496,14 +501,14 @@ function todayStr(){const now=new Date();const parts=new Intl.DateTimeFormat("en
   if(+g("hour")<12)d=new Date(d-86400000);return d.toISOString().slice(0,10);}
 function shiftDate(n){const d=new Date($("#date").value+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+n);$("#date").value=d.toISOString().slice(0,10);run();}
 
-function fillLatLon(){$("#latV").value=Math.abs(S.lat).toFixed(2);$("#latH").value=S.lat<0?"S":"N";
+function fillLatLon(){const ln=document.getElementById("locNow");if(ln)ln.textContent=`Now: ${S.locName||"Custom"} · ${Math.abs(S.lat)}°${S.lat<0?"S":"N"} ${Math.abs(S.lon)}°${S.lon<0?"W":"E"}`;$("#latV").value=Math.abs(S.lat).toFixed(2);$("#latH").value=S.lat<0?"S":"N";
   $("#lonV").value=Math.abs(S.lon).toFixed(2);$("#lonH").value=S.lon<0?"W":"E";}
 function setLatLon(){const rd=id=>parseFloat($(id).value.trim().replace(",",".").replace(/^[−–]/,"-"));
   let la=rd("#latV"),lo=rd("#lonV");const err=$("#locErr");
   if(!isFinite(la)||Math.abs(la)>90||!isFinite(lo)||Math.abs(lo)>180){err.textContent="Enter latitude 0–90 and longitude 0–180 as numbers, e.g. 33.87 S and 151.21 E.";err.hidden=false;return;}
   err.hidden=true;if(la<0){la=-la;$("#latH").value="S";}if(lo<0){lo=-lo;$("#lonH").value="W";}
   S.lat=Math.round(($("#latH").value==="S"?-la:la)*1e4)/1e4;S.lon=Math.round(($("#lonH").value==="W"?-lo:lo)*1e4)/1e4;
-  const l=S.locations.find(x=>x.name===S.locName);if(l){l.lat=S.lat;l.lon=S.lon;}save();fillLatLon();run();}
+  const l=S.locations.find(x=>x.name===S.locName);if(l&&(l.lat!==S.lat||l.lon!==S.lon))S.locName="Custom";save();fillLatLon();buildLocations();run();}
 ["#latV","#lonV","#latH","#lonH"].forEach(id=>document.querySelector(id).addEventListener("change",setLatLon));
 const SET_SLIDERS={minAlt:[0,60,1]};
 function settingSliders(){Object.entries(SET_SLIDERS).forEach(([k,[mn,mx,st]])=>{const inp=document.querySelector(`#settingsView [data-k="${k}"]`);if(!inp)return;
@@ -512,7 +517,7 @@ function settingSliders(){Object.entries(SET_SLIDERS).forEach(([k,[mn,mx,st]])=>
   sl.value=S[k];});}
 function buildSettings(){fillLatLon();document.querySelectorAll("[data-k]").forEach(el=>{el.value=S[el.dataset.k];
   el.onchange=()=>{const k=el.dataset.k;if(k!=="tz"){const v=parseFloat(String(el.value).replace(",","."));if(!isFinite(v)){el.value=S[k];return;}S[k]=v;}else{const z=el.value.trim();if(!tzOK(z)){alert("Unknown time zone \""+z+"\". Use a name like Australia/Sydney.");el.value=S.tz;return;}S[k]=z;}
-    const l=S.locations.find(x=>x.name===S.locName);if(l&&LOC_KEYS.includes(k))l[k]=S[k];
+    const l=S.locations.find(x=>x.name===S.locName);if(l&&k==="tz"&&l.tz!==S.tz)S.locName="Custom";else if(l&&LOC_KEYS.includes(k))l[k]=S[k];
     const cm=S.cameras.find(x=>x.name===S.camName);if(cm&&CAM_KEYS.includes(k))cm[k]=S[k];
     save();if(CAM_KEYS.includes(k))buildSettings();run();};});
   settingSliders();  buildLocations();buildCameras();
@@ -673,7 +678,7 @@ $("#locSel").onchange=()=>{const l=S.locations[+$("#locSel").value];if(!l)return
   LOC_KEYS.forEach(k=>S[k]=JSON.parse(JSON.stringify(l[k])));S.locName=l.name;save();buildSettings();$("#date").value=todayStr();run();};
 $("#locSave").onclick=()=>{const name=(prompt("Name for this location:",S.locName||"")||"").trim();if(!name)return;
   const l={name};LOC_KEYS.forEach(k=>l[k]=JSON.parse(JSON.stringify(S[k])));
-  const i=S.locations.findIndex(x=>x.name===name);if(i>=0)S.locations[i]=l;else S.locations.push(l);S.locName=name;save();buildLocations();};
+  const i=S.locations.findIndex(x=>x.name===name);if(i>=0)S.locations[i]=l;else S.locations.push(l);S.locName=name;save();buildLocations();fillLatLon();};
 $("#locDel").onclick=()=>{const box=$("#locDelBox"),list=$("#locDelList");
   if(!S.locations.length){alert("There are no saved locations.");return;}
   list.innerHTML=S.locations.map((l,i)=>`<label class="pick"><input type="radio" name="locDelPick" value="${i}" ${l.name===S.locName?"checked":""}> <span><b>${l.name.replace(/</g,"&lt;")}</b><br><span class="muted">${Math.abs(l.lat)}°${l.lat<0?"S":"N"} ${Math.abs(l.lon)}°${l.lon<0?"W":"E"}</span></span></label>`).join("");
@@ -687,12 +692,12 @@ $("#locDelGo").onclick=()=>{const c=$("#locDelList input:checked");if(!c)return;
   save();$("#locDelBox").hidden=true;buildSettings();buildLocations();run();};
 
 $("#locHere").onclick=()=>{const b=$("#locHere");
-  if(!navigator.geolocation||!window.isSecureContext){alert("This browser can't share its location here. Enter it in ⚙ Settings instead.");return;}
+  if(!navigator.geolocation||!window.isSecureContext){alert("This browser can't share its location here. Use ⚙ Settings → Enter manually instead.");return;}
   b.textContent="📍 Locating…";
   navigator.geolocation.getCurrentPosition(p=>{S.lat=Math.round(p.coords.latitude*100)/100;S.lon=Math.round(p.coords.longitude*100)/100;
       try{const z=Intl.DateTimeFormat().resolvedOptions().timeZone;if(tzOK(z))S.tz=z;}catch(e){}
       S.locName="My location";save();b.textContent="📍 My location";buildSettings();buildLocations();$("#date").value=todayStr();run();},
-    e=>{b.textContent="📍 My location";alert("Couldn't get your location ("+e.message+"). Check the browser is allowed to use location, or enter it in ⚙ Settings.");},
+    e=>{b.textContent="📍 My location";alert("Couldn't get your location ("+e.message+"). Check the browser is allowed to use location, or use ⚙ Settings → Enter manually.");},
     {enableHighAccuracy:false,timeout:20000,maximumAge:600000});};
 // landscape: an installed app opens sideways (manifest); in a browser tab a tap goes full screen and turns it
 {const lb=$("#landBtn"),touch=matchMedia("(pointer:coarse)").matches,standalone=matchMedia("(display-mode: standalone)").matches;
@@ -700,6 +705,7 @@ $("#locHere").onclick=()=>{const b=$("#locHere");
  upd();if(screen.orientation)screen.orientation.addEventListener("change",upd);document.addEventListener("fullscreenchange",upd);
  lb.onclick=async()=>{try{await document.documentElement.requestFullscreen();await screen.orientation.lock("landscape");}
    catch(e){alert("This browser won't turn the page by itself. Turn your phone sideways (switch off rotation lock), or install the app: it opens in landscape.");}upd();};}
+$("#locHere2").onclick=()=>$("#locHere").click();
 $("#chartClose").onclick=closeChart;
 $("#reset").onclick=()=>{S=JSON.parse(JSON.stringify(DEFAULTS));save();buildSettings();run();};
 $("#prev").onclick=()=>shiftDate(-1);$("#next").onclick=()=>shiftDate(1);
