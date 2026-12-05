@@ -81,11 +81,11 @@ canvas{width:100%;height:220px;display:block}
 
 
 <div class="bar">
-  <input type="search" id="q" placeholder="Search name or catalogue no." style="width:220px">
-  <select id="fType" hidden>
+  <input type="search" id="q" autocomplete="off" placeholder="Search name or catalogue no." style="width:220px">
+  <select id="fType" hidden autocomplete="off">
     <option value="">All types</option><option value="neb">Nebulae (emission, reflection, dark, SNR)</option><option value="pn">Planetary nebulae</option><option value="gx">Galaxies</option><option value="cl">Star clusters</option><option value="field">Wide fields / star clouds</option>
   </select>
-  <select id="fTrain" hidden><option value="">Any train</option></select>
+  <select id="fTrain" hidden autocomplete="off"><option value="">Any train</option></select>
   <label style="margin:0" title="Hide targets fainter than this magnitude. Leave empty for no limit. Objects with no listed magnitude (most nebulae) are always shown.">Brighter than mag <input type="number" id="fMag" step="0.5" min="0" placeholder="any" style="width:64px"></label>
   <label style="margin:0">East of meridian for at least <input type="number" id="fEast" step="0.5" min="0" value="1" style="width:60px"> h</label>
   <label style="margin:0"><input type="checkbox" id="fWest"> include targets already past the meridian</label>
@@ -425,8 +425,13 @@ function analyse(o){const{p,pts}=track(o);let east=[],all=[],transit=-1,maxAlt=-
 
 // ---------- UI ----------
 const $=s=>document.querySelector(s);
+window.addEventListener("error",e=>{let d=document.getElementById("errBox");if(!d){d=document.createElement("div");d.id="errBox";
+  d.style.cssText="background:#5a1d1d;color:#fff;padding:8px;margin:6px 0;border-radius:6px;font-size:13px";document.body.prepend(d);}
+  d.textContent+="Error: "+e.message+" (line "+e.lineno+") ";});
+function tzOK(z){try{new Intl.DateTimeFormat("en",{timeZone:z});return !!z;}catch(e){return false;}}
+if(!tzOK(S.tz)){S.tz=tzOK(DEFAULTS.tz)?DEFAULTS.tz:"UTC";}
 const fWest=$("#fWest");
-let sortKey="eStart",sortAsc=true,selected=null,results=[];
+let lastWhy=null;let sortKey="eStart",sortAsc=true,selected=null,results=[];
 function todayStr(){const now=new Date();const parts=new Intl.DateTimeFormat("en-CA",{timeZone:S.tz,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",hour12:false}).formatToParts(now);
   const g=k=>parts.find(p=>p.type===k).value;let d=new Date(Date.UTC(+g("year"),+g("month")-1,+g("day")));
   if(+g("hour")<12)d=new Date(d-86400000);return d.toISOString().slice(0,10);}
@@ -442,7 +447,7 @@ function setLatLon(){const rd=id=>parseFloat($(id).value.trim().replace(",",".")
   const l=S.locations.find(x=>x.name===S.locName);if(l){l.lat=S.lat;l.lon=S.lon;}save();fillLatLon();run();}
 ["#latV","#lonV","#latH","#lonH"].forEach(id=>document.querySelector(id).addEventListener("change",setLatLon));
 function buildSettings(){fillLatLon();document.querySelectorAll("[data-k]").forEach(el=>{el.value=S[el.dataset.k];
-  el.onchange=()=>{const k=el.dataset.k;if(k!=="tz"){const v=parseFloat(String(el.value).replace(",","."));if(!isFinite(v)){el.value=S[k];return;}S[k]=v;}else S[k]=el.value.trim();
+  el.onchange=()=>{const k=el.dataset.k;if(k!=="tz"){const v=parseFloat(String(el.value).replace(",","."));if(!isFinite(v)){el.value=S[k];return;}S[k]=v;}else{const z=el.value.trim();if(!tzOK(z)){alert("Unknown time zone \""+z+"\". Use a name like Australia/Sydney.");el.value=S.tz;return;}S[k]=z;}
     const l=S.locations.find(x=>x.name===S.locName);if(l&&LOC_KEYS.includes(k))l[k]=S[k];
     const cm=S.cameras.find(x=>x.name===S.camName);if(cm&&CAM_KEYS.includes(k))cm[k]=S[k];
     save();if(CAM_KEYS.includes(k))buildSettings();run();};});
@@ -505,20 +510,22 @@ function render(){const trSel=$("#fTrain").value;
   document.querySelectorAll("#head th").forEach(th=>th.onclick=()=>{const k=th.dataset.k;if(sortKey===k)sortAsc=!sortAsc;else{sortKey=k;sortAsc=(k==="name"||k==="eStart"||k==="transit");}render();});
   const q=$("#q").value.trim().toLowerCase(),ft=$("#fType").value,tr=$("#fTrain").value,minE=parseFloat($("#fEast").value)||0;
   const mv=parseFloat($("#fMag").value),magMax=isNaN(mv)?null:mv;
-  let rows=results.filter(r=>{if(q&&!(r.o[0]+" "+r.o[1]).toLowerCase().includes(q))return false;
-    if(ft&&TYPE_GROUP[r.o[2]]!==ft)return false;
-    if(!S.trains.some((t,i)=>isGreen(r,i)))return false;
-    if(magMax!=null&&r.o[7]!==99&&r.o[7]>magMax)return false;
-    if(!r.fits.some(Boolean))return false; // too big for every train (mosaic only): not listed
-    if(tr!==""&&!isGreen(r,+tr))return false;
-    if(fWest.checked)return r.totH>=Math.max(minE,STEP/60);return r.eastH>=Math.max(minE,STEP/60);});
+  const why={search:0,type:0,size:0,mag:0,train:0,east:0};
+  let rows=results.filter(r=>{if(q&&!(r.o[0]+" "+r.o[1]).toLowerCase().includes(q)){why.search++;return false;}
+    if(ft&&TYPE_GROUP[r.o[2]]!==ft){why.type++;return false;}
+    if(!S.trains.some((t,i)=>isGreen(r,i))){why.size++;return false;}
+    if(magMax!=null&&r.o[7]!==99&&r.o[7]>magMax){why.mag++;return false;}
+    if(!r.fits.some(Boolean)){why.size++;return false;} // too big for every train (mosaic only): not listed
+    if(tr!==""&&!isGreen(r,+tr)){why.train++;return false;}
+    const ok=fWest.checked?r.totH>=Math.max(minE,STEP/60):r.eastH>=Math.max(minE,STEP/60);if(!ok)why.east++;return ok;});
+  lastWhy=why;
   const col=cols.find(c=>c.k===sortKey)||cols[3];
   // "order they appear": by when the east window opens; targets already up at dark go first in the order they reach the meridian
   const tie=(a,b)=>sortKey==="eStart"?((a.transit<0?999:a.transit)-(b.transit<0?999:b.transit)):0;
   rows.sort((a,b)=>{const x=col.v(a),y=col.v(b);const c=(typeof x==="string"?x.localeCompare(y):x-y)||tie(a,b);return sortAsc?c:-c;});
   $("#rows").innerHTML=rows.map(r=>`<tr data-id="${r.o[0]}" class="${selected===r.o[0]?"sel":""}">${cols.map(c=>`<td>${c.f(r)}</td>`).join("")}</tr>`).join("");
   document.querySelectorAll("#rows tr").forEach(tr=>tr.onclick=()=>{if(selected===tr.dataset.id){closeChart();return;}selected=tr.dataset.id;render();drawChart(selected);});
-  $("#count").textContent=`${rows.length} of ${CAT.length} targets`+(rows.length?"":" — none match. Try lowering Smallest target or East of meridian, or check your location in ⚙ Settings.");}
+  $("#count").textContent=`${rows.length} of ${CAT.length} targets`+(rows.length?"":` — none match. Checked ${results.length}: search ${why.search}, type ${why.type}, size ${why.size}, mag ${why.mag}, not up east ${why.east}. Location ${S.lat}, ${S.lon}, ${S.tz}; date ${$("#date").value}.`);}
 
 function cssVar(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
 // sky-survey picture of exactly what one train frames (CDS hips2fits; north up, east left)
@@ -608,7 +615,7 @@ $("#reset").onclick=()=>{S=JSON.parse(JSON.stringify(DEFAULTS));save();buildSett
 $("#prev").onclick=()=>shiftDate(-1);$("#next").onclick=()=>shiftDate(1);
 $("#today").onclick=()=>{$("#date").value=todayStr();run();};
 $("#date").onchange=run;
-["#q","#fType","#fTrain","#fEast","#fMag"].forEach(s=>$(s).oninput=render);$("#fSmall").value=S.minFill??15;$("#fMag").value=S.magMax??14;$("#fMag").addEventListener("input",()=>{S.magMax=$("#fMag").value;save();});$("#fSmall").oninput=()=>{S.minFill=parseFloat($("#fSmall").value)||0;save();render();};
+$("#fType").value="";$("#fTrain").value="";$("#q").value="";["#q","#fType","#fTrain","#fEast","#fMag"].forEach(s=>$(s).oninput=render);$("#fSmall").value=S.minFill??15;$("#fMag").value=S.magMax??14;$("#fMag").addEventListener("input",()=>{S.magMax=$("#fMag").value;save();});$("#fSmall").oninput=()=>{S.minFill=parseFloat($("#fSmall").value)||0;save();render();};
 fWest.onchange=()=>{results=CAT.map(analyse);render();};
 $("#red").onclick=()=>{const h=document.documentElement;if(h.hasAttribute("data-red"))h.removeAttribute("data-red");else h.setAttribute("data-red","");
   try{localStorage.setItem(STORE+".red",h.hasAttribute("data-red")?"1":"");}catch(e){}if(selected)drawChart(selected);};
