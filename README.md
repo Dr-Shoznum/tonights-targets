@@ -21,14 +21,16 @@ Open it at **https://dr-shoznum.github.io/tonights-targets/**.
 
 **On a computer**, you can also open the downloaded `index.html` directly (`firefox index.html`). Phone browsers don't run a downloaded file properly, so use the address above there.
 
-The first time, open **⚙ Settings** and tap **Use my location** at your site and save it by name (or use *Enter manually* for somewhere else), your horizon, cameras and imaging trains.
+The first time, the app asks where you are imaging from: tap **Use my location** at your site (GPS), or **Enter manually** to type its coordinates. Those are the only two ways a location is set; there is no built-in one. Then, in **⚙ Settings**, save it by name and set your horizon, cameras and imaging trains.
 
 - **◀ Night / Night ▶ / Tonight** pick the night; everything is recalculated for that date, so targets follow the seasons.
 - **Filters**: type buttons (Nebulae, Galaxies, Clusters, Wide fields…) and *Smallest target* (% of the frame width) on the main page; *Brighter than mag*, *East of meridian for at least* (hours) and *include targets already past the meridian* in **⚙ Settings → Target list**. Clicking a column heading sorts by it; clicking *Best train · sub* groups targets by train.
 - **⚙ Settings** opens its own page: location (Use my location, or Enter manually; a saved location changes only when you tap Save), horizon obstructions in 8 directions, cameras, imaging trains (each scope with the camera you use on it), and sub-length limits.
 - **Red mode** keeps your night vision.
 
-Settings are kept in the browser's local storage, so they stay on that computer and browser.
+## Privacy
+
+Your location and all settings are kept in the browser's local storage on your own device, and nowhere else. The app is a static page with no server, no accounts, no cookies and no analytics: it never sends your location or settings to its website or to GitHub. The only outside requests are listed under *How it works* below.
 
 ## Getting accurate sub lengths
 

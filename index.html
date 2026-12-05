@@ -88,6 +88,8 @@ html.phone #locBar #locSel{max-width:none;font-size:13px;padding:5px 4px}
 html.phone #navBar{display:grid;grid-template-columns:auto 1fr auto auto;gap:6px}
 html.phone #navBar #date{min-width:0;width:100%}
 html.phone #navBar #prev,html.phone #navBar #next{min-width:40px}
+#needLoc{display:none}html.noloc #needLoc{display:block}
+html.noloc #summary,html.noloc #navBar,html.noloc #filterBar,html.noloc .chips,html.noloc #chartBox,html.noloc .legend,html.noloc #cards,html.noloc .tablewrap,html.noloc #count{display:none!important}
 #cards{display:none}
 html.phone #cards{display:grid;gap:8px}
 html.phone .tablewrap,html.phone .tableOnly{display:none}
@@ -158,6 +160,10 @@ html.phone #settingsView .grid button{min-height:36px}
   <button id="today">Tonight</button>
 </div>
 
+<div class="summary" id="needLoc"><b>Where are you imaging from?</b>
+  <p style="margin:6px 0">Tap <b>Use my location</b> at your site, or enter its coordinates by hand.</p>
+  <div class="bar"><button id="needGps" class="primary">Use my location</button><button id="needManual">Enter manually</button></div>
+  <p class="muted" style="font-size:12px;margin:6px 0 0">Your location stays on this device only. Nothing is sent to the app's website.</p></div>
 <div class="summary" id="summary"></div>
 
 
@@ -215,6 +221,7 @@ html.phone #settingsView .grid button{min-height:36px}
     <label>Time zone<input type="text" data-k="tz" style="width:170px"></label>
     </details>
     <p class="muted" style="font-size:12px;margin:4px 0 0">A saved location keeps its coordinates, time zone, SQM and horizon.</p>
+    <p class="muted" style="font-size:12px;margin:6px 0 0"><b>Privacy:</b> locations and all settings are kept in this browser on this device only. The app has no server and never sends them to its website. The cloud forecast asks Open-Meteo for your coordinates rounded to about 1 km; nothing else leaves the device.</p>
   </fieldset>
   <fieldset><legend>Target list</legend>
     <label style="margin:4px 0" title="Hide targets fainter than this magnitude. Leave empty for no limit. Objects with no listed magnitude (most nebulae) are always shown.">Brighter than mag <input type="number" id="fMag" step="0.5" min="0" placeholder="any" style="width:64px"></label>
@@ -419,18 +426,21 @@ const TYPE_NAME={EN:"Emission neb.",RN:"Reflection neb.",DN:"Dark neb.",SNR:"Sup
 const TYPE_GROUP={EN:"neb",RN:"neb",DN:"neb",SNR:"neb",PN:"pn",GX:"gx",GXG:"gx",GC:"cl",OC:"cl",SC:"field",WF:"field"};
 
 // ---------- settings ----------
-const DEFAULTS={lat:-33.87,lon:151.21,tz:"Australia/Sydney",sqm:21.0,minAlt:20,twilight:-18,
+// no built-in location: the only ways to set one are GPS or typing coordinates, and it is kept on this device only
+const DEVICE_TZ=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";}catch(e){return "UTC";}})();
+const DEFAULTS={lat:null,lon:null,tz:DEVICE_TZ,sqm:21.0,minAlt:20,twilight:-18,
   horizon:[0,0,0,0,0,0,0,0], // N NE E SE S SW W NW
   trains:[{name:"Canon 50 f/4",fl:50,ap:12.5},{name:"Askar 200 f/4",fl:200,ap:50},{name:"FC-100DF f/4.9",fl:490,ap:100},{name:"FC-100DF f/7.7",fl:770,ap:100}],
   camName:"ZWO ASI2600MC Duo / Pro",rn:1.5,eadu:0.25,swamp:10,minSub:5,maxSub:300,sensorW:23.5,sensorH:15.7,px:3.76,
-  locations:[{name:"Sydney (example)",lat:-33.87,lon:151.21,tz:"Australia/Sydney",sqm:21.0,horizon:[0,0,0,0,0,0,0,0]}],
-  locName:"Sydney (example)"};
+  locations:[],
+  locName:""};
 const STORE="astroTargets.v1";
 let S=JSON.parse(JSON.stringify(DEFAULTS));
 let firstVisit=true;
 try{const raw=localStorage.getItem(STORE);if(raw){S=Object.assign(S,JSON.parse(raw));firstVisit=false;}}catch(e){}
-if(!isFinite(S.lat)||!isFinite(S.lon)||S.lat===null||S.lon===null){S.lat=DEFAULTS.lat;S.lon=DEFAULTS.lon;firstVisit=true;}
-(S.locations||[]).forEach(l=>{if(!isFinite(l.lat)||l.lat===null)l.lat=DEFAULTS.lat;if(!isFinite(l.lon)||l.lon===null)l.lon=DEFAULTS.lon;});
+const hasLoc=()=>Number.isFinite(S.lat)&&Number.isFinite(S.lon);
+if(!hasLoc()){S.lat=null;S.lon=null;}
+S.locations=(S.locations||[]).filter(l=>Number.isFinite(l.lat)&&Number.isFinite(l.lon));
 // one-off: add the Canon 50 mm wide-field train to settings saved before it existed
 if(!S.addedCanon50){if(!S.trains.some(t=>t.fl===50))S.trains.unshift({name:"Canon 50 f/4",fl:50,ap:12.5});S.addedCanon50=true;save();}
 function save(){try{localStorage.setItem(STORE,JSON.stringify(S));}catch(e){}}
@@ -552,7 +562,9 @@ function todayStr(){const now=new Date();const parts=new Intl.DateTimeFormat("en
   if(+g("hour")<12)d=new Date(d-86400000);return d.toISOString().slice(0,10);}
 function shiftDate(n){const d=new Date($("#date").value+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+n);$("#date").value=d.toISOString().slice(0,10);run();}
 
-function fillLatLon(){const ln=document.getElementById("locNow");if(ln)ln.textContent=`Now: ${S.locName||"Custom"} · ${Math.abs(S.lat)}°${S.lat<0?"S":"N"} ${Math.abs(S.lon)}°${S.lon<0?"W":"E"}`;$("#latV").value=Math.abs(S.lat).toFixed(2);$("#latH").value=S.lat<0?"S":"N";
+function fillLatLon(){const ln=document.getElementById("locNow");
+  if(!hasLoc()){if(ln)ln.textContent="No location set yet";$("#latV").value="";$("#lonV").value="";$("#locFirst").hidden=false;return;}
+  if(ln)ln.textContent=`Now: ${S.locName||"Custom"} · ${Math.abs(S.lat)}°${S.lat<0?"S":"N"} ${Math.abs(S.lon)}°${S.lon<0?"W":"E"}`;$("#latV").value=Math.abs(S.lat).toFixed(2);$("#latH").value=S.lat<0?"S":"N";
   $("#lonV").value=Math.abs(S.lon).toFixed(2);$("#lonH").value=S.lon<0?"W":"E";}
 function setLatLon(){const rd=id=>parseFloat($(id).value.trim().replace(",",".").replace(/^[−–]/,"-"));
   let la=rd("#latV"),lo=rd("#lonV");const err=$("#locErr");
@@ -625,7 +637,8 @@ function moonSVG(k,waxing,south){const r=11,rx=(r*Math.abs(1-2*k)).toFixed(2),fl
   const sw=k<0.5?0:1;
   return `<svg class="moonIcon" viewBox="-12 -12 24 24" width="30" height="30" aria-hidden="true"><circle r="${r}" fill="#2a2e35" stroke="#555b66" stroke-width="0.6"/>`+
     (k<0.01?"":`<path${flip} d="M0,-${r} A${r},${r} 0 0 1 0,${r} A${rx},${r} 0 0 ${sw} 0,-${r}Z" fill="#e9e4d4"/>`)+`</svg>`;}
-function run(){N=computeNight($("#date").value);
+function run(){document.documentElement.classList.toggle("noloc",!hasLoc());if(!hasLoc()){N=null;results=[];return;}
+  N=computeNight($("#date").value);
   const ill=(1+cos(N.mPhase[144]))/2;
   let rise=-1,set=-1;for(let i=1;i<NS;i++){if(N.mAlt[i-1]<0&&N.mAlt[i]>=0&&rise<0)rise=i;if(N.mAlt[i-1]>=0&&N.mAlt[i]<0&&set<0)set=i;}
   $("#locLabel").textContent=`${Math.abs(S.lat)}°${S.lat<0?"S":"N"} ${Math.abs(S.lon)}°${S.lon<0?"W":"E"}`;
@@ -694,7 +707,7 @@ function renderClouds(){const el=$("#clouds");if(!el||!N)return;
 
 
 
-function render(){
+function render(){if(!N)return;
   const cols=[...COLS.slice(0,4),trainCol(),...COLS.slice(4)];
   if(!cols.some(c=>c.k===sortKey)){sortKey="eStart";sortAsc=true;}
   $("#head").innerHTML=cols.map(c=>`<th data-k="${c.k}" class="${c.k===sortKey?"sorted"+(sortAsc?" asc":""):""}">${c.h}</th>`).join("");
@@ -793,11 +806,11 @@ $("#camDel").onclick=()=>{const i=S.cameras.findIndex(c=>c.name===S.camName);if(
 function buildLocations(){const sel=$("#locSel");
   const co=(la,lo)=>`${Math.abs(la).toFixed(2)}${la<0?"S":"N"} ${Math.abs(lo).toFixed(2)}${lo<0?"W":"E"}`;
   sel.innerHTML=S.locations.map((l,i)=>`<option value="${i}">${l.name.replace(/</g,"&lt;")} · ${co(l.lat,l.lon)}</option>`).join("")+
-    (S.locations.some(l=>l.name===S.locName)?"":`<option value="-1">${S.locName?S.locName.replace(/</g,"&lt;"):"Custom"} (unsaved) · ${co(S.lat,S.lon)}</option>`);
+    (S.locations.some(l=>l.name===S.locName)?"":hasLoc()?`<option value="-1">${S.locName?S.locName.replace(/</g,"&lt;"):"Custom"} (unsaved) · ${co(S.lat,S.lon)}</option>`:`<option value="-1">No location set</option>`);
   const i=S.locations.findIndex(l=>l.name===S.locName);sel.value=i>=0?i:-1;}
 $("#locSel").onchange=()=>{const l=S.locations[+$("#locSel").value];if(!l)return;
   LOC_KEYS.forEach(k=>S[k]=JSON.parse(JSON.stringify(l[k])));S.locName=l.name;save();buildSettings();$("#date").value=todayStr();run();};
-$("#locSave").onclick=()=>{const name=(prompt("Name for this location:",S.locName||"")||"").trim();if(!name)return;
+$("#locSave").onclick=()=>{if(!hasLoc()){alert("Set a location first: Use my location, or Enter manually.");return;}const name=(prompt("Name for this location:",S.locName||"")||"").trim();if(!name)return;
   const l={name};LOC_KEYS.forEach(k=>l[k]=JSON.parse(JSON.stringify(S[k])));
   const i=S.locations.findIndex(x=>x.name===name);if(i>=0)S.locations[i]=l;else S.locations.push(l);S.locName=name;save();buildLocations();fillLatLon();};
 $("#locDel").onclick=()=>{const box=$("#locDelBox"),list=$("#locDelList");
@@ -824,7 +837,8 @@ $("#locHere").onclick=()=>{const b=$("#locHere");
 <p class="muted" style="font-size:13px">Still blocked? Phone Settings → Apps → Firefox → Permissions → Location.</p>`
         :`<p><b>Couldn't get a position fix</b> (${e.code===3?"timed out":"no position"}). Indoors it can take a while: try again, or near a window.</p>`);},
     {enableHighAccuracy:false,timeout:20000,maximumAge:600000});};
-$("#locHere2").onclick=()=>$("#locHere").click(); // Settings button: same as Location on the main page
+$("#locHere2").onclick=()=>$("#locHere").click();$("#needGps").onclick=()=>$("#locHere").click();
+$("#needManual").onclick=()=>$("#gpsManual").click(); // Settings button: same as Location on the main page
 function gpsHelp(html){$("#gpsMsg").innerHTML=html;$("#gpsBox").hidden=false;}
 $("#gpsOk").onclick=()=>{$("#gpsBox").hidden=true;};
 $("#gpsManual").onclick=()=>{$("#gpsBox").hidden=true;location.hash="settings";setTimeout(()=>{const d=$("#locManual");d.open=true;d.scrollIntoView({block:"center"});$("#latV").focus();},50);};
@@ -839,7 +853,7 @@ $("#today").onclick=()=>{$("#date").value=todayStr();run();};
 $("#date").onchange=run;
 $("#fType").value="";$("#q").value="";["#q","#fType","#fEast","#fMag"].forEach(s=>$(s).oninput=render);$("#fSmall").value=S.minFill??15;$("#fMag").value=S.magMax??14;$("#fMag").addEventListener("input",()=>{S.magMax=$("#fMag").value;save();});$("#fSmall").oninput=()=>{S.minFill=parseFloat($("#fSmall").value)||0;save();render();};
 fWest.checked=S.incWest!==false;$("#fEast").value=S.eastMin??1;
-fWest.onchange=()=>{S.incWest=fWest.checked;save();results=CAT.map(analyse);render();};
+fWest.onchange=()=>{S.incWest=fWest.checked;save();if(N){results=CAT.map(analyse);render();}};
 $("#fEast").addEventListener("input",()=>{const v=parseFloat($("#fEast").value);if(isFinite(v)){S.eastMin=v;save();}});
 $("#red").onclick=()=>{const h=document.documentElement;if(h.hasAttribute("data-red"))h.removeAttribute("data-red");else h.setAttribute("data-red","");
   try{localStorage.setItem(STORE+".red",h.hasAttribute("data-red")?"1":"");}catch(e){}if(selected)drawChart(selected);};
@@ -862,7 +876,7 @@ function showView(){const set=location.hash==="#settings";$("#settingsView").hid
 $("#openSettings").onclick=()=>{location.hash="settings";};
 $("#back").onclick=()=>{history.replaceState(null,"",location.pathname+location.search);showView();run();};
 window.addEventListener("hashchange",()=>{showView();if(location.hash!=="#settings")run();});
-if(firstVisit){save();$("#locFirst").hidden=false;location.hash="settings";}
+if(firstVisit)save();
 showView();
 // donate button: shown only once a PayPal link is set here
 const DONATE_URL="https://paypal.me/dpmilevski";
