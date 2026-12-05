@@ -102,6 +102,7 @@ html[data-red] .badge{background:#3a0000;color:var(--good)}
 .tbar i{position:absolute;top:0;height:4px;background:var(--accent);border-radius:2px}
 .cloudRow{margin-top:8px}.cloudBar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line);margin-top:4px}.cloudBar i{display:block;height:8px}.cloudBar{position:relative}
 .cloudBar .twi{position:absolute;left:0;top:0;bottom:0;background:repeating-linear-gradient(135deg,rgba(0,0,0,.6) 0 3px,transparent 3px 6px)}
+.cloudZones{position:relative;height:16px;font-size:12px;color:var(--muted)}.cloudZones span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
 .cloudScale .cs2{transform:none;color:var(--text)}.cloudScale .cs2::before{left:0}
 .cloudScale{position:relative;height:30px;font-size:11px;color:var(--muted);margin-top:1px}
 .cloudScale span{position:absolute;top:4px;transform:translateX(-50%);white-space:nowrap;line-height:1.2}
@@ -183,8 +184,8 @@ html.phone #settingsView .grid button{min-height:36px}
   </div>
 </div>
 
-<p class="legend muted tableOnly" style="margin:6px 0"><b>Best train</b> = your longest focal length that fits the whole target. Click its heading to group targets by train.</p>
-<p class="legend muted cardsOnly" style="margin:6px 0"><span class="badge">mm</span> your best train (longest that fits) · <span style="display:inline-block;width:22px;height:4px;background:var(--accent);border-radius:2px;vertical-align:middle"></span> when it's up in the east, across tonight's dark <span id="darkSpan"></span>. Tap a target to see its framing.</p>
+<p class="legend muted tableOnly" style="margin:6px 0"><b>Best train</b> = the scope and camera that frame the target largest while it still fits whole. Click its heading to group targets by train.</p>
+<p class="legend muted cardsOnly" style="margin:6px 0"><span class="badge">mm</span> your best train (frames it largest while it fits) · <span style="display:inline-block;width:22px;height:4px;background:var(--accent);border-radius:2px;vertical-align:middle"></span> when it's up in the east, across tonight's dark <span id="darkSpan"></span>. Tap a target to see its framing.</p>
 <div id="cards"></div>
 <div class="tablewrap"><table>
 <thead><tr id="head"></tr></thead>
@@ -223,11 +224,12 @@ html.phone #settingsView .grid button{min-height:36px}
     <label class="sl"><span class="lt">Minimum altitude anywhere (°)</span><input type="number" step="1" data-k="minAlt" style="width:64px"></label>
     <label>Dark when sun below (°)<select data-k="twilight"><option value="-18">-18 astronomical</option><option value="-15">-15</option><option value="-12">-12 nautical</option></select></label>
   </fieldset>
-  <fieldset><legend>Imaging trains (<span id="camLegend"></span>)</legend>
+  <fieldset><legend>Imaging trains (scope + camera)</legend>
     <div id="trainInputs"></div>
   </fieldset>
-  <fieldset><legend>Camera</legend>
-    <label>Camera<select id="camSel"></select></label>
+  <fieldset><legend>Cameras</legend>
+    <p class="muted" style="font-size:12px;margin:0 0 6px">Each imaging train uses one of these cameras: pick it under Imaging trains.</p>
+    <label>Edit camera<select id="camSel"></select></label>
     <label>Sensor width × height (mm)<span><input type="number" step="0.1" data-k="sensorW" style="width:64px"> × <input type="number" step="0.1" data-k="sensorH" style="width:64px"></span></label>
     <label>Pixel size (µm)<input type="number" step="0.01" data-k="px"></label>
     <label>Read noise at your gain (e⁻)<input type="number" step="0.05" data-k="rn"></label>
@@ -473,12 +475,19 @@ function zenithSqmFrom(skyV,alt){const k=0.172,X=airmass(90-alt);const B=34.08*M
 
 // camera / optics. K: e-/s/m² per pixel from a mag-0 sky (~100 nm Bayer band × QE 0.8 × optics 0.9)
 const K0=7.3e9;
-const pixScale=t=>206.265*S.px/t.fl;
+// each train is a scope + one of the saved cameras; the camera being edited in Settings is the live S values
+function camOf(t){if(!t.cam||t.cam===S.camName)return{name:S.camName,sensorW:S.sensorW,sensorH:S.sensorH,px:S.px,rn:S.rn,eadu:S.eadu};
+  return(S.cameras||[]).find(c=>c.name===t.cam)||{name:S.camName,sensorW:S.sensorW,sensorH:S.sensorH,px:S.px,rn:S.rn,eadu:S.eadu};}
+const multiCam=()=>new Set(S.trains.map(t=>t.cam||S.camName)).size>1;
+const camShort=n=>String(n||"camera").replace(/^ZWO\s+/,"").replace(/\s*[\/(].*$/,"").trim();
+// how a train is named in lists: focal length, plus the camera once more than one camera is in use
+const trainShort=t=>`${t.fl} mm`+(multiCam()?` · ${camShort(camOf(t).name)}`:"");
+const pixScale=t=>206.265*camOf(t).px/t.fl;
 const apArea=t=>Math.PI*Math.pow(t.ap/2000,2);
 const skyRate=(t,V)=>K0*Math.pow(10,-0.4*V)*pixScale(t)**2*apArea(t);
-const fov=t=>({w:2*Math.atan(S.sensorW/2/t.fl)*RAD,h:2*Math.atan(S.sensorH/2/t.fl)*RAD});
+const fov=t=>{const c=camOf(t);return{w:2*Math.atan(c.sensorW/2/t.fl)*RAD,h:2*Math.atan(c.sensorH/2/t.fl)*RAD};};
 const NICE=[5,10,15,20,30,45,60,90,120,150,180,240,300,360,420,480,600,900,1200];
-function subFor(t,V){let s=S.swamp*S.rn*S.rn/skyRate(t,V);s=Math.min(Math.max(s,S.minSub),S.maxSub);
+function subFor(t,V){const rn=camOf(t).rn;let s=S.swamp*rn*rn/skyRate(t,V);s=Math.min(Math.max(s,S.minSub),S.maxSub);
   let best=NICE[0];for(const n of NICE){if(n<=s)best=n;}return Math.max(best,S.minSub);}
 
 // ---------- the night ----------
@@ -516,8 +525,8 @@ function analyse(o){const{p,pts}=track(o);let east=[],all=[],transit=-1,maxAlt=-
   const maj=o[5]/60,mn=o[6]/60;
   r.fits=[];
   S.trains.forEach((t,i)=>{const f=fov(t);r.fills[i]=maj/f.w;r.fits[i]=maj<=0.9*f.w&&mn<=0.9*f.h;
-    if(maj<=0.9*f.w&&mn<=0.9*f.h&&(r.best<0||t.fl>S.trains[r.best].fl))r.best=i;});
-  if(r.best<0){r.mosaic=true;r.best=S.trains.reduce((b,t,i)=>t.fl<S.trains[b].fl?i:b,0);}
+    if(r.fits[i]&&(r.best<0||r.fills[i]>r.fills[r.best]+1e-9||(Math.abs(r.fills[i]-r.fills[r.best])<=1e-9&&t.fl>S.trains[r.best].fl)))r.best=i;});
+  if(r.best<0){r.mosaic=true;r.best=S.trains.reduce((b,t,i)=>fov(t).w>fov(S.trains[b]).w?i:b,0);}
   return r;}
 
 // ---------- UI ----------
@@ -571,15 +580,17 @@ function buildSettings(){fillLatLon();document.querySelectorAll("[data-k]").forE
     d.className="trainRow";
     d.innerHTML=`<div class="trTop"><input type="text" class="trName" value="${escH(t.name)}"> <button title="Remove this train">✕</button></div>
       <div class="trNums">FL <input type="number" style="width:70px" value="${t.fl}"> mm &nbsp; aperture <input type="number" style="width:70px" step="0.5" value="${t.ap}"> mm</div>
+      <div class="trNums">Camera <select class="trCam">${camNames().map(n=>`<option${n===(t.cam||S.camName)?" selected":""}>${escH(n)}</option>`).join("")}</select></div>
       <div class="muted" style="font-size:12px"></div>`;
     const[nm,fl,ap]=d.querySelectorAll("input");
     const upd=()=>{t.name=nm.value;t.fl=parseFloat(fl.value)||t.fl;t.ap=parseFloat(ap.value)||t.ap;const f=fov(t);
       d.querySelector(".muted").textContent=`f/${(t.fl/t.ap).toFixed(1)} · ${pixScale(t).toFixed(2)}″/px · ${f.w.toFixed(2)}° × ${f.h.toFixed(2)}°`;};
     upd();[nm,fl,ap].forEach(x=>x.onchange=()=>{upd();save();buildFilters();run();});
+    d.querySelector(".trCam").onchange=e=>{t.cam=e.target.value;save();buildSettings();run();};
     d.querySelector("button").onclick=()=>{if(S.trains.length<2||!confirm(`Remove ${t.name}?`))return;S.trains.splice(i,1);save();buildSettings();run();};
     $("#trainInputs").appendChild(d);});
   const add=document.createElement("button");add.textContent="+ Add train";
-  add.onclick=()=>{S.trains.push({name:"New train",fl:300,ap:60});save();buildSettings();run();};$("#trainInputs").appendChild(add);
+  add.onclick=()=>{S.trains.push({name:"New train",fl:300,ap:60,cam:S.camName});save();buildSettings();run();};$("#trainInputs").appendChild(add);
   buildFilters();}
 function buildFilters(){$("#calTrain").innerHTML=S.trains.map((t,i)=>`<option value="${i}">${escH(t.name)}</option>`).join("");}
 
@@ -600,10 +611,10 @@ const minFill=()=>{const v=parseFloat($("#fSmall").value);return isNaN(v)?0:v/10
 const isGreen=(r,i)=>r.fits[i]&&r.fills[i]>=minFill();
 // One column: your best train (the longest that fits) and its sub length
 function trainCol(){
-  return {k:"train",h:"Best train · sub",v:r=>S.trains[r.best].fl*1000+r.fills[r.best],
+  return {k:"train",h:"Best train · sub",v:r=>S.trains[r.best].fl*1e4+r.best*10+r.fills[r.best],
     f:r=>{const t=S.trains[r.best],fp=r.fills[r.best]*100,sub=r.subs[r.best]!=null?` · ${r.subs[r.best]} s`:"";
-      const tip=`${r.o[1]} spans ${fp<1?"under 1":fp.toFixed(0)}% of the ${t.fl} mm frame. Your best train for it: the longest that fits.`;
-      return `<span title="${escH(tip)}"><b>${t.fl} mm${sub}</b></span>`;}};}
+      const tip=`${r.o[1]} spans ${fp<1?"under 1":fp.toFixed(0)}% of the frame on ${t.name} with the ${camOf(t).name}. Your best train for it: the one it fills most while still fitting.`;
+      return `<span title="${escH(tip)}"><b>${escH(trainShort(t))}${sub}</b></span>`;}};}
 
 // Moon as seen in the sky: lit side on the right when waxing in the north, mirrored in the south
 function moonSVG(k,waxing,south){const r=11,rx=(r*Math.abs(1-2*k)).toFixed(2),flip=(waxing!==south)?"":' transform="scale(-1,1)"';
@@ -647,10 +658,12 @@ function cloudScale(i0){const t0=N.t[i0],len=Math.max(1,N.t[N.de]-t0),pos=i=>(N.
   for(let i=i0+1;i<N.de;i++){if(twi&&i===N.ds)continue;const t=fmtTime(N.t[i]);if(t.endsWith(":00"))marks.push([pos(i),`<span style="left:${pos(i).toFixed(2)}%">${t}</span>`]);}
   if(twi)marks.push([pos(N.ds),`<span class="cs2 keep" style="left:${pos(N.ds).toFixed(2)}%">${fmtTime(N.t[N.ds])}<small>session start</small></span>`]);
   marks.sort((a,b)=>a[0]-b[0]);
-  return `<div class="cloudScale"><span class="cs0 keep">${fmtTime(t0)}<small>${twi?"sunset":"session start"}</small></span>${marks.map(m=>m[1]).join("")}<span class="cs1 keep">${fmtTime(N.t[N.de])}<small>session end</small></span></div>`;}
+  return `<div class="cloudScale"><span class="cs0 keep">${fmtTime(t0)}<small>${twi?"sunset":"session start"}</small></span>${marks.map(m=>m[1]).join("")}<span class="cs1 keep">${fmtTime(N.t[N.de])}<small>session end</small></span></div>`+
+    `<div class="cloudZones">${twi?`<span data-l="${(pos(N.ds)/2).toFixed(2)}">twilight</span>`:""}<span data-l="${(((twi?pos(N.ds):0)+100)/2).toFixed(2)}">dark</span></div>`;}
 // narrow screens: drop the sunset label if session start runs into it (sunset is also in the summary line),
 // then hide any hour label that would run into a kept label or the hour before it
-function fitCloudScale(){const sc=document.querySelector(".cloudScale");if(!sc)return;const all=[...sc.children];
+function fitCloudScale(){const z=document.querySelector(".cloudZones");if(z){const zb=z.getBoundingClientRect();[...z.children].forEach(e=>{e.style.transform="";e.style.left=e.dataset.l+"%";if(e.getBoundingClientRect().left<zb.left){e.style.transform="none";e.style.left="0";}});}
+  const sc=document.querySelector(".cloudScale");if(!sc)return;const all=[...sc.children];
   all.forEach(e=>e.style.visibility="");const R=e=>e.getBoundingClientRect(),hit=(a,b)=>a.left<b.right+6&&b.left<a.right+6;
   const s0=sc.querySelector(".cs0"),s2=sc.querySelector(".cs2");if(s2&&hit(R(s0),R(s2)))s0.style.visibility="hidden";
   const kept=all.filter(e=>e.classList.contains("keep")&&e.style.visibility!=="hidden").map(R);let prev=null;
@@ -705,7 +718,7 @@ function render(){
     const tr=r.transit>=0?`transit ${fmtTime(N.t[r.transit])}`:"";
     const L=r.eStart!=null?Math.max(0,(r.eStart-N.ds)/span*100):0,W=r.eStart!=null?Math.max(2,(r.eEnd-r.eStart)/span*100):0;
     const id=r.o[0]!==r.o[1]&&!r.o[0].startsWith("WF ")?` <span class="muted">${r.o[0]}</span>`:"";
-    return `<div class="tcard${selected===r.o[0]?" sel":""}" data-id="${r.o[0]}"><div class="tc1"><span class="tn"><b>${r.o[1]}</b>${id}</span><span class="badge">${t.fl} mm</span></div>
+    return `<div class="tcard${selected===r.o[0]?" sel":""}" data-id="${r.o[0]}"><div class="tc1"><span class="tn"><b>${r.o[1]}</b>${id}</span><span class="badge">${escH(trainShort(t))}</span></div>
       <div class="tc2">${[sub,win,tr].filter(Boolean).join(" · ")}</div>${r.eStart!=null?`<div class="tbar"><i style="left:${L.toFixed(1)}%;width:${Math.min(W,100-L).toFixed(1)}%"></i></div>`:""}</div>`;}).join("");
   document.querySelectorAll("#cards .tcard").forEach(c=>c.onclick=()=>{if(selected===c.dataset.id){closeChart();return;}selected=c.dataset.id;render();drawChart(selected);
     $("#chartBox").scrollIntoView({behavior:"smooth",block:"start"});});
@@ -726,17 +739,17 @@ function showPreview(r,i){previewTrain=i;const t=S.trains[i],f=fov(t),W=900,H=Ma
     $("#previewMsg").innerHTML=`Couldn't load the picture. <a href="${url}" target="_blank" rel="noopener" style="color:var(--accent);margin-left:6px">Open it in a new tab</a> <button id="previewRetry" style="margin-left:6px">Try again</button>`;
     $("#previewRetry").onclick=()=>showPreview(r,i);};
   img.removeAttribute("src");img.src=url;
-  $("#previewCap").textContent=`What the ${t.name} (${t.fl} mm) frames on your camera: ${f.w.toFixed(2)}° × ${f.h.toFixed(2)}°, north up, east left. Survey image: ${f.w>8?"Mellinger all-sky":"DSS2 colour"}, via CDS.`;
-  $("#frameBtns").innerHTML=S.trains.map((tt,k)=>`<button data-k="${k}" style="${k===i?"border-color:var(--accent);font-weight:700":""}">${tt.fl} mm${k===r.best?" (best)":""}</button>`).join("");
+  $("#previewCap").textContent=`What the ${t.name} (${t.fl} mm) frames on the ${camOf(t).name}: ${f.w.toFixed(2)}° × ${f.h.toFixed(2)}°, north up, east left. Survey image: ${f.w>8?"Mellinger all-sky":"DSS2 colour"}, via CDS.`;
+  $("#frameBtns").innerHTML=S.trains.map((tt,k)=>`<button data-k="${k}" style="${k===i?"border-color:var(--accent);font-weight:700":""}">${escH(trainShort(tt))}${k===r.best?" (best)":""}</button>`).join("");
   document.querySelectorAll("#frameBtns button").forEach(b=>b.onclick=()=>showPreview(r,+b.dataset.k));}
 function drawChart(id){const r=results.find(x=>x.o[0]===id);if(!r)return;
   if(previewFor!==id){previewFor=id;showPreview(r,r.best);}
   $("#chartBox").style.display="block";
-  $("#chartTitle").textContent=`${r.o[1]} (${r.o[0]}) — best train ${S.trains[r.best].name}${r.mosaic?" (mosaic)":""}${r.subs.length?`, ~${r.subs[r.best]} s subs`:""}`;}
+  $("#chartTitle").textContent=`${r.o[1]} (${r.o[0]}) — best train ${S.trains[r.best].name}${multiCam()?" + "+camOf(S.trains[r.best]).name:""}${r.mosaic?" (mosaic)":""}${r.subs.length?`, ~${r.subs[r.best]} s subs`:""}`;}
 
 $("#calGo").onclick=()=>{const t=S.trains[+$("#calTrain").value],exp=+$("#calExp").value,bg=+$("#calBg").value,bias=+$("#calBias").value,alt=+$("#calAlt").value;
   if(!(exp>0&&bg>bias&&alt>5)){$("#calOut").textContent="Need exposure, a background above the bias, and an altitude.";return;}
-  const rate=(bg-bias)*S.eadu/exp,V=-2.5*Math.log10(rate/(K0*pixScale(t)**2*apArea(t)));
+  const rate=(bg-bias)*camOf(t).eadu/exp,V=-2.5*Math.log10(rate/(K0*pixScale(t)**2*apArea(t)));
   S.sqm=Math.round(zenithSqmFrom(V,alt)*100)/100;save();document.querySelector('[data-k="sqm"]').value=S.sqm;
   $("#calOut").textContent=`${rate.toFixed(2)} e⁻/s/px → SQM ${S.sqm}`;run();};
 // ---------- saved locations ----------
@@ -754,15 +767,25 @@ const CAMERA_PRESETS=[
   {name:"Full-frame mirrorless (e.g. Sony A7 III)",sensorW:35.6,sensorH:23.8,px:5.9,rn:1.5,eadu:0.5},
 ];
 if(!S.cameras){S.cameras=JSON.parse(JSON.stringify(CAMERA_PRESETS));S.camName=S.camName||CAMERA_PRESETS[0].name;save();}
+// trains saved before each had its own camera use the camera that was selected then
+function ensureTrainCams(){let ch=false;S.trains.forEach(t=>{if(!t.cam){t.cam=S.camName;ch=true;}});if(ch)save();}
+ensureTrainCams();
+function camNames(){const n=S.cameras.map(c=>c.name);if(S.camName&&!n.includes(S.camName))n.push(S.camName);S.trains.forEach(t=>{if(t.cam&&!n.includes(t.cam))n.push(t.cam);});return n;}
 function buildCameras(){const sel=$("#camSel"),esc=x=>x.replace(/</g,"&lt;");
   sel.innerHTML=S.cameras.map((c,i)=>`<option value="${i}">${esc(c.name)}</option>`).join("")+(S.cameras.some(c=>c.name===S.camName)?"":`<option value="-1">${esc(S.camName||"Custom")} (unsaved)</option>`);
   const i=S.cameras.findIndex(c=>c.name===S.camName);sel.value=i>=0?i:-1;
-  $("#camLegend").textContent=`${S.camName||"camera"}, ${S.px} µm, ${S.sensorW} × ${S.sensorH} mm`;}
-$("#camSel").onchange=()=>{const c=S.cameras[+$("#camSel").value];if(!c)return;CAM_KEYS.forEach(k=>S[k]=c[k]);S.camName=c.name;save();buildSettings();run();};
+}
+// picking a camera to edit: with one camera on every train (the usual case) the trains move to the new camera too
+$("#camSel").onchange=()=>{const c=S.cameras[+$("#camSel").value];if(!c)return;const one=!multiCam(),old=S.camName;
+  CAM_KEYS.forEach(k=>S[k]=c[k]);S.camName=c.name;if(one)S.trains.forEach(t=>{if((t.cam||old)===old)t.cam=c.name;});save();buildSettings();run();};
 $("#camSave").onclick=()=>{const name=(prompt("Name for this camera:",S.camName||"")||"").trim();if(!name)return;
-  const c={name};CAM_KEYS.forEach(k=>c[k]=S[k]);const i=S.cameras.findIndex(x=>x.name===name);if(i>=0)S.cameras[i]=c;else S.cameras.push(c);S.camName=name;save();buildCameras();};
+  const c={name},old=S.camName,oldSaved=S.cameras.some(x=>x.name===old);CAM_KEYS.forEach(k=>c[k]=S[k]);const i=S.cameras.findIndex(x=>x.name===name);if(i>=0)S.cameras[i]=c;else S.cameras.push(c);S.camName=name;
+  if(!oldSaved)S.trains.forEach(t=>{if(t.cam===old)t.cam=name;}); // an unsaved camera now has a name
+  save();buildSettings();run();};
 $("#camDel").onclick=()=>{const i=S.cameras.findIndex(c=>c.name===S.camName);if(i<0||S.cameras.length<2)return;
-  if(!confirm(`Delete saved camera "${S.camName}"?`))return;S.cameras.splice(i,1);const c=S.cameras[0];CAM_KEYS.forEach(k=>S[k]=c[k]);S.camName=c.name;save();buildSettings();run();};
+  const used=S.trains.filter(t=>t.cam===S.camName).length;
+  if(!confirm(`Delete saved camera "${S.camName}"?`+(used?` ${used} train${used>1?"s use":" uses"} it and will move to "${S.cameras[i===0?1:0].name}".`:"")))return;
+  const gone=S.camName;S.cameras.splice(i,1);const c=S.cameras[0];CAM_KEYS.forEach(k=>S[k]=c[k]);S.camName=c.name;S.trains.forEach(t=>{if(t.cam===gone)t.cam=c.name;});save();buildSettings();run();};
 function buildLocations(){const sel=$("#locSel");
   const co=(la,lo)=>`${Math.abs(la).toFixed(2)}${la<0?"S":"N"} ${Math.abs(lo).toFixed(2)}${lo<0?"W":"E"}`;
   sel.innerHTML=S.locations.map((l,i)=>`<option value="${i}">${l.name.replace(/</g,"&lt;")} · ${co(l.lat,l.lon)}</option>`).join("")+
@@ -802,7 +825,7 @@ $("#gpsOk").onclick=()=>{$("#gpsBox").hidden=true;};
 $("#gpsManual").onclick=()=>{$("#gpsBox").hidden=true;location.hash="settings";setTimeout(()=>{const d=$("#locManual");d.open=true;d.scrollIntoView({block:"center"});$("#latV").focus();},50);};
 $("#chartClose").onclick=closeChart;
 $("#reset").onclick=()=>{if(!confirm("Reset all settings? Saved locations, cameras and trains go back to the defaults."))return;
-  S=JSON.parse(JSON.stringify(DEFAULTS));S.cameras=JSON.parse(JSON.stringify(CAMERA_PRESETS));S.camName=CAMERA_PRESETS[0].name;S.addedCanon50=true;
+  S=JSON.parse(JSON.stringify(DEFAULTS));S.cameras=JSON.parse(JSON.stringify(CAMERA_PRESETS));S.camName=CAMERA_PRESETS[0].name;S.addedCanon50=true;ensureTrainCams();
   $("#fSmall").value=15;$("#fMag").value=14;$("#fEast").value=1;fWest.checked=true;
   ["#fSmall","#fMag","#fEast"].forEach(s=>$(s).dispatchEvent(new Event("input")));
   save();buildSettings();run();};

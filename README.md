@@ -4,14 +4,14 @@ A single-page astrophotography target planner. Open `index.html` in a browser; t
 
 For a chosen night and location it lists the deep-sky targets that are east of the meridian, in the order they become available, and for each one:
 
-- **Best train**: your longest focal length that still fits the whole target in one frame.
+- **Best train**: of your imaging trains (each a scope plus one of your cameras), the one that frames the target largest while it still fits whole. With one camera that is simply your longest focal length that fits.
 - **Sub length**: the shortest exposure where sky noise swamps read noise, so longer subs add almost nothing.
 - **East window, transit and total hours**: when it clears your horizon in astronomical dark, and when it crosses the meridian.
 - **Moon distance and sky brightness** at the middle of its window.
 - **Moon phase, rise and set, and moon-free dark hours** for the night.
 - **Cloud forecast** (now, the dark-hours average, and an hour-by-hour strip) from Open-Meteo, up to 16 days ahead.
 
-Click a target to see a sky-survey picture of exactly what your camera frames on each train.
+Click a target to see a sky-survey picture of exactly what each train frames.
 
 ## Using it
 
@@ -21,11 +21,11 @@ Open it at **https://dr-shoznum.github.io/tonights-targets/**.
 
 **On a computer**, you can also open the downloaded `index.html` directly (`firefox index.html`). Phone browsers don't run a downloaded file properly, so use the address above there.
 
-The first time, open **⚙ Settings** and tap **Use my location** at your site and save it by name (or use *Enter manually* for somewhere else), your horizon, imaging trains and camera.
+The first time, open **⚙ Settings** and tap **Use my location** at your site and save it by name (or use *Enter manually* for somewhere else), your horizon, cameras and imaging trains.
 
 - **◀ Night / Night ▶ / Tonight** pick the night; everything is recalculated for that date, so targets follow the seasons.
 - **Filters**: type buttons (Nebulae, Galaxies, Clusters, Wide fields…) and *Smallest target* (% of the frame width) on the main page; *Brighter than mag*, *East of meridian for at least* (hours) and *include targets already past the meridian* in **⚙ Settings → Target list**. Clicking a column heading sorts by it; clicking *Best train · sub* groups targets by train.
-- **⚙ Settings** opens its own page: location (Use my location, or Enter manually; a saved location changes only when you tap Save), horizon obstructions in 8 directions, imaging trains, camera, and sub-length limits.
+- **⚙ Settings** opens its own page: location (Use my location, or Enter manually; a saved location changes only when you tap Save), horizon obstructions in 8 directions, cameras, imaging trains (each scope with the camera you use on it), and sub-length limits.
 - **Red mode** keeps your night vision.
 
 Settings are kept in the browser's local storage, so they stay on that computer and browser.
@@ -42,7 +42,7 @@ Sub lengths depend on your sky brightness (SQM) and your camera's read noise at 
 - Framing pictures come from the CDS hips2fits service (DSS2 colour, or the Mellinger all-sky survey for wide fields), north up and east left. Only the target's coordinates and frame size are sent.
 - The cloud forecast comes from [Open-Meteo](https://open-meteo.com/) (free, no account; weather data CC BY 4.0). Only your location's coordinates, rounded to 0.01°, are sent.
 
-Camera presets hold typical read-noise and conversion figures; check them against your camera maker's gain chart.
+If you have more than one camera, save each under **Settings → Cameras** and pick the camera on each imaging train; sub lengths, framing and the best-train choice then use that train's own camera. Camera presets hold typical read-noise and conversion figures; check them against your camera maker's gain chart.
 
 ## Support
 
