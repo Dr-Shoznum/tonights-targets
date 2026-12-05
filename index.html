@@ -69,8 +69,8 @@ canvas{width:100%;height:220px;display:block}
   #navBar{display:grid;grid-template-columns:auto 1fr auto;gap:6px}
   #navBar > span{display:none}
   #navBar #date{min-width:0;width:100%}
-  #navBar #today,#navBar #locHere,#navBar #red,#navBar .donate{grid-column:span 1}
-  #navBar{grid-template-areas:"p d n" "t l l" "r o o"}
+  #navBar{grid-template-areas:"p d n" "t l l" "r o o" "x x x"}
+  #landBtn{grid-area:x}
   #prev{grid-area:p}#date{grid-area:d}#next{grid-area:n}#today{grid-area:t}#locHere{grid-area:l}#red{grid-area:r}#donate{grid-area:o;justify-content:center}
   #filterBar{gap:4px 8px}
   #filterBar #q{width:100%!important}
@@ -97,6 +97,7 @@ canvas{width:100%;height:220px;display:block}
   <button id="today">Tonight</button>
   <button id="locHere" title="Use this phone's location">📍 My location</button>
   <span style="flex:1"></span>
+  <button id="landBtn" hidden title="Full screen, turned sideways">⤢ Landscape</button>
   <button id="red">Red mode</button>
   <a id="donate" class="donate" href="#" target="_blank" rel="noopener" hidden>♥ Donate</a>
 </div>
@@ -642,6 +643,12 @@ $("#locHere").onclick=()=>{const b=$("#locHere");
       S.locName="My location";save();b.textContent="📍 My location";buildSettings();buildLocations();$("#date").value=todayStr();run();},
     e=>{b.textContent="📍 My location";alert("Couldn't get your location ("+e.message+"). Check the browser is allowed to use location, or enter it in ⚙ Settings.");},
     {enableHighAccuracy:false,timeout:20000,maximumAge:600000});};
+// landscape: an installed app opens sideways (manifest); in a browser tab a tap goes full screen and turns it
+{const lb=$("#landBtn"),touch=matchMedia("(pointer:coarse)").matches,standalone=matchMedia("(display-mode: standalone)").matches;
+ const upd=()=>{lb.hidden=!(touch&&!standalone&&!document.fullscreenElement&&screen.orientation&&screen.orientation.type.startsWith("portrait"));};
+ upd();if(screen.orientation)screen.orientation.addEventListener("change",upd);document.addEventListener("fullscreenchange",upd);
+ lb.onclick=async()=>{try{await document.documentElement.requestFullscreen();await screen.orientation.lock("landscape");}
+   catch(e){alert("This browser won't turn the page by itself. Turn your phone sideways (switch off rotation lock), or install the app: it opens in landscape.");}upd();};}
 $("#chartClose").onclick=closeChart;
 $("#reset").onclick=()=>{S=JSON.parse(JSON.stringify(DEFAULTS));save();buildSettings();run();};
 $("#prev").onclick=()=>shiftDate(-1);$("#next").onclick=()=>shiftDate(1);
