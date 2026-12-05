@@ -293,6 +293,19 @@ test("Cloud forecast: only rounded coordinates are sent, and the bar is drawn", 
   await ctx.close();
 });
 
+test("Cloud bar: starts at sunset, labels sunset / session start / end, no stripes or extra words", async () => {
+  const { page, ctx } = await open({ date: "2026-12-06", viewport: { width: 375, height: 800 } });
+  await page.waitForSelector("#clouds .cloudScale", { timeout: 5000 });
+  const c = await ev(page, () => ({ twi: document.querySelectorAll("#clouds .twi").length, sunset: N.ss < N.ds, scale: document.querySelector("#clouds .cloudScale").textContent, zones: document.querySelectorAll(".cloudZones").length }));
+  assert.equal(c.twi, 0, "no stripes");
+  assert.ok(c.sunset);
+  assert.match(c.scale, /sunset/);
+  assert.match(c.scale, /session start/);
+  assert.match(c.scale, /session end/);
+  assert.equal(c.zones, 0);
+  await ctx.close();
+});
+
 test("Source holds no removed sites or personal email", async () => {
   const src = fs.readdirSync(ROOT).filter(f => /\.(html|js|md|webmanifest)$/.test(f)).map(f => fs.readFileSync(path.join(ROOT, f), "utf8")).join("\n");
   for (const bad of [/meteoblue/i, /skippysky/i]) assert.ok(!bad.test(src), `found ${bad}`);
