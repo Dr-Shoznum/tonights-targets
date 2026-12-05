@@ -59,6 +59,22 @@ canvas{width:100%;height:220px;display:block}
 .step input{text-align:center;-moz-appearance:textfield;appearance:textfield}
 .step input::-webkit-inner-spin-button,.step input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .foot{font-size:12px;color:var(--muted);margin-top:16px}
+#horizonInputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 16px}
+#horizonInputs label.hz{margin:0;gap:6px}#horizonInputs .hzd{width:26px}#horizonInputs .slide{flex:1;min-width:0;width:auto}
+#settingsView label.sl{flex-wrap:wrap}#settingsView label.sl .lt{flex-basis:100%}#settingsView label.sl .slide{flex:1;min-width:0;width:auto}
+input[type=number]{-moz-appearance:textfield;appearance:textfield}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+html.phone #horizonInputs{grid-template-columns:1fr}
+html.phone #settingsView label.hz > input{margin-left:0}
+.trainRow{margin:8px 0;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.trTop{display:flex;gap:6px;align-items:center}.trName{width:180px}
+.trNums{margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
+html.phone #settingsView .grid{display:block}
+html.phone #settingsView fieldset{width:100%;margin:0 0 12px;padding:10px 10px}
+html.phone #settingsView label{flex-wrap:wrap}
+html.phone #settingsView label > input,html.phone #settingsView label > select,html.phone #settingsView label > span{margin-left:auto}
+html.phone .trTop .trName{flex:1;min-width:0;width:auto}
+html.phone #settingsView .grid button{min-height:36px}
 /* phone layout: switched on by fitLayout() from the width the page really has, in units of its rendered text */
   html.phone main{padding:8px 10px 32px}
   html.phone #topLine{font-size:18px;gap:6px 8px}
@@ -152,13 +168,13 @@ canvas{width:100%;height:220px;display:block}
     <label>Longitude (°)<span><input type="text" inputmode="decimal" id="lonV" style="width:90px" placeholder="151.21"> <select id="lonH"><option value="E">E</option><option value="W">W</option></select></span></label>
     <p id="locErr" class="muted" hidden style="color:#ff6b6b;margin:2px 0 6px"></p>
     <label>Time zone<input type="text" data-k="tz" style="width:170px"></label>
-    <label>Sky SQM (mag/arcsec², moonless zenith)<input type="number" step="0.05" data-k="sqm"></label>
+    <label class="sl"><span class="lt">Sky SQM (mag/arcsec², moonless zenith)</span><input type="number" step="0.05" data-k="sqm" style="width:64px"></label>
     <div style="margin-top:6px"><button id="locSave">Save as location…</button> <button id="locDel">Delete selected location</button></div>
     <p class="muted" style="font-size:12px;margin:4px 0 0">A saved location keeps its coordinates, time zone, SQM and horizon.</p>
   </fieldset>
   <fieldset><legend>Horizon (obstructed up to this altitude °)</legend>
-    <div id="horizonInputs" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px"></div>
-    <label>Minimum altitude anywhere (°)<input type="number" step="1" data-k="minAlt"></label>
+    <div id="horizonInputs"></div>
+    <label class="sl"><span class="lt">Minimum altitude anywhere (°)</span><input type="number" step="1" data-k="minAlt" style="width:64px"></label>
     <label>Dark when sun below (°)<select data-k="twilight"><option value="-18">-18 astronomical</option><option value="-15">-15</option><option value="-12">-12 nautical</option></select></label>
   </fieldset>
   <fieldset><legend>Imaging trains (<span id="camLegend"></span>)</legend>
@@ -173,7 +189,8 @@ canvas{width:100%;height:220px;display:block}
     <div style="margin:6px 0"><button id="camSave">Save as camera…</button> <button id="camDel">Delete selected camera</button></div>
     <p class="muted" style="font-size:12px;margin:4px 0">Listed values are typical at unity / HCG gain (ZWO) or ISO 800 (DSLR): check your maker's chart. Read noise sets the sub length; conversion is only used to calibrate from a real sub.</p>
     <label>Sky ≥ this × read noise²<select data-k="swamp"><option value="10">10 (read noise adds ~5%)</option><option value="5">5 (~10%)</option><option value="20">20 (~2.5%)</option></select></label>
-    <label>Shortest / longest sub (s)<span><input type="number" data-k="minSub" style="width:60px"> <input type="number" data-k="maxSub" style="width:70px"></span></label>
+    <label class="sl"><span class="lt">Shortest sub (s)</span><input type="number" data-k="minSub" style="width:64px"></label>
+    <label class="sl"><span class="lt">Longest sub (s)</span><input type="number" data-k="maxSub" style="width:64px"></label>
   </fieldset>
   <fieldset><legend>Calibrate sky from a real sub (moonless)</legend>
     <label>Train<select id="calTrain"></select></label>
@@ -476,19 +493,27 @@ function setLatLon(){const rd=id=>parseFloat($(id).value.trim().replace(",",".")
   S.lat=Math.round(($("#latH").value==="S"?-la:la)*1e4)/1e4;S.lon=Math.round(($("#lonH").value==="W"?-lo:lo)*1e4)/1e4;
   const l=S.locations.find(x=>x.name===S.locName);if(l){l.lat=S.lat;l.lon=S.lon;}save();fillLatLon();run();}
 ["#latV","#lonV","#latH","#lonH"].forEach(id=>document.querySelector(id).addEventListener("change",setLatLon));
+const SET_SLIDERS={sqm:[17,22.5,0.05],minAlt:[0,60,1],minSub:[1,120,1],maxSub:[10,900,10]};
+function settingSliders(){Object.entries(SET_SLIDERS).forEach(([k,[mn,mx,st]])=>{const inp=document.querySelector(`#settingsView [data-k="${k}"]`);if(!inp)return;
+  let sl=inp.previousElementSibling;if(!(sl&&sl.type==="range")){sl=document.createElement("input");sl.type="range";sl.className="slide";sl.min=mn;sl.max=mx;sl.step=st;inp.before(sl);
+    sl.oninput=()=>{inp.value=sl.value;};sl.onchange=()=>{inp.value=sl.value;inp.onchange();};inp.addEventListener("input",()=>{if(inp.value!=="")sl.value=inp.value;});}
+  sl.value=S[k];});}
 function buildSettings(){fillLatLon();document.querySelectorAll("[data-k]").forEach(el=>{el.value=S[el.dataset.k];
   el.onchange=()=>{const k=el.dataset.k;if(k!=="tz"){const v=parseFloat(String(el.value).replace(",","."));if(!isFinite(v)){el.value=S[k];return;}S[k]=v;}else{const z=el.value.trim();if(!tzOK(z)){alert("Unknown time zone \""+z+"\". Use a name like Australia/Sydney.");el.value=S.tz;return;}S[k]=z;}
     const l=S.locations.find(x=>x.name===S.locName);if(l&&LOC_KEYS.includes(k))l[k]=S[k];
     const cm=S.cameras.find(x=>x.name===S.camName);if(cm&&CAM_KEYS.includes(k))cm[k]=S[k];
     save();if(CAM_KEYS.includes(k))buildSettings();run();};});
-  buildLocations();buildCameras();
+  settingSliders();  buildLocations();buildCameras();
   const dirs=["N","NE","E","SE","S","SW","W","NW"];$("#horizonInputs").innerHTML="";
-  dirs.forEach((d,i)=>{const l=document.createElement("label");l.style.margin="0";l.innerHTML=`${d}<input type="number" style="width:52px" value="${S.horizon[i]}">`;
-    l.querySelector("input").onchange=e=>{S.horizon[i]=parseFloat(e.target.value)||0;
+  dirs.forEach((d,i)=>{const l=document.createElement("label");l.style.margin="0";l.className="hz";l.innerHTML=`<span class="hzd">${d}</span><input type="range" class="slide" min="0" max="60" step="1" value="${S.horizon[i]}"><input type="number" inputmode="decimal" style="width:56px" value="${S.horizon[i]}">`;
+    {const [rg,nb]=l.querySelectorAll("input");rg.oninput=()=>{nb.value=rg.value;};rg.onchange=()=>{nb.value=rg.value;nb.onchange({target:nb});};nb.addEventListener("input",()=>{if(nb.value!=="")rg.value=nb.value;});}
+    l.querySelector("input[type=number]").onchange=e=>{S.horizon[i]=parseFloat(e.target.value)||0;
       const lo=S.locations.find(x=>x.name===S.locName);if(lo)lo.horizon=[...S.horizon];save();run();};$("#horizonInputs").appendChild(l);});
   $("#trainInputs").innerHTML="";
   S.trains.forEach((t,i)=>{const d=document.createElement("div");d.style.margin="6px 0";
-    d.innerHTML=`<input type="text" style="width:130px" value="${t.name}"> FL <input type="number" style="width:60px" value="${t.fl}"> mm, aperture <input type="number" style="width:68px" step="0.5" value="${t.ap}"> mm <button title="Remove this train">✕</button>
+    d.className="trainRow";
+    d.innerHTML=`<div class="trTop"><input type="text" class="trName" value="${t.name}"> <button title="Remove this train">✕</button></div>
+      <div class="trNums">FL <input type="number" style="width:70px" value="${t.fl}"> mm &nbsp; aperture <input type="number" style="width:70px" step="0.5" value="${t.ap}"> mm</div>
       <div class="muted" style="font-size:12px"></div>`;
     const[nm,fl,ap]=d.querySelectorAll("input");
     const upd=()=>{t.name=nm.value;t.fl=parseFloat(fl.value)||t.fl;t.ap=parseFloat(ap.value)||t.ap;const f=fov(t);
