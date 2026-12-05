@@ -1,0 +1,429 @@
+// Tests for Tonight's Targets. They drive the real index.html in headless Chromium,
+// with every outside request stubbed, so they run offline and never touch a real service.
+//
+//   cd tests && npm install && npx playwright install chromium && npm test
+//   npm run update-golden   # after a DELIBERATE change to the results, re-record golden.json
+//
+// Test location: central Sydney (a public place). Never put a user's own coordinates in here.
+const { test, before, after } = require("node:test");
+const assert = require("node:assert/strict");
+const http = require("node:http");
+const fs = require("node:fs");
+const path = require("node:path");
+const { chromium } = require("playwright");
+
+const ROOT = path.join(__dirname, "..");
+const GOLDEN = path.join(__dirname, "golden.json");
+const SYD = { lat: -33.87, lon: 151.21, tz: "Australia/Sydney" };
+const MIME = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png" };
+
+let server, base, browser;
+
+before(async () => {
+  server = http.createServer((req, res) => {
+    const u = decodeURIComponent(req.url.split("?")[0]);
+    const f = path.join(ROOT, u === "/" ? "index.html" : u);
+    if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { "Content-Type": MIME[path.extname(f)] || "application/octet-stream" });
+    fs.createReadStream(f).pipe(res);
+  });
+  await new Promise(r => server.listen(0, "127.0.0.1", r));
+  base = `http://127.0.0.1:${server.address().port}/`;
+  browser = await chromium.launch();
+});
+after(async () => { await browser?.close(); server?.close(); });
+
+// A fake hourly cloud forecast: clear (0%) on even hours, 100% on odd hours.
+function forecastFor(url) {
+  const now = Math.floor(Date.now() / 3600000) * 3600, t = [], c = [];
+  for (let i = -48; i < 24 * 17; i++) { const s = now + i * 3600; t.push(s); c.push((s / 3600) % 2 === 0 ? 0 : 100); }
+  return { hourly: { time: t, cloud_cover: c, cloud_cover_low: c, cloud_cover_mid: c, cloud_cover_high: c } };
+}
+
+// Opens the page. settings: what is in localStorage first (null = a first visit).
+async function open({ settings = SYD, date = null, viewport = { width: 1280, height: 900 }, context = {} } = {}) {
+  const ctx = await browser.newContext({ viewport, acceptDownloads: true, serviceWorkers: "block", ...context });
+  const page = await ctx.newPage();
+  const errors = [], outside = [];
+  page.on("pageerror", e => errors.push(e.message));
+  await ctx.route("**/*", route => {
+    const u = route.request().url();
+    if (u.startsWith(base)) return route.continue();
+    outside.push(u);
+    if (u.includes("api.open-meteo.com")) return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(forecastFor(u)) });
+    return route.abort();
+  });
+  if (settings) await ctx.addInitScript(s => { if (!localStorage.getItem("astroTargets.v1")) localStorage.setItem("astroTargets.v1", s); }, JSON.stringify(settings));
+  await page.goto(base);
+  await page.waitForFunction(() => typeof run === "function");
+  if (date) await setDate(page, date);
+  return { page, ctx, errors, outside };
+}
+async function setDate(page, d) { await page.fill("#date", d); await page.dispatchEvent("#date", "change"); await page.waitForTimeout(150); }
+async function openSettings(page) { await page.click("#openSettings"); await page.waitForTimeout(150); }
+const ev = (page, fn, arg) => page.evaluate(fn, arg);
+
+// ---------------------------------------------------------------- astronomy
+
+test("Sun: declination at the 2026 equinox and solstices", async () => {
+  const { page, ctx } = await open();
+  const dec = await ev(page, () => [Date.UTC(2026, 2, 20, 14, 46), Date.UTC(2026, 5, 21, 8, 24), Date.UTC(2026, 11, 21, 20, 50)].map(ms => sunPos(jdOf(ms)).dec));
+  assert.ok(Math.abs(dec[0]) < 0.05, `March equinox dec ${dec[0]}`);
+  assert.ok(Math.abs(dec[1] - 23.436) < 0.05, `June solstice dec ${dec[1]}`);
+  assert.ok(Math.abs(dec[2] + 23.436) < 0.05, `December solstice dec ${dec[2]}`);
+  await ctx.close();
+});
+
+test("Moon phases land on the 2026 eclipses (within 20 min)", async () => {
+  const { page, ctx } = await open();
+  // eclipses happen at new / full moon; times are the published UTC new / full moon instants
+  const cases = [["new moon", Date.UTC(2026, 1, 17, 12, 1)], ["full moon", Date.UTC(2026, 2, 3, 11, 38)],
+                 ["new moon", Date.UTC(2026, 7, 12, 17, 37)], ["full moon", Date.UTC(2026, 7, 28, 4, 18)]];
+  for (const [name, ms] of cases) {
+    const got = await ev(page, ([n, m]) => moonPhases(m - 3 * 86400000, 4).find(p => p.name === n).ms, [name, ms]);
+    assert.ok(Math.abs(got - ms) < 20 * 60000, `${name} ${new Date(ms).toISOString()}: off by ${((got - ms) / 60000).toFixed(1)} min`);
+  }
+  await ctx.close();
+});
+
+test("Night: sunset index is where the sun crosses -0.833°, darkness inside the night", async () => {
+  const { page, ctx } = await open({ date: "2026-12-06" });
+  const n = await ev(page, () => ({ ss: N.ss, ds: N.ds, de: N.de, a: N.sunAlt[N.ss - 1], b: N.sunAlt[N.ss], dsA: N.sunAlt[N.ds], tw: S.twilight }));
+  assert.ok(n.a >= -0.833 && n.b < -0.833, "sunset crossing");
+  assert.ok(n.ss < n.ds && n.ds < n.de, "sunset, then dark start, then dark end");
+  assert.ok(n.dsA < n.tw, "dark starts below the twilight angle");
+  await ctx.close();
+});
+
+// true sunset there is about 18:11 UTC; the app works in 5-minute steps and reports the first step after it
+test("Sunset on the equator at the equinox is about 18:11 UTC (5-minute steps)", async () => {
+  const { page, ctx } = await open({ settings: { lat: 0, lon: 0, tz: "UTC" }, date: "2026-03-20" });
+  const ss = await ev(page, () => new Date(N.t[N.ss]).toISOString().slice(11, 16));
+  const m = +ss.slice(0, 2) * 60 + +ss.slice(3);
+  assert.ok(m >= 18 * 60 + 8 && m <= 18 * 60 + 16, `sunset ${ss}`);
+  await ctx.close();
+});
+
+test("Moon line is short: 'Next: … in N days'", async () => {
+  const { page, ctx } = await open({ date: "2026-12-20" });
+  const line = await ev(page, () => moonPhaseLine());
+  assert.match(line, /^Next: (first quarter|full moon|last quarter|new moon) (tonight|tomorrow|in \d+ days)( · new moon (tonight|tomorrow|in \d+ days))?$/);
+  await ctx.close();
+});
+
+// ---------------------------------------------------------------- scopes, cameras, best pairing
+
+test("Trains are every scope × owned camera (4 × 1 = 4, 3 × 2 = 6)", async () => {
+  const { page, ctx } = await open();
+  assert.equal(await ev(page, () => rigs().length), 4 * 1);
+  const six = await ev(page, () => {
+    S.trains = [{ name: "A", fl: 250, ap: 50 }, { name: "B", fl: 1000, ap: 200 }, { name: "C", fl: 2000, ap: 200 }];
+    S.myCams = [S.cameras[0].name, S.cameras.find(c => c.name.startsWith("Full-frame")).name];
+    return rigs().map(t => t.name + "|" + t.cam);
+  });
+  assert.equal(six.length, 6);
+  assert.equal(new Set(six).size, 6);
+  await ctx.close();
+});
+
+test("Best pairing = the largest fill that still fits; otherwise the widest (mosaic)", async () => {
+  const { page, ctx } = await open({ date: "2026-12-06" });
+  const bad = await ev(page, () => {
+    S.trains = [{ name: "A", fl: 250, ap: 50 }, { name: "B", fl: 1000, ap: 200 }, { name: "C", fl: 2000, ap: 200 }];
+    S.myCams = [S.cameras[0].name, S.cameras.find(c => c.name.startsWith("Full-frame")).name];
+    run();
+    const out = [];
+    for (const r of results) {
+      if (r.best < 0) continue;
+      const fit = r.fits.map((f, i) => f ? i : -1).filter(i => i >= 0);
+      if (fit.length) { const m = Math.max(...fit.map(i => r.fills[i])); if (!r.fits[r.best] || r.fills[r.best] < m - 1e-9) out.push(r.o[0]); }
+      else { const w = Math.max(...TR.map(t => fov(t).w)); if (!r.mosaic || fov(TR[r.best]).w < w - 1e-9) out.push(r.o[0] + " (mosaic)"); }
+    }
+    return out;
+  });
+  assert.deepEqual(bad, []);
+  await ctx.close();
+});
+
+test("Older settings (camera stored per train) migrate to My cameras", async () => {
+  const { page, ctx } = await open({ settings: { ...SYD, trains: [{ name: "X", fl: 400, ap: 80, cam: "ZWO ASI533MC Pro" }, { name: "Y", fl: 800, ap: 150, cam: "ZWO ASI533MC Pro" }] } });
+  // (the app also adds its Canon 50 mm lens once to settings saved before that lens existed)
+  const s = await ev(page, () => ({ my: S.myCams, cams: S.trains.filter(t => t.cam).length, names: S.trains.map(t => t.name), n: rigs().length, saved: JSON.parse(localStorage.getItem("astroTargets.v1")).myCams }));
+  assert.deepEqual(s.my, ["ZWO ASI533MC Pro"]);
+  assert.deepEqual(s.saved, ["ZWO ASI533MC Pro"]);
+  assert.equal(s.cams, 0);
+  assert.ok(s.names.includes("X") && s.names.includes("Y"));
+  assert.equal(s.n, s.names.length);
+  await ctx.close();
+});
+
+test("Camera presets: names unique, sane values, grouped by maker", async () => {
+  const { page, ctx } = await open();
+  const p = await ev(page, () => ({ list: CAMERA_PRESETS, brands: CAMERA_PRESETS.map(c => brandOf(c.name)) }));
+  assert.equal(new Set(p.list.map(c => c.name)).size, p.list.length, "unique names");
+  for (const c of p.list) for (const k of ["sensorW", "sensorH", "px", "rn", "eadu"]) assert.ok(c[k] > 0 && c[k] < 100, `${c.name} ${k}`);
+  for (const [i, c] of p.list.entries()) if (/^(ZWO|ToupTek|QHY|Canon|Nikon)/.test(c.name)) assert.ok(p.brands[i], `${c.name} has a maker group`);
+  await ctx.close();
+});
+
+test("Names with quotes and < are shown as text, not markup", async () => {
+  const { page, ctx, errors } = await open({ settings: { ...SYD, trains: [{ name: 'My "Big" <b>scope</b>', fl: 50, ap: 12.5 }] }, date: "2026-12-06" });
+  const html = await ev(page, () => document.querySelector("#rows").innerHTML + document.querySelector("#cards").innerHTML);
+  assert.ok(!html.includes("<b>scope</b>"), "name not injected as HTML");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+// ---------------------------------------------------------------- sub length, filter, count
+
+test("Sub length = largest nice value under swamp·rn²/(sky·filter), clamped", async () => {
+  const { page, ctx } = await open();
+  const bad = await ev(page, () => {
+    const out = [];
+    for (const f of [1, 0.6, 0.07, 0.03, 3]) for (const V of [17, 19, 21, 22]) for (const t of rigs()) {
+      S.filterF = f; S.minSub = 5; S.maxSub = 1200;
+      const raw = Math.min(Math.max(S.swamp * camOf(t).rn ** 2 / (skyRate(t, V) * f), S.minSub), S.maxSub);
+      const want = Math.max(NICE.filter(n => n <= raw).pop() ?? NICE[0], S.minSub);
+      if (subFor(t, V) !== want) out.push([f, V, t.name, subFor(t, V), want]);
+    }
+    return out;
+  });
+  assert.deepEqual(bad, []);
+  await ctx.close();
+});
+
+test("A darker filter never shortens a sub; longest-sub cap holds", async () => {
+  const { page, ctx } = await open();
+  const r = await ev(page, () => {
+    S.minSub = 5; S.maxSub = 300; const t = rigs()[2], out = [];
+    let last = 0;
+    for (const f of [3, 1, 0.6, 0.15, 0.07, 0.05, 0.03]) { S.filterF = f; const s = subFor(t, 20.5); out.push(s >= last && s <= 300); last = s; }
+    return out;
+  });
+  assert.ok(r.every(Boolean), JSON.stringify(r));
+  await ctx.close();
+});
+
+test("Filter: main-page and Settings dropdowns are one setting, and it persists", async () => {
+  const { page, ctx } = await open({ date: "2026-12-06" });
+  await page.evaluate(() => { S.maxSub = 1200; run(); });
+  const before = await ev(page, () => results.find(r => r.subs.length).subs[0]);
+  await page.selectOption("#qFilter", String(await ev(page, () => FILTERS.findIndex(f => f[1] === 0.07))));
+  const s = await ev(page, () => ({ f: S.filterF, sel: document.querySelector("#filterSel").value, q: document.querySelector("#qFilter").value, note: document.querySelector("#filterNote").textContent, sub: results.find(r => r.subs.length).subs[0] }));
+  assert.equal(s.f, 0.07);
+  assert.equal(s.sel, s.q);
+  assert.match(s.note, /0\.07/);
+  assert.ok(s.sub > before, `sub ${before} → ${s.sub}`);
+  await openSettings(page);
+  await page.fill("#filterF", "0.2"); await page.dispatchEvent("#filterF", "change");
+  assert.deepEqual(await ev(page, () => [S.filter, S.filterF, document.querySelector("#qFilter").value]), ["Other", 0.2, "-1"]);
+  await page.reload(); await page.waitForFunction(() => typeof run === "function");
+  assert.equal(await ev(page, () => S.filterF), 0.2);
+  await ctx.close();
+});
+
+test("Filter factor outside 0.005–3 is refused", async () => {
+  const { page, ctx } = await open();
+  await openSettings(page);
+  page.once("dialog", d => d.accept());
+  await page.fill("#filterF", "7"); await page.dispatchEvent("#filterF", "change");
+  assert.equal(await ev(page, () => S.filterF ?? 1), 1);
+  await ctx.close();
+});
+
+test("Sub count = time up ÷ (sub + gap)", async () => {
+  const { page, ctx } = await open({ date: "2026-12-06" });
+  const bad = await ev(page, () => {
+    const out = [];
+    for (const gap of [0, 5, 30]) { S.gapSub = gap;
+      for (const west of [true, false]) { fWest.checked = west;
+        for (const r of results.filter(r => r.subs.length)) {
+          const h = west ? r.totH : r.eastH, want = Math.floor(h * 3600 / (r.subs[r.best] + gap));
+          if (nSubs(r) !== want) out.push([r.o[0], gap, west, nSubs(r), want]); } } }
+    return out;
+  });
+  assert.deepEqual(bad, []);
+  await ctx.close();
+});
+
+test("Cards show count × sub, the up window and the flip (transit) time", async () => {
+  const { page, ctx } = await open({ date: "2026-12-06", viewport: { width: 375, height: 800 } });
+  const txt = await ev(page, () => document.querySelector("#cards .tcard .tc2").textContent);
+  assert.match(txt, /^\d+ × \d+ s · up \d\d:\d\d–\d\d:\d\d( · flip \d\d:\d\d)?$/);
+  await ctx.close();
+});
+
+// ---------------------------------------------------------------- location and privacy
+
+test("No location: the app asks, shows no targets, and makes no outside request", async () => {
+  const { page, ctx, outside } = await open({ settings: null });
+  await page.waitForTimeout(500);
+  assert.ok(await page.isVisible("#needLoc"));
+  assert.ok(!(await page.isVisible("#rows tr")));
+  assert.deepEqual(outside, []);
+  await ctx.close();
+});
+
+test("GPS: position rounded to 0.01°, saved on the device only", async () => {
+  const { page, ctx } = await open({ settings: null, context: { geolocation: { latitude: -33.87654, longitude: 151.20987 }, permissions: ["geolocation"] } });
+  await page.click("#needGps");
+  await page.waitForFunction(() => S.lat != null);
+  const s = await ev(page, () => [S.lat, S.lon, JSON.parse(localStorage.getItem("astroTargets.v1")).lat]);
+  assert.deepEqual(s, [-33.88, 151.21, -33.88]);
+  await ctx.close();
+});
+
+test("Manual entry sets the location", async () => {
+  const { page, ctx } = await open({ settings: null });
+  await page.click("#needManual"); await page.waitForTimeout(200);
+  await page.fill("#latV", "33.87"); await page.selectOption("#latH", "S");
+  await page.fill("#lonV", "151.21"); await page.selectOption("#lonH", "E");
+  await page.dispatchEvent("#lonV", "change");
+  assert.deepEqual(await ev(page, () => [S.lat, S.lon]), [-33.87, 151.21]);
+  await ctx.close();
+});
+
+test("Cloud forecast: only rounded coordinates are sent, and the bar is drawn", async () => {
+  const { page, ctx, outside } = await open({ settings: { ...SYD, lat: -33.87654, lon: 151.20987 } });
+  await page.waitForSelector("#clouds .cloudRow", { timeout: 5000 });
+  const om = outside.filter(u => u.includes("open-meteo"));
+  assert.ok(om.length >= 1);
+  for (const u of om) { assert.match(u, /latitude=-33\.88&longitude=151\.21&/); assert.ok(!u.includes("87654") && !u.includes("20987")); }
+  assert.deepEqual(outside.filter(u => !u.includes("open-meteo") && !u.includes("hips2fits")), []);
+  await ctx.close();
+});
+
+test("Source holds no removed sites or personal email", async () => {
+  const src = fs.readdirSync(ROOT).filter(f => /\.(html|js|md|webmanifest)$/.test(f)).map(f => fs.readFileSync(path.join(ROOT, f), "utf8")).join("\n");
+  for (const bad of [/meteoblue/i, /skippysky/i]) assert.ok(!bad.test(src), `found ${bad}`);
+  assert.ok(!/@gmail\.com/.test(src), "no personal email");
+});
+
+// ---------------------------------------------------------------- settings file, reset, red mode
+
+test("Export then Import on a fresh device restores everything", async () => {
+  const a = await open();
+  await a.page.evaluate(() => { S.trains.push({ name: "Test 1000", fl: 1000, ap: 200 }); S.filter = "Other"; S.filterF = 0.2; S.gapSub = 9; S.horizon = [1, 2, 3, 4, 5, 6, 7, 8]; save(); });
+  await openSettings(a.page);
+  const [dl] = await Promise.all([a.page.waitForEvent("download"), a.page.click("#exportS")]);
+  const file = path.join(require("node:os").tmpdir(), `tt-settings-${process.pid}.json`);
+  await dl.saveAs(file);
+  assert.equal(dl.suggestedFilename(), "tonights-targets-settings.json");
+  const want = await ev(a.page, () => JSON.stringify(S));
+  await a.ctx.close();
+
+  const b = await open({ settings: null });
+  b.page.on("dialog", d => d.accept());
+  await b.page.setInputFiles("#importFile", file);
+  await b.page.waitForFunction(() => S.lat != null, null, { timeout: 5000 });
+  const got = await ev(b.page, () => JSON.stringify(S));
+  assert.deepEqual(JSON.parse(got), JSON.parse(want));
+  assert.deepEqual(b.errors, []);
+  fs.unlinkSync(file);
+  await b.ctx.close();
+});
+
+test("Import refuses a file that isn't ours, and fixes a bad time zone", async () => {
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "tt-"));
+  const junk = path.join(dir, "junk.json"), badTz = path.join(dir, "tz.json");
+  fs.writeFileSync(junk, JSON.stringify({ hello: 1 }));
+  fs.writeFileSync(badTz, JSON.stringify({ app: "tonights-targets", v: 1, settings: { ...SYD, tz: "Mars/Olympus", trains: [{ name: "A", fl: 200, ap: 50 }] } }));
+  const { page, ctx } = await open();
+  const msgs = []; page.on("dialog", d => { msgs.push(d.message()); d.accept(); });
+  await page.setInputFiles("#importFile", junk); await page.waitForTimeout(300);
+  assert.match(msgs[0], /isn't a settings file/);
+  assert.equal(await ev(page, () => S.trains.length), 4, "nothing replaced");
+  await page.setInputFiles("#importFile", badTz);
+  await page.waitForFunction(() => S.trains.some(t => t.name === "A"), null, { timeout: 5000 });
+  assert.notEqual(await ev(page, () => S.tz), "Mars/Olympus");
+  fs.rmSync(dir, { recursive: true });
+  await ctx.close();
+});
+
+test("Reset asks first, then clears the location and restores defaults", async () => {
+  const { page, ctx, errors } = await open({ settings: { ...SYD, gapSub: 20, filterF: 0.07 } });
+  await openSettings(page);
+  page.once("dialog", d => d.dismiss());
+  await page.click("#reset"); await page.waitForTimeout(200);
+  assert.equal(await ev(page, () => S.lat), SYD.lat, "cancel keeps everything");
+  const msg = []; page.once("dialog", d => { msg.push(d.message()); d.accept(); });
+  await page.click("#reset"); await page.waitForTimeout(500);
+  assert.match(msg[0], /location/);
+  const s = await ev(page, () => ({ lat: S.lat, gap: S.gapSub, f: filterF(), cams: S.cameras.length, my: S.myCams }));
+  assert.equal(s.lat, null);
+  assert.equal(s.gap, 5);
+  assert.equal(s.f, 1);
+  assert.ok(s.cams > 30);
+  assert.equal(s.my.length, 1);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("A filter factor saved without a filter name does not break the page", async () => {
+  const { page, ctx, errors } = await open({ settings: { ...SYD, filterF: 0.07 }, date: "2026-12-06" });
+  assert.match(await ev(page, () => document.querySelector("#filterNote").textContent), /own factor, ×0\.07/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("Red mode is remembered", async () => {
+  const { page, ctx } = await open();
+  await page.click("#red");
+  await page.reload(); await page.waitForFunction(() => typeof run === "function");
+  assert.ok(await ev(page, () => document.documentElement.hasAttribute("data-red")));
+  await ctx.close();
+});
+
+// ---------------------------------------------------------------- whole page
+
+test("Every view renders with no script errors (desktop and phone, through the year)", async () => {
+  for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 800 }]) {
+    const { page, ctx, errors } = await open({ viewport });
+    for (const d of ["2026-03-20", "2026-06-21", "2026-09-22", "2026-12-21"]) {
+      await setDate(page, d);
+      assert.ok(await ev(page, () => results.length > 100), `results on ${d}`);
+    }
+    await page.click(viewport.width > 500 ? "#rows tr" : "#cards .tcard");
+    await page.waitForTimeout(200);
+    assert.ok(await page.isVisible("#chartBox"));
+    await openSettings(page);
+    assert.ok(await page.isVisible("#settingsView"));
+    assert.deepEqual(errors, [], `errors at ${viewport.width}px`);
+    await ctx.close();
+  }
+});
+
+test("A polar night with no darkness does not break the page", async () => {
+  const { page, ctx, errors } = await open({ settings: { lat: 69.65, lon: 18.96, tz: "Europe/Oslo" }, date: "2026-06-21" });
+  assert.equal(await ev(page, () => N.ds), -1);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("Offline files listed in sw.js exist", () => {
+  const sw = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
+  const files = JSON.parse(sw.match(/FILES\s*=\s*(\[[^\]]*\])/)[1].replace(/'/g, '"'));
+  for (const f of files) if (f !== "./") assert.ok(fs.existsSync(path.join(ROOT, f)), f);
+  assert.match(sw, /CACHE = "tonights-targets-v\d+"/);
+});
+
+// ---------------------------------------------------------------- golden results
+
+test("Results match the recorded golden answers (Sydney, default setup)", async () => {
+  const { page, ctx } = await open();
+  const snap = {};
+  for (const d of ["2026-03-20", "2026-06-21", "2026-12-06"]) {
+    await setDate(page, d);
+    snap[d] = await ev(page, () => results.filter(r => r.best >= 0).map(r =>
+      [r.o[0], TR[r.best].name, r.subs[r.best] ?? null, +r.eastH.toFixed(2), +r.totH.toFixed(2), r.transit, r.mosaic]));
+  }
+  await ctx.close();
+  if (process.env.UPDATE_GOLDEN || !fs.existsSync(GOLDEN)) { fs.writeFileSync(GOLDEN, JSON.stringify(snap, null, 0).replace(/\],\[/g, "],\n[")); return; }
+  const want = JSON.parse(fs.readFileSync(GOLDEN, "utf8"));
+  for (const d of Object.keys(want)) {
+    const g = new Map(snap[d].map(r => [r[0], r])), diff = [];
+    for (const r of want[d]) { const x = g.get(r[0]); if (JSON.stringify(x) !== JSON.stringify(r)) diff.push(`${r[0]}: was ${JSON.stringify(r)}, now ${JSON.stringify(x)}`); }
+    if (snap[d].length !== want[d].length) diff.push(`count ${want[d].length} → ${snap[d].length}`);
+    assert.deepEqual(diff, [], `${d} changed (if deliberate: npm run update-golden)`);
+  }
+});

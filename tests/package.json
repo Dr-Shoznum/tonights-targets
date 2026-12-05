@@ -1,0 +1,12 @@
+{
+  "name": "tonights-targets-tests",
+  "private": true,
+  "description": "Tests for the Tonight's Targets page. Run: npm install && npx playwright install chromium && npm test",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 app.test.js",
+    "update-golden": "UPDATE_GOLDEN=1 node --test app.test.js"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}

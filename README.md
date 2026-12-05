@@ -50,6 +50,20 @@ Sub lengths depend on your sky brightness (SQM) and your camera's read noise at 
 
 Sub lengths, framing and the best-train choice use each pairing's own camera. Camera presets hold typical read-noise and conversion figures; check them against your camera maker's gain chart.
 
+## Tests
+
+`tests/app.test.js` drives the real page in headless Chromium with every outside request stubbed (no real forecast, no real location). It checks the astronomy (sun at the 2026 equinox and solstices, moon phases against the 2026 eclipses, sunset), the scope × camera pairings and best choice, sub length, filter and sub count, location privacy (nothing sent before a location is set, only rounded coordinates to the forecast), Export / Import, Reset, and that every view renders without errors. `tests/golden.json` records the default setup's answers for three dates, so an accidental change to the results fails.
+
+```
+cd tests
+npm install
+npx playwright install chromium
+npm test
+npm run update-golden   # only after a deliberate change to the results
+```
+
+GitHub runs them on every push (Actions → Tests).
+
 ## Support
 
 If you find it useful, the **♥ Donate** button in the app goes to PayPal.
