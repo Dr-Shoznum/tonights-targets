@@ -752,7 +752,7 @@ $("#prev").onclick=()=>shiftDate(-1);$("#next").onclick=()=>shiftDate(1);
 $("#today").onclick=()=>{$("#date").value=todayStr();run();};
 $("#date").onchange=run;
 $("#fType").value="";$("#fTrain").value="";$("#q").value="";["#q","#fType","#fTrain","#fEast","#fMag"].forEach(s=>$(s).oninput=render);$("#fSmall").value=S.minFill??15;$("#fMag").value=S.magMax??14;$("#fMag").addEventListener("input",()=>{S.magMax=$("#fMag").value;save();});$("#fSmall").oninput=()=>{S.minFill=parseFloat($("#fSmall").value)||0;save();render();};
-fWest.checked=!!S.incWest;$("#fEast").value=S.eastMin??1;
+fWest.checked=S.incWest!==false;$("#fEast").value=S.eastMin??1;
 fWest.onchange=()=>{S.incWest=fWest.checked;save();results=CAT.map(analyse);render();};
 $("#fEast").addEventListener("input",()=>{const v=parseFloat($("#fEast").value);if(isFinite(v)){S.eastMin=v;save();}});
 $("#red").onclick=()=>{const h=document.documentElement;if(h.hasAttribute("data-red"))h.removeAttribute("data-red");else h.setAttribute("data-red","");
