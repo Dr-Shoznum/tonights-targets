@@ -244,7 +244,7 @@ html.phone #settingsView .grid button{min-height:36px}
     <label>Read noise at your gain (e⁻)<input type="number" step="0.05" data-k="rn"></label>
     <label>Conversion at your gain (e⁻/ADU)<input type="number" step="0.01" data-k="eadu"></label>
     <div style="margin:6px 0"><button id="camSave">Save as camera…</button> <button id="camDel">Delete selected camera</button></div>
-    <p class="muted" style="font-size:12px;margin:4px 0">Listed values are typical at unity / HCG gain (ZWO) or ISO 800 (DSLR): check your maker's chart. Read noise sets the sub length; conversion is only used to calibrate from a real sub.</p>
+    <p class="muted" style="font-size:12px;margin:4px 0">Listed values are typical, not measured: read noise at unity / HCG gain (ZWO, ToupTek), high-gain mode (QHY) or ISO 800 (Canon, Nikon), and conversion per ADU as saved in your files. Check your maker's chart, then Save as camera. Read noise sets the sub length; conversion is only used to calibrate from a real sub.</p>
     <label>Sky ≥ this × read noise²<select data-k="swamp"><option value="10">10 (read noise adds ~5%)</option><option value="5">5 (~10%)</option><option value="20">20 (~2.5%)</option></select></label>
     <label>Shortest / longest sub (s)<span><input type="number" data-k="minSub" style="width:60px"> <input type="number" data-k="maxSub" style="width:70px"></span></label>
   </fieldset>
@@ -594,7 +594,7 @@ function buildSettings(){fillLatLon();document.querySelectorAll("[data-k]").forE
     d.className="trainRow";
     d.innerHTML=`<div class="trTop"><input type="text" class="trName" value="${escH(t.name)}"> <button title="Remove this train">✕</button></div>
       <div class="trNums">FL <input type="number" style="width:70px" value="${t.fl}"> mm &nbsp; aperture <input type="number" style="width:70px" step="0.5" value="${t.ap}"> mm</div>
-      <div class="trNums">Camera <select class="trCam">${camNames().map(n=>`<option${n===(t.cam||S.camName)?" selected":""}>${escH(n)}</option>`).join("")}</select></div>
+      <div class="trNums">Camera <select class="trCam">${groupedOptions(camNames().map(n=>({name:n})),c=>`<option${c.name===(t.cam||S.camName)?" selected":""}>${escH(c.name)}</option>`)}</select></div>
       <div class="muted" style="font-size:12px"></div>`;
     const[nm,fl,ap]=d.querySelectorAll("input");
     const upd=()=>{t.name=nm.value;t.fl=parseFloat(fl.value)||t.fl;t.ap=parseFloat(ap.value)||t.ap;const f=fov(t);
@@ -795,23 +795,66 @@ $("#calGo").onclick=()=>{const t=S.trains[+$("#calTrain").value],exp=+$("#calExp
 const LOC_KEYS=["lat","lon","tz","sqm","horizon"];
 // ---------- cameras ----------
 const CAM_KEYS=["sensorW","sensorH","px","rn","eadu"];
+// typical values, not measured: read noise at the gain most astro users run (ZWO / ToupTek unity or HCG gain, QHY
+// high-gain mode) or ISO 800 (Canon, Nikon); conversion is e- per ADU as saved in the file (12- and 14-bit cameras
+// scale to 16 bits, so their file e-/ADU is 1/16 or 1/4 of the native figure). Names already in use never change.
 const CAMERA_PRESETS=[
   {name:"ZWO ASI2600MC Duo / Pro",sensorW:23.5,sensorH:15.7,px:3.76,rn:1.5,eadu:0.25},
+  {name:"ZWO ASI2600MM Pro",sensorW:23.5,sensorH:15.7,px:3.76,rn:1.5,eadu:0.25},
   {name:"ZWO ASI533MC Pro",sensorW:11.3,sensorH:11.3,px:3.76,rn:1.5,eadu:0.25},
+  {name:"ZWO ASI533MM Pro",sensorW:11.3,sensorH:11.3,px:3.76,rn:1.5,eadu:0.25},
   {name:"ZWO ASI6200MC Pro (full frame)",sensorW:36.0,sensorH:24.0,px:3.76,rn:1.5,eadu:0.25},
-  {name:"ZWO ASI294MC Pro",sensorW:19.1,sensorH:13.0,px:4.63,rn:1.8,eadu:1.0},
-  {name:"ZWO ASI183MC Pro",sensorW:13.2,sensorH:8.8,px:2.4,rn:1.6,eadu:1.0},
+  {name:"ZWO ASI6200MM Pro (full frame)",sensorW:36.0,sensorH:24.0,px:3.76,rn:1.5,eadu:0.25},
   {name:"ZWO ASI2400MC Pro (full frame)",sensorW:36.0,sensorH:24.0,px:5.94,rn:1.1,eadu:0.25},
+  {name:"ZWO ASI294MC Pro",sensorW:19.1,sensorH:13.0,px:4.63,rn:1.8,eadu:0.25},
+  {name:"ZWO ASI071MC Pro",sensorW:23.6,sensorH:15.6,px:4.78,rn:2.3,eadu:0.25},
+  {name:"ZWO ASI183MC Pro",sensorW:13.2,sensorH:8.8,px:2.4,rn:1.6,eadu:0.0625},
+  {name:"ZWO ASI1600MM Pro",sensorW:17.7,sensorH:13.4,px:3.8,rn:1.7,eadu:0.0625},
+  {name:"ZWO ASI585MC Pro",sensorW:11.2,sensorH:6.3,px:2.9,rn:1.0,eadu:0.0625},
+  {name:"ZWO ASI678MC",sensorW:7.7,sensorH:4.3,px:2.0,rn:1.0,eadu:0.0625},
+  {name:"ToupTek ATR2600C (IMX571)",sensorW:23.5,sensorH:15.7,px:3.76,rn:1.2,eadu:0.3},
+  {name:"ToupTek ATR533C (IMX533)",sensorW:11.3,sensorH:11.3,px:3.76,rn:1.2,eadu:0.3},
+  {name:"ToupTek ATR585C (IMX585)",sensorW:11.2,sensorH:6.3,px:2.9,rn:1.0,eadu:0.0625},
+  {name:"QHY268C (IMX571)",sensorW:23.5,sensorH:15.7,px:3.76,rn:1.2,eadu:0.3},
+  {name:"QHY268M (IMX571 mono)",sensorW:23.5,sensorH:15.7,px:3.76,rn:1.2,eadu:0.3},
+  {name:"QHY600M (full frame)",sensorW:36.0,sensorH:24.0,px:3.76,rn:1.2,eadu:0.3},
+  {name:"QHY533C",sensorW:11.3,sensorH:11.3,px:3.76,rn:1.0,eadu:0.3},
+  {name:"QHY294C Pro",sensorW:19.1,sensorH:13.0,px:4.63,rn:1.4,eadu:0.25},
+  {name:"QHY183C",sensorW:13.2,sensorH:8.8,px:2.4,rn:1.6,eadu:0.0625},
+  {name:"QHY163M",sensorW:17.7,sensorH:13.4,px:3.8,rn:1.7,eadu:0.0625},
   {name:"Canon APS-C DSLR (e.g. 600D)",sensorW:22.3,sensorH:14.9,px:4.3,rn:3.0,eadu:0.5},
+  {name:"Canon EOS 2000D / Rebel T7",sensorW:22.3,sensorH:14.9,px:3.72,rn:3.0,eadu:0.4},
+  {name:"Canon EOS 250D / Rebel SL3",sensorW:22.3,sensorH:14.9,px:3.72,rn:2.5,eadu:0.4},
+  {name:"Canon EOS 90D",sensorW:22.3,sensorH:14.8,px:3.2,rn:1.8,eadu:0.3},
+  {name:"Canon EOS R7",sensorW:22.3,sensorH:14.8,px:3.2,rn:1.8,eadu:0.3},
+  {name:"Canon EOS 6D",sensorW:35.8,sensorH:23.9,px:6.55,rn:3.0,eadu:0.9},
+  {name:"Canon EOS Ra",sensorW:36.0,sensorH:24.0,px:5.36,rn:2.0,eadu:0.6},
+  {name:"Canon EOS R6",sensorW:35.9,sensorH:23.9,px:6.56,rn:2.0,eadu:0.7},
+  {name:"Nikon D5300",sensorW:23.5,sensorH:15.6,px:3.92,rn:1.5,eadu:0.45},
+  {name:"Nikon D7500",sensorW:23.5,sensorH:15.7,px:4.2,rn:1.6,eadu:0.5},
+  {name:"Nikon D750",sensorW:35.9,sensorH:24.0,px:5.95,rn:2.4,eadu:0.7},
+  {name:"Nikon D810A",sensorW:35.9,sensorH:24.0,px:4.88,rn:2.5,eadu:0.6},
+  {name:"Nikon Z6 / Z6 II",sensorW:35.9,sensorH:23.9,px:5.9,rn:1.6,eadu:0.6},
   {name:"Full-frame mirrorless (e.g. Sony A7 III)",sensorW:35.6,sensorH:23.8,px:5.9,rn:1.5,eadu:0.5},
 ];
 if(!S.cameras){S.cameras=JSON.parse(JSON.stringify(CAMERA_PRESETS));S.camName=S.camName||CAMERA_PRESETS[0].name;save();}
+// one-off for camera lists saved before the larger preset list: add the new presets, and correct the ASI294 / ASI183
+// conversion, which was the camera's native figure rather than per 16-bit file ADU (only where it was never edited)
+if((S.presetsV||1)<2){CAMERA_PRESETS.forEach(p=>{if(!S.cameras.some(c=>c.name===p.name))S.cameras.push(JSON.parse(JSON.stringify(p)));});
+  const fix={"ZWO ASI294MC Pro":0.25,"ZWO ASI183MC Pro":0.0625};
+  S.cameras.forEach(c=>{if(fix[c.name]&&c.eadu===1.0)c.eadu=fix[c.name];});if(fix[S.camName]&&S.eadu===1.0)S.eadu=fix[S.camName];
+  S.presetsV=2;save();}
+// group camera lists by maker; cameras you saved yourself come last
+const BRANDS=["ZWO","ToupTek","QHY","Canon","Nikon","Sony"];
+const brandOf=n=>BRANDS.find(b=>n.toUpperCase().startsWith(b.toUpperCase()))||(/Sony/.test(n)?"Sony":"Your cameras");
+function groupedOptions(items,opt){const g={};items.forEach(it=>{const b=brandOf(it.name);(g[b]=g[b]||[]).push(it);});
+  return [...BRANDS,"Your cameras"].filter(b=>g[b]).map(b=>`<optgroup label="${b}">${g[b].map(opt).join("")}</optgroup>`).join("");}
 // trains saved before each had its own camera use the camera that was selected then
 function ensureTrainCams(){let ch=false;S.trains.forEach(t=>{if(!t.cam){t.cam=S.camName;ch=true;}});if(ch)save();}
 ensureTrainCams();
 function camNames(){const n=S.cameras.map(c=>c.name);if(S.camName&&!n.includes(S.camName))n.push(S.camName);S.trains.forEach(t=>{if(t.cam&&!n.includes(t.cam))n.push(t.cam);});return n;}
 function buildCameras(){const sel=$("#camSel"),esc=x=>x.replace(/</g,"&lt;");
-  sel.innerHTML=S.cameras.map((c,i)=>`<option value="${i}">${esc(c.name)}</option>`).join("")+(S.cameras.some(c=>c.name===S.camName)?"":`<option value="-1">${esc(S.camName||"Custom")} (unsaved)</option>`);
+  sel.innerHTML=groupedOptions(S.cameras.map((c,i)=>({name:c.name,i})),c=>`<option value="${c.i}">${esc(c.name)}</option>`)+(S.cameras.some(c=>c.name===S.camName)?"":`<option value="-1">${esc(S.camName||"Custom")} (unsaved)</option>`);
   const i=S.cameras.findIndex(c=>c.name===S.camName);sel.value=i>=0?i:-1;
 }
 // picking a camera to edit: with one camera on every train (the usual case) the trains move to the new camera too
@@ -866,7 +909,7 @@ $("#gpsOk").onclick=()=>{$("#gpsBox").hidden=true;};
 $("#gpsManual").onclick=()=>{$("#gpsBox").hidden=true;location.hash="settings";setTimeout(()=>{const d=$("#locManual");d.open=true;d.scrollIntoView({block:"center"});$("#latV").focus();},50);};
 $("#chartClose").onclick=closeChart;
 $("#reset").onclick=()=>{if(!confirm("Reset everything to the defaults?\n\nThis deletes, on this device:\n• your location and all saved locations\n• your cameras, imaging trains and horizon\n• your sky (SQM) calibration and filters\n\nThe app will then ask for your location again (GPS or enter manually). This can't be undone."))return;
-  S=JSON.parse(JSON.stringify(DEFAULTS));S.cameras=JSON.parse(JSON.stringify(CAMERA_PRESETS));S.camName=CAMERA_PRESETS[0].name;S.addedCanon50=true;ensureTrainCams();
+  S=JSON.parse(JSON.stringify(DEFAULTS));S.cameras=JSON.parse(JSON.stringify(CAMERA_PRESETS));S.camName=CAMERA_PRESETS[0].name;S.addedCanon50=true;S.presetsV=2;ensureTrainCams();
   $("#fSmall").value=15;$("#fMag").value=14;$("#fEast").value=1;fWest.checked=true;
   ["#fSmall","#fMag","#fEast"].forEach(s=>$(s).dispatchEvent(new Event("input")));
   save();buildSettings();run();};
