@@ -172,6 +172,7 @@ html.phone #settingsView .grid button{min-height:36px}
   <select id="fType" hidden autocomplete="off">
     <option value="">All types</option><option value="neb">Nebulae (emission, reflection, dark, SNR)</option><option value="pn">Planetary nebulae</option><option value="gx">Galaxies</option><option value="cl">Star clusters</option><option value="field">Wide fields / star clouds</option>
   </select>
+  <label style="margin:0" title="The filter you're imaging through tonight. Sub lengths scale with how much sky it lets through. Set your own factor in Settings → Filter.">Filter <select id="qFilter" style="max-width:220px"></select></label>
   <label style="margin:0" title="How much of the frame width a target must fill to be listed (and to count as a good fit for a train). 15% keeps targets big enough to crop to a good image; raise it for frame-filling targets only. Set 0 to show everything.">Smallest target <input type="number" id="fSmall" min="0" max="90" step="5" style="width:60px"> % of frame</label>
 </div>
 
@@ -819,11 +820,14 @@ $("#calGo").onclick=()=>{const t=rigs()[+$("#calTrain").value],exp=+$("#calExp")
   S.sqm=Math.round(zenithSqmFrom(V,alt)*100)/100;save();document.querySelector('[data-k="sqm"]').value=S.sqm;
   $("#calOut").textContent=`${rate.toFixed(2)} e⁻/s/px → SQM ${S.sqm}`;run();};
 // ---------- filter ----------
-function buildFilter(){const sel=$("#filterSel"),f=filterF(),esc=x=>x.replace(/</g,"&lt;");
-  const i=FILTERS.findIndex(x=>x[0]===S.filter&&x[1]===f);
+function buildFilter(){const sel=$("#filterSel"),q=$("#qFilter"),f=filterF(),esc=x=>x.replace(/</g,"&lt;");
+  const i=FILTERS.findIndex(x=>x[0]===S.filter&&x[1]===f),cur=i>=0?i:(S.filter||f!==1?-1:0);
   sel.innerHTML=FILTERS.map((x,k)=>`<option value="${k}">${esc(x[0])}</option>`).join("")+`<option value="-1">Other (my own factor)</option>`;
-  sel.value=i>=0?i:(S.filter||f!==1?-1:0);$("#filterF").value=f;}
-$("#filterSel").onchange=()=>{const k=+$("#filterSel").value;if(k>=0){S.filter=FILTERS[k][0];S.filterF=FILTERS[k][1];}else S.filter="Other";save();buildFilter();run();};
+  q.innerHTML=FILTERS.map((x,k)=>`<option value="${k}">${esc(x[0].replace("Colour camera: ","Colour · ").replace("Mono: ","Mono · "))}</option>`).join("")+`<option value="-1">Other (×${f})</option>`;
+  sel.value=cur;q.value=cur;$("#filterF").value=f;}
+function pickFilter(k){if(k>=0){S.filter=FILTERS[k][0];S.filterF=FILTERS[k][1];}else S.filter="Other";save();buildFilter();run();}
+$("#filterSel").onchange=()=>pickFilter(+$("#filterSel").value);
+$("#qFilter").onchange=()=>pickFilter(+$("#qFilter").value);
 $("#filterF").onchange=()=>{const v=parseFloat(String($("#filterF").value).replace(",","."));if(!(v>=0.005&&v<=3)){alert("Use a factor between 0.005 and 3.");$("#filterF").value=filterF();return;}
   S.filterF=v;const p=FILTERS.find(x=>x[0]===S.filter);if(!p||p[1]!==v)S.filter="Other";save();buildFilter();run();};
 // ---------- saved locations ----------
