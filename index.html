@@ -39,7 +39,7 @@ th{position:sticky;top:0;background:var(--panel);cursor:pointer;user-select:none
 th.sorted::after{content:" ▾"}th.sorted.asc::after{content:" ▴"}
 tbody tr{cursor:pointer}
 tbody tr:hover,tbody tr.sel{background:var(--hl)}
-.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.good{color:var(--good)}option.addOwn{color:var(--good);font-weight:600}.warn{color:var(--warn)}.bad{color:var(--bad)}
 .best{font-weight:700;outline:1px solid var(--good);border-radius:4px;padding:1px 4px}
 #chartBox{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0;display:none}
 canvas{width:100%;height:220px;display:block}
@@ -911,7 +911,7 @@ function buildMyCams(){const own=ownedCams();
     S.myCams=own.filter(n=>n!==gone);if(S.camName===gone)pickCam(S.myCams[0],true);save();buildSettings();run();});
   $("#camDetailsH").textContent=`Details: ${S.camName}`;
   const names=S.cameras.map(c=>c.name).filter(n=>!own.includes(n));
-  $("#camAdd").innerHTML=`<option value="">Choose…</option>`+groupedOptions(names.map(n=>({name:n})),c=>`<option>${escH(c.name)}</option>`)+`<option value="+new">Not listed: enter my own…</option>`;}
+  $("#camAdd").innerHTML=`<option value="">Choose…</option><option value="+new" class="addOwn">+ Not listed: enter my own…</option>`+groupedOptions(names.map(n=>({name:n})),c=>`<option>${escH(c.name)}</option>`);}
 // after a camera value changes: update only the text that shows it, so a tap elsewhere isn't lost to a redraw
 function refreshCamText(){document.querySelectorAll("#trainInputs .trainRow").forEach(d=>d._upd&&d._upd());
   const r=document.querySelector("#myCams .camRow.on .muted");if(r)r.textContent=`${S.sensorW}×${S.sensorH} mm · ${S.px} µm`;buildFilters();}
