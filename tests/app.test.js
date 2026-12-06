@@ -919,6 +919,30 @@ test("Offline files listed in sw.js exist", () => {
   assert.match(sw, /CACHE = "tonights-targets-v\d+"/);
 });
 
+test("Northern skies: the big northern targets are listed (London, October)", async () => {
+  const { page, ctx } = await open({ settings: { lat: 51.5, lon: -0.13, tz: "Europe/London" }, date: "2026-10-15" });
+  await page.check("#fWest"); await page.dispatchEvent("#fWest", "change"); await page.waitForTimeout(200);
+  const ids = await ev(page, () => [...document.querySelectorAll("#rows tr[data-id]")].map(r => r.dataset.id));
+  await ctx.close();
+  for (const id of ["M31", "NGC 7000", "IC 1805", "NGC 869/884", "IC 1396"]) assert.ok(ids.includes(id), `${id} not listed`);
+});
+
+test("Long focal length: small targets at 2000 mm, the tiniest once Smallest target is lowered", async () => {
+  const { page, ctx } = await open({ settings: { lat: 51.5, lon: -0.13, tz: "Europe/London", trains: [{ name: "C8 f/10", fl: 2032, ap: 203 }] }, date: "2026-09-15" });
+  await page.check("#fWest"); await page.dispatchEvent("#fWest", "change"); await page.waitForTimeout(200);
+  const listed = () => ev(page, () => [...document.querySelectorAll("#rows tr[data-id]")].map(r => r.dataset.id));
+  let ids = await listed();
+  // Default Smallest target 15%: on a 40' wide frame anything 6' or bigger.
+  for (const id of ["NGC 7635", "NGC 7023", "NGC 7331"]) assert.ok(ids.includes(id), `${id} not listed at 2000 mm`);
+  assert.ok(!ids.includes("M57"), "M57 (1.4') should be under 15% of the frame");
+  // Smallest target 0: the tiny ones too, framed best by the 2000 mm train.
+  await page.fill("#fSmall", "0"); await page.dispatchEvent("#fSmall", "input"); await page.waitForTimeout(200);
+  ids = await listed();
+  const best = await ev(page, () => Object.fromEntries(results.map(r => [r.o[0], r.best >= 0 ? TR[r.best].name : null])));
+  await ctx.close();
+  for (const id of ["M57", "NGC 6543", "Stephan's Quintet", "NGC 7662"]) { assert.ok(ids.includes(id), `${id} not listed at 2000 mm`); assert.equal(best[id], "C8 f/10"); }
+});
+
 // ---------------------------------------------------------------- golden results
 
 test("Results match the recorded golden answers (Sydney, default setup)", async () => {

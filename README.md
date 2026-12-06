@@ -46,7 +46,8 @@ Sub lengths depend on your sky brightness (SQM) and your camera's read noise at 
 
 - Sun, Moon, precession and sky position use standard low-precision formulae (good to a few arcminutes).
 - Sky brightness follows Krisciunas & Schaefer (1991): your SQM, brightened for airmass and for the Moon's phase and distance.
-- The catalogue is about 150 hand-picked southern-sky imaging targets, including Milky Way wide fields for short lenses. Positions and sizes are approximate.
+- The catalogue is about 230 hand-picked imaging targets for both hemispheres: Milky Way wide fields for short lenses up to small planetary nebulae and galaxies for focal lengths around 2000 mm. Positions are checked against SIMBAD; sizes are approximate.
+- Very small targets (M57, the Cat's Eye) are under the default Smallest target of 15% of the frame even at 2000 mm. Lower Smallest target to see them.
 - Framing pictures come from the CDS hips2fits service (DSS2 colour, or the Mellinger all-sky survey for wide fields), north up and east left. Only the target's coordinates and frame size are sent.
 - The cloud forecast comes from [Open-Meteo](https://open-meteo.com/) (free, no account; weather data CC BY 4.0). Only your location's coordinates, rounded to 0.01°, are sent.
 
@@ -54,7 +55,7 @@ Sub lengths, framing and the best-train choice use each pairing's own camera. Ca
 
 ## Tests
 
-`tests/app.test.js` drives the real page in headless Chromium with every outside request stubbed (no real forecast, no real location). It checks the astronomy (sun at the 2026 equinox and solstices, moon phases against the 2026 eclipses, sunset), the scope × camera pairings and best choice, smart telescopes pairing only with their built-in camera, sub length, filter and sub count, the pack-up time cutting each window and the minimum sub count, the cloud bar colours and the Moon bar, location privacy (nothing sent before a location is set, only rounded coordinates to the forecast), Export / Import, Reset, and that every view renders without errors. `tests/golden.json` records the default setup's answers for three dates, so an accidental change to the results fails.
+`tests/app.test.js` drives the real page in headless Chromium with every outside request stubbed (no real forecast, no real location). It checks the astronomy (sun at the 2026 equinox and solstices, moon phases against the 2026 eclipses, sunset), the scope × camera pairings and best choice, smart telescopes pairing only with their built-in camera, northern targets for a northern location, small targets at 2000 mm, sub length, filter and sub count, the pack-up time cutting each window and the minimum sub count, the cloud bar colours and the Moon bar, location privacy (nothing sent before a location is set, only rounded coordinates to the forecast), Export / Import, Reset, and that every view renders without errors. `tests/golden.json` records the default setup's answers for three dates, so an accidental change to the results fails.
 
 ```
 cd tests
