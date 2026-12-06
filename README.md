@@ -8,8 +8,8 @@ For a chosen night and location it lists the deep-sky targets that are east of t
 - **Sub length**: the shortest exposure where sky noise swamps read noise, so longer subs add almost nothing.
 - **East window, transit and total hours**: when it clears your horizon in astronomical dark, and when it crosses the meridian.
 - **Moon distance and sky brightness** at the middle of its window.
-- **Moon phase, rise and set, and moon-free dark hours** for the night.
-- **Cloud forecast** (now, the dark-hours average, and an hour-by-hour strip) from Open-Meteo, up to 16 days ahead.
+- **Cloud bar**: the forecast hour by hour from sunset to the end of the dark, green clear, amber partly, red cloudy (now, the dark-hours average and clear hours above it), from Open-Meteo, up to 16 days ahead.
+- **Moon bar** on the same time scale: green while the Moon is down, amber while a dim Moon (under 30% lit) is up, red while a brighter one is up, with its phase and the next quarter. A mark on both bars shows the time now.
 
 Click a target to see a sky-survey picture of exactly what each train frames.
 
@@ -52,7 +52,7 @@ Sub lengths, framing and the best-train choice use each pairing's own camera. Ca
 
 ## Tests
 
-`tests/app.test.js` drives the real page in headless Chromium with every outside request stubbed (no real forecast, no real location). It checks the astronomy (sun at the 2026 equinox and solstices, moon phases against the 2026 eclipses, sunset), the scope × camera pairings and best choice, sub length, filter and sub count, location privacy (nothing sent before a location is set, only rounded coordinates to the forecast), Export / Import, Reset, and that every view renders without errors. `tests/golden.json` records the default setup's answers for three dates, so an accidental change to the results fails.
+`tests/app.test.js` drives the real page in headless Chromium with every outside request stubbed (no real forecast, no real location). It checks the astronomy (sun at the 2026 equinox and solstices, moon phases against the 2026 eclipses, sunset), the scope × camera pairings and best choice, sub length, filter and sub count, the cloud and Moon bar colours, location privacy (nothing sent before a location is set, only rounded coordinates to the forecast), Export / Import, Reset, and that every view renders without errors. `tests/golden.json` records the default setup's answers for three dates, so an accidental change to the results fails.
 
 ```
 cd tests
