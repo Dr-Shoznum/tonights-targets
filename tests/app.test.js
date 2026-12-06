@@ -523,6 +523,26 @@ test("Smart telescope EQ tick box: new ones start alt-az, ticking switches the l
   await ctx.close();
 });
 
+test("Main-page EQ mode tick box: only while 'Smart telescope only' is ticked, sets every smart telescope", async () => {
+  const { page, ctx } = await open({ date: "2026-12-06", settings: { ...SYD } });
+  const st = () => ev(page, () => { const b = document.querySelector("#smartEq"), l = document.querySelector("#smartEqL");
+    return { shown: l.getBoundingClientRect().width > 0, next: l.previousElementSibling.id, on: b.checked, part: b.indeterminate,
+      eq: S.trains.filter(t => t.smart).map(t => t.eq), max: rigs().filter(t => t.maxExp).map(t => t.maxExp) }; });
+  assert.equal((await st()).shown, false, "hidden with no smart telescope");
+  await ev(page, () => { S.trains.push({ name: "DWARF mini", fl: 150, ap: 30, smart: "DWARF mini", eq: false }, { name: "Seestar S50", fl: 250, ap: 50, smart: "Seestar S50", eq: true }); save(); run(); });
+  assert.equal((await st()).shown, false, "hidden while 'Smart telescope only' is unticked");
+  await page.check("#smartOnly");
+  let r = await st();
+  assert.equal(r.shown, true); assert.equal(r.next, "smartOnlyL"); assert.equal(r.part, true, "mixed: part-ticked");
+  await page.click("#smartEq");
+  r = await st(); assert.deepEqual(r.eq, [true, true]); assert.deepEqual(r.max, [180, 60]); assert.equal(r.on, true);
+  await page.click("#smartEq");
+  r = await st(); assert.deepEqual(r.eq, [false, false]); assert.deepEqual(r.max, [15, 10]); assert.equal(r.on, false);
+  await page.uncheck("#smartOnly");
+  assert.equal((await st()).shown, false, "gone again when unticked");
+  await ctx.close();
+});
+
 test("Settings has a Troubleshooting section with the Firefox keep-data steps", async () => {
   const { page, ctx, errors } = await open({});
   const t = await ev(page, () => { const f = document.querySelector("#trouble"); return f && { legend: f.querySelector("legend").textContent, n: f.querySelectorAll("details").length, text: f.textContent.replace(/\s+/g, " ") }; });
