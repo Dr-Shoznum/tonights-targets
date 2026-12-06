@@ -469,24 +469,31 @@ test("Smart telescopes: each pairs only with its own built-in main camera", asyn
   await ctx.close();
 });
 
-test("'Smart telescope only' tick box: hidden without one, ranks only smart telescopes when ticked", async () => {
+test("'Best smart telescope' in the Scope + camera list: only with one, ranks only smart telescopes", async () => {
   const { page, ctx, errors } = await open({ date: "2026-12-06", settings: { ...SYD } });
   await page.waitForFunction(() => results && results.length);
-  const vis = () => ev(page, () => document.querySelector("#smartOnlyL").getBoundingClientRect().width > 0);
-  assert.equal(await vis(), false, "hidden with no smart telescope");
+  const has = () => ev(page, () => [...document.querySelectorAll("#qRig option")].some(o => o.value === "smart"));
+  assert.equal(await has(), false, "not offered with no smart telescope");
   await ev(page, () => { S.trains.push({ name: "DWARF mini", fl: 150, ap: 30, smart: "DWARF mini" }); save(); run(); });
-  assert.equal(await vis(), true);
+  assert.equal(await has(), true);
   const badges = () => ev(page, () => [...document.querySelectorAll("#cards .badge.combo, #rows .badge.combo")].map(b => b.firstChild.textContent));
   const off = await badges();
-  await page.check("#smartOnly");
-  const on = await ev(page, () => ({ tr: TR.map(t => t.cam), saved: S.smartOnly }));
-  assert.deepEqual(on.tr, ["Built-in Sony IMX662"]); assert.equal(on.saved, true);
+  await page.selectOption("#qRig", "smart");
+  const on = await ev(page, () => ({ tr: TR.map(t => t.cam), saved: S.rigPick }));
+  assert.deepEqual(on.tr, ["Built-in Sony IMX662"]); assert.equal(on.saved, "smart");
   const b = await badges();
   assert.ok(b.length > 0, "targets listed for the mini");
   assert.ok(b.every(x => x === "DWARF mini"), "every target on the mini");
-  await page.uncheck("#smartOnly");
-  assert.deepEqual(await badges(), off, "unticked: back to the normal ranking");
+  await page.selectOption("#qRig", "");
+  assert.deepEqual(await badges(), off, "back to the normal ranking");
   assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("Settings saved with the old 'Smart telescope only' tick box open on 'Best smart telescope'", async () => {
+  const { page, ctx } = await open({ date: "2026-12-06", settings: { ...SYD, smartOnly: true, trains: [{ name: "Askar 200 f/4", fl: 200, ap: 50 }, { name: "DWARF mini", fl: 150, ap: 30, smart: "DWARF mini", eq: true }] } });
+  await page.waitForFunction(() => results && results.length);
+  assert.deepEqual(await ev(page, () => [S.rigPick, "smartOnly" in S, $("#qRig").value, TR.map(t => t.name)]), ["smart", false, "smart", ["DWARF mini"]]);
   await ctx.close();
 });
 
@@ -523,23 +530,25 @@ test("Smart telescope EQ tick box: new ones start alt-az, ticking switches the l
   await ctx.close();
 });
 
-test("Main-page EQ mode tick box: only while 'Smart telescope only' is ticked, sets every smart telescope", async () => {
+test("Main-page EQ mode tick box: only while a smart telescope is chosen, sets every smart telescope", async () => {
   const { page, ctx } = await open({ date: "2026-12-06", settings: { ...SYD } });
   const st = () => ev(page, () => { const b = document.querySelector("#smartEq"), l = document.querySelector("#smartEqL");
-    return { shown: l.getBoundingClientRect().width > 0, next: l.previousElementSibling.id, on: b.checked, part: b.indeterminate,
+    return { shown: l.getBoundingClientRect().width > 0, next: l.previousElementSibling && !/qRig/.test(l.previousElementSibling.innerHTML) ? l.previousElementSibling.id : null, on: b.checked, part: b.indeterminate,
       eq: S.trains.filter(t => t.smart).map(t => t.eq), max: rigs().filter(t => t.maxExp).map(t => t.maxExp) }; });
   assert.equal((await st()).shown, false, "hidden with no smart telescope");
   await ev(page, () => { S.trains.push({ name: "DWARF mini", fl: 150, ap: 30, smart: "DWARF mini", eq: false }, { name: "Seestar S50", fl: 250, ap: 50, smart: "Seestar S50", eq: true }); save(); run(); });
-  assert.equal((await st()).shown, false, "hidden while 'Smart telescope only' is unticked");
-  await page.check("#smartOnly");
+  assert.equal((await st()).shown, false, "hidden with Best for each target");
+  await page.selectOption("#qRig", "smart");
   let r = await st();
-  assert.equal(r.shown, true); assert.equal(r.next, "smartOnlyL"); assert.equal(r.part, true, "mixed: part-ticked");
+  assert.equal(r.shown, true); assert.equal(r.next, null); assert.equal(r.part, true, "mixed: part-ticked");
   await page.click("#smartEq");
   r = await st(); assert.deepEqual(r.eq, [true, true]); assert.deepEqual(r.max, [180, 60]); assert.equal(r.on, true);
   await page.click("#smartEq");
   r = await st(); assert.deepEqual(r.eq, [false, false]); assert.deepEqual(r.max, [15, 10]); assert.equal(r.on, false);
-  await page.uncheck("#smartOnly");
-  assert.equal((await st()).shown, false, "gone again when unticked");
+  await page.selectOption("#qRig", await ev(page, () => rigKey(rigs().find(t => t.name === "Seestar S50"))));
+  assert.equal((await st()).shown, true, "shown for one smart telescope too");
+  await page.selectOption("#qRig", await ev(page, () => rigKey(rigs().find(t => t.name === "Askar 200 f/4"))));
+  assert.equal((await st()).shown, false, "gone for an ordinary scope");
   await ctx.close();
 });
 
@@ -574,6 +583,33 @@ test("Pack up at a time after dark ends, or a time past midnight, still works", 
   assert.equal(await ev(page, () => fmtTime(N.t[PACK])), "01:30");
   await ev(page, () => { S.packAt = "11:00"; run(); });
   assert.equal(await ev(page, () => PACK > N.de), true, "a morning pack-up is after dark ends: the whole night counts");
+  await ctx.close();
+});
+
+test("Main-page Scope + camera dropdown: best per target, or plan the night on one pairing", async () => {
+  const { page, ctx, errors } = await open({ date: "2026-12-06", settings: { ...SYD } });
+  await page.waitForFunction(() => results && results.length);
+  const opts = await ev(page, () => [...document.querySelectorAll("#qRig option")].map(o => o.textContent));
+  assert.equal(opts[0], "Best for each target");
+  assert.equal(opts.length, 1 + (await ev(page, () => rigs().length)), "one option per pairing");
+  const badges = () => ev(page, () => [...document.querySelectorAll("#rows .badge.combo")].map(b => b.firstChild.textContent));
+  const best = await badges();
+  assert.ok(new Set(best).size > 1, "best-per-target uses several scopes");
+  const key = await ev(page, () => rigKey(rigs().find(t => t.name === "Askar 200 f/4")));
+  await page.selectOption("#qRig", key);
+  const one = await badges();
+  assert.ok(one.length > 0 && one.every(b => b === "Askar 200 f/4"), "every target on the chosen pairing");
+  assert.equal(await ev(page, () => TR.length), 1);
+  await page.reload(); await page.waitForFunction(() => results && results.length);
+  assert.equal(await ev(page, () => $("#qRig").value), key, "remembered");
+  await ev(page, () => { S.trains.push({ name: "DWARF mini", fl: 150, ap: 30, smart: "DWARF mini", eq: true }); save(); run(); });
+  const opts2 = await ev(page, () => [...document.querySelectorAll("#qRig option")].map(o => o.textContent));
+  assert.deepEqual(opts2.slice(0, 2), ["Best for each target", "Best smart telescope"]);
+  assert.equal(opts2[opts2.length - 1], "DWARF mini + built-in camera");
+  await page.selectOption("#qRig", "");
+  assert.deepEqual(await badges(), best, "same badges as before");
+  assert.ok((await ev(page, () => TR.length)) > 1, "back to best for each target");
+  assert.deepEqual(errors, []);
   await ctx.close();
 });
 
