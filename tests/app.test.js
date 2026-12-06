@@ -973,6 +973,17 @@ test("Phone: the filter bar's controls line up and end at the cards' right edge"
   for (const x of m.lefts) assert.ok(Math.abs(x - m.lefts[0]) <= 1, `controls start at ${m.lefts}`);
 });
 
+test("Phone: title and version on the top line; Night, Donate and Settings below, equal widths", async () => {
+  const { page, ctx } = await open({ viewport: { width: 393, height: 851 } });
+  await ev(page, () => { document.querySelector("#donate").hidden = false; });
+  const b = await ev(page, () => Object.fromEntries(["#appTitle", "#appVer", "#red", "#donate", "#openSettings"].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [s, { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width }]; })));
+  await ctx.close();
+  const btn = ["#red", "#donate", "#openSettings"].map(s => b[s]);
+  for (const x of btn) { assert.ok(x.t >= b["#appTitle"].b - 1, "buttons below the title"); assert.ok(Math.abs(x.w - btn[0].w) <= 1, "equal widths"); assert.ok(Math.abs(x.t - btn[0].t) <= 1, "one row"); }
+  assert.ok(Math.abs(b["#appVer"].r - b["#openSettings"].r) <= 1, "version at the right edge");
+  assert.ok(Math.abs(btn[0].l - b["#appTitle"].l) <= 1, "row starts at the left edge");
+});
+
 // ---------------------------------------------------------------- golden results
 
 test("Results match the recorded golden answers (Sydney, default setup)", async () => {
