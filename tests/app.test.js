@@ -559,9 +559,12 @@ test("Pack up at: windows stop at the pack-up time and only targets reaching n s
     rows: [...document.querySelectorAll("#rows tr")].map(tr => results.find(r => r.o[0] === tr.dataset.id)).map(r => ({ id: r.o[0], end: r.aEnd ?? -1, subs: nSubs(r) })) }));
   const before = await snap();
   assert.equal(before.pack, -1);
-  await page.fill("#packAt", "23:00"); await page.dispatchEvent("#packAt", "change");
+  assert.equal(await ev(page, () => document.querySelector("#packNL").getBoundingClientRect().width > 0), false, "sub count hidden while imaging all night");
+  const opts = await ev(page, () => [...document.querySelectorAll("#packSel option")].map(o => o.textContent));
+  assert.equal(opts[0], "Image all night"); assert.equal(opts[1], "at 20:00"); assert.equal(opts[opts.length - 1], "at 05:00");
+  await page.selectOption("#packSel", "23:00");
+  assert.equal(await ev(page, () => document.querySelector("#packNL").getBoundingClientRect().width > 0), true, "sub count shown once a time is chosen");
   await page.fill("#packN", "200"); await page.dispatchEvent("#packN", "change");
-  await page.check("#packOn");
   const after = await snap();
   const packTime = await ev(page, () => fmtTime(N.t[PACK]));
   assert.equal(packTime, "23:00", "pack-up step lands on 23:00");
@@ -570,8 +573,8 @@ test("Pack up at: windows stop at the pack-up time and only targets reaching n s
   const okIdx = await ev(page, () => { const r = results.find(x => x.aEnd != null); return track(r.o).pts.findIndex((q, i) => q.ok && i >= PACK); });
   assert.equal(okIdx, -1, "nothing counts after pack-up");
   await page.reload(); await page.waitForFunction(() => results && results.length);
-  assert.deepEqual(await ev(page, () => [S.packOn, S.packAt, S.packN, $("#packOn").checked, $("#packAt").value, $("#packN").value]), [true, "23:00", 200, true, "23:00", "200"]);
-  await page.uncheck("#packOn");
+  assert.deepEqual(await ev(page, () => [S.packOn, S.packAt, S.packN, $("#packSel").value, $("#packN").value]), [true, "23:00", 200, "23:00", "200"]);
+  await page.selectOption("#packSel", "");
   assert.equal((await snap()).n, before.n, "unticked: back to the whole night");
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -613,12 +616,29 @@ test("Main-page Scope + camera dropdown: best per target, or plan the night on o
   await ctx.close();
 });
 
+test("No search box: the app suggests, the list is not searched", async () => {
+  const { page, ctx, errors } = await open({ date: "2026-12-06", settings: { ...SYD } });
+  await page.waitForFunction(() => results && results.length);
+  assert.equal(await ev(page, () => document.querySelector("#q, input[type=search]")), null);
+  assert.ok(await ev(page, () => document.querySelectorAll("#rows tr").length) > 0);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("Pack up time saved off the half-hour grid is kept as a choice", async () => {
+  const { page, ctx } = await open({ date: "2026-12-06", settings: { ...SYD, packOn: true, packAt: "23:15", packN: 5 } });
+  await page.waitForFunction(() => results && results.length);
+  assert.deepEqual(await ev(page, () => [$("#packSel").value, fmtTime(N.t[PACK])]), ["23:15", "23:15"]);
+  await ctx.close();
+});
+
 test("Settings has a Troubleshooting section with the Firefox keep-data steps", async () => {
   const { page, ctx, errors } = await open({});
   const t = await ev(page, () => { const f = document.querySelector("#trouble"); return f && { legend: f.querySelector("legend").textContent, n: f.querySelectorAll("details").length, text: f.textContent.replace(/\s+/g, " ") }; });
   assert.ok(t, "Troubleshooting fieldset exists");
   assert.equal(t.legend, "Troubleshooting");
-  assert.equal(t.n, 3);
+  assert.equal(t.n, 4);
+  assert.match(t.text, /This app uses your mobile data/);
   assert.match(t.text, /History → Choose what you want Firefox to remember → Manage Exceptions/);
   assert.match(t.text, /https:\/\/dr-shoznum\.github\.io/);
   assert.deepEqual(errors, []);
@@ -873,8 +893,7 @@ test("Every view renders with no script errors (desktop and phone, through the y
 
 test("Tapping a target shows its altitude chart with rise / flip / set", async () => {
   const { page, ctx, errors } = await open({ date: "2026-12-06" });
-  await page.fill("#q", "Orion Nebula"); await page.dispatchEvent("#q", "input");
-  await page.click("#rows tr"); await page.waitForTimeout(300);
+  await page.click('#rows tr[data-id="M42"]'); await page.waitForTimeout(300);
   const c = await ev(page, () => { const cv = document.querySelector("#chart"), d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data;
     let lit = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 1] > 150 && d[i] < 120) lit++;   // green curve pixels
     return { w: cv.width, lit, cap: document.querySelector("#altCap").textContent }; });

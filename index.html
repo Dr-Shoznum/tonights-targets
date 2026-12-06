@@ -119,7 +119,7 @@ html[data-red] .badge{background:#3a0000;color:var(--good)}
 .cloudRow{margin-top:8px}.cloudBar i.cc,.ccKey i.cc{opacity:1}.cc.mDown{background:#4a5059}.cc.mUp{background:#f2f4f7}html[data-red] .cc.mDown{background:#2a0000}html[data-red] .cc.mUp{background:var(--moon)}.cc.good{background:#2ea043}.cc.warn{background:#d29922}.cc.bad{background:#da3633}
 .ccKey{white-space:nowrap;font-size:11px;color:var(--muted);margin-left:6px}.ccKey i.cc{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 3px 0 6px;vertical-align:-1px}
 html[data-red] .cc.good{background:#ff3030}html[data-red] .cc.warn{background:#8c1a1a}html[data-red] .cc.bad{background:#3d0808}
-.barLbl{margin-top:6px;display:flex;align-items:center;gap:6px}.barLbl .moonIcon{width:16px;height:16px}.cloudBar.moonBar{background:#4a5059}.moonBar b{position:absolute;top:0;bottom:0;background:#f2f4f7;border-radius:4px}html[data-red] .cloudBar.moonBar{background:#2a0000}html[data-red] .moonBar b{background:var(--moon)}.cloudBar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line);margin-top:4px}.cloudBar i{display:block;height:8px}.cloudBar{position:relative}#smartEqL[hidden]{display:none}#howTo summary{display:none}#howTo{border:1px solid var(--line);border-radius:8px;padding:2px 10px 6px}#howTo:not([open]){display:none}#trouble details{margin:6px 0}#trouble summary{cursor:pointer;font-weight:600}#trouble p,#trouble li{font-size:13px;margin:4px 0}#trouble ul{padding-left:18px;margin:4px 0}
+.barLbl{margin-top:6px;display:flex;align-items:center;gap:6px}.barLbl .moonIcon{width:16px;height:16px}.cloudBar.moonBar{background:#4a5059}.moonBar b{position:absolute;top:0;bottom:0;background:#f2f4f7;border-radius:4px}html[data-red] .cloudBar.moonBar{background:#2a0000}html[data-red] .moonBar b{background:var(--moon)}.cloudBar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line);margin-top:4px}.cloudBar i{display:block;height:8px}.cloudBar{position:relative}#smartEqL[hidden],#packNL[hidden]{display:none}#howTo summary{display:none}#howTo{border:1px solid var(--line);border-radius:8px;padding:2px 10px 6px}#howTo:not([open]){display:none}#trouble details{margin:6px 0}#trouble summary{cursor:pointer;font-weight:600}#trouble p,#trouble li{font-size:13px;margin:4px 0}#trouble ul{padding-left:18px;margin:4px 0}
 .cloudScale .cs2{transform:none;color:var(--text)}.nowMk{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #000;z-index:1}.cloudScale .csNow{color:var(--text);font-weight:700}html[data-red] .nowMk{background:#000;box-shadow:none;width:3px;margin-left:-1.5px}html[data-red] .cloudScale .csNow{color:var(--text)}.cloudScale .cs2::before{left:0}
 .cloudScale{position:relative;height:30px;font-size:11px;color:var(--muted);margin-top:1px}
 .cloudScale span{position:absolute;top:4px;transform:translateX(-50%);white-space:nowrap;line-height:1.2}
@@ -181,15 +181,15 @@ html.phone #settingsView .grid button{min-height:36px}
 
 
 <div class="bar" id="filterBar">
-  <input type="search" id="q" autocomplete="off" placeholder="Search name or catalogue no." style="width:220px">
   <select id="fType" hidden autocomplete="off">
     <option value="">All types</option><option value="neb">Nebulae (emission, reflection, dark, SNR)</option><option value="pn">Planetary nebulae</option><option value="gx">Galaxies</option><option value="cl">Star clusters</option><option value="field">Wide fields / star clouds</option>
   </select>
   <label style="margin:0" title="Best for each target picks, per target, the scope + camera that frames it largest while it fits. Choose one pairing to plan the night around that rig only.">Scope + camera <select id="qRig" style="max-width:240px"></select></label>
   <label id="smartEqL" class="chk" style="margin:0" hidden title="EQ mode (on a wedge, polar aligned) for your smart telescopes: allows longer subs. Each one can also be set on its own in Settings → My scopes / lenses."><input type="checkbox" id="smartEq" style="width:18px;height:18px;margin:0"> EQ mode</label>
   <label style="margin:0" title="The filter you're imaging through tonight. Sub lengths scale with how much sky it lets through. Set your own factor in Settings → Filter.">Filter <select id="qFilter" style="max-width:220px"></select></label>
+  <label style="margin:0" title="Image from dark until you pack up. Only targets that reach at least the chosen number of subs on their scope + camera before then are listed.">Pack up <select id="packSel"></select></label>
+  <label id="packNL" style="margin:0" hidden>at least <input type="number" id="packN" min="1" step="1" value="30" style="width:64px"> subs</label>
   <label style="margin:0" title="How much of the frame width a target must fill to be listed (and to count as a good fit for a train). 15% keeps targets big enough to crop to a good image; raise it for frame-filling targets only. Set 0 to show everything.">Smallest target <input type="number" id="fSmall" min="0" max="90" step="5" style="width:60px"> <span style="white-space:nowrap">% of frame <button id="howToBtn" type="button" title="How to read this list" aria-expanded="false" style="padding:2px 9px">ⓘ</button></span></label>
-  <span id="packBox" class="chk" style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap" title="Image from dark until you pack up. Only targets that reach at least this many subs on their best scope + camera before then are listed."><label class="chk" style="margin:0"><input type="checkbox" id="packOn" style="width:18px;height:18px;margin:0"> Pack up at</label> <input type="time" id="packAt" value="00:00" style="width:110px"> <label style="margin:0">at least <input type="number" id="packN" min="1" step="1" value="30" style="width:64px"> subs</label></span>
 </div>
 
 <div id="chartBox">
@@ -296,6 +296,15 @@ html.phone #settingsView .grid button{min-height:36px}
     <button id="calGo">Set SQM from this sub</button> <span id="calOut" class="muted"></span>
   </fieldset>
   <fieldset id="trouble"><legend>Troubleshooting</legend>
+    <details><summary>⚠ This app uses your mobile data</summary>
+      <p>Away from Wi-Fi it uses your phone's data, though not much. Everything else is worked out on the phone itself.</p>
+      <ul>
+        <li><b>Cloud forecast:</b> about 2–10 KB, fetched when you open the app and every 30 minutes while it is open.</li>
+        <li><b>Framing picture:</b> about 60–70 KB each time you tap a target to see it in your scope.</li>
+        <li><b>App updates:</b> about 120 KB when there is a new version.</li>
+      </ul>
+      <p>A typical night of use is well under 1 MB. On a tight plan, open the app once on Wi-Fi before you leave: it then works offline, and only the forecast and framing pictures need signal.</p>
+    </details>
     <details><summary>My locations and settings are gone after closing the browser</summary>
       <p>The browser is set to clear site data when it closes. Import your export, then let this site keep its data:</p>
       <ul>
@@ -874,10 +883,10 @@ function render(){if(!N)return;
   if(!cols.some(c=>c.k===sortKey)){sortKey="eStart";sortAsc=true;}
   $("#head").innerHTML=cols.map(c=>`<th data-k="${c.k}" class="${c.k===sortKey?"sorted"+(sortAsc?" asc":""):""}">${c.h}</th>`).join("");
   document.querySelectorAll("#head th").forEach(th=>th.onclick=()=>{const k=th.dataset.k;if(sortKey===k)sortAsc=!sortAsc;else{sortKey=k;sortAsc=(k==="name"||k==="eStart"||k==="transit");}render();});
-  const q=$("#q").value.trim().toLowerCase(),ft=$("#fType").value,minE=parseFloat($("#fEast").value)||0;
+  const ft=$("#fType").value,minE=parseFloat($("#fEast").value)||0;
   const mv=parseFloat($("#fMag").value),magMax=isNaN(mv)?null:mv;
-  const why={search:0,type:0,size:0,mag:0,east:0,pack:0};
-  let rows=results.filter(r=>{if(q&&!(r.o[0]+" "+r.o[1]).toLowerCase().includes(q)){why.search++;return false;}
+  const why={type:0,size:0,mag:0,east:0,pack:0};
+  let rows=results.filter(r=>{
     if(ft&&TYPE_GROUP[r.o[2]]!==ft){why.type++;return false;}
     if(!TR.some((t,i)=>isGreen(r,i))){why.size++;return false;}
     if(magMax!=null&&r.o[7]!==99&&r.o[7]>magMax){why.mag++;return false;}
@@ -902,7 +911,7 @@ function render(){if(!N)return;
       <div class="tc2">${[sub,win,tr].filter(Boolean).join(" · ")}</div>${r.eStart!=null?`<div class="tbar"><i style="left:${L.toFixed(1)}%;width:${Math.min(W,100-L).toFixed(1)}%"></i></div>`:""}</div>`;}).join("");
   document.querySelectorAll("#cards .tcard").forEach(c=>c.onclick=()=>{if(selected===c.dataset.id){closeChart();return;}selected=c.dataset.id;render();drawChart(selected);
     $("#chartBox").scrollIntoView({behavior:"smooth",block:"start"});});
-  $("#count").textContent=`${rows.length} of ${CAT.length} targets`+(rows.length?"":` — none match. Checked ${results.length}: search ${why.search}, type ${why.type}, size ${why.size}, mag ${why.mag}, not up east ${why.east}${PACK>=0?`, under ${packN()} subs before ${S.packAt} ${why.pack}`:""}. Location ${S.lat}, ${S.lon}, ${S.tz}; date ${$("#date").value}.`);}
+  $("#count").textContent=`${rows.length} of ${CAT.length} targets`+(rows.length?"":` — none match. Checked ${results.length}: type ${why.type}, size ${why.size}, mag ${why.mag}, not up east ${why.east}${PACK>=0?`, under ${packN()} subs before ${S.packAt} ${why.pack}`:""}. Location ${S.lat}, ${S.lon}, ${S.tz}; date ${$("#date").value}.`);}
 
 // sky-survey picture of exactly what one train frames (CDS hips2fits; north up, east left)
 let previewFor=null,previewTrain=-1,previewReq=0;
@@ -1176,16 +1185,20 @@ $("#howToBtn").onclick=()=>{const d=$("#howTo");d.open=!d.open;$("#howToBtn").se
 $("#reset").onclick=()=>{if(!confirm("Reset everything to the defaults?\n\nThis deletes, on this device:\n• your location and all saved locations\n• your cameras, imaging trains and horizon\n• your sky (SQM) calibration and filters\n\nThe app will then ask for your location again (GPS or enter manually). This can't be undone."))return;
   S=JSON.parse(JSON.stringify(DEFAULTS));S.cameras=JSON.parse(JSON.stringify(CAMERA_PRESETS));S.camName=CAMERA_PRESETS[0].name;S.addedCanon50=true;S.presetsV=2;S.myCams=[CAMERA_PRESETS[0].name];
   $("#fSmall").value=15;$("#fMag").value=14;$("#fEast").value=1;fWest.checked=true;
-  $("#packOn").checked=false;$("#packAt").value="00:00";$("#packN").value=30;$("#qRig").value="";
+  $("#qRig").value="";buildPackSel();
   ["#fSmall","#fMag","#fEast"].forEach(s=>$(s).dispatchEvent(new Event("input")));
   save();buildSettings();run();};
 $("#prev").onclick=()=>shiftDate(-1);$("#next").onclick=()=>shiftDate(1);
 $("#today").onclick=()=>{$("#date").value=todayStr();run();};
 $("#date").onchange=run;
-$("#fType").value="";$("#q").value="";["#q","#fType","#fEast","#fMag"].forEach(s=>$(s).oninput=render);$("#fSmall").value=S.minFill??15;$("#fMag").value=S.magMax??14;$("#fMag").addEventListener("input",()=>{S.magMax=$("#fMag").value;save();});$("#fSmall").oninput=()=>{S.minFill=parseFloat($("#fSmall").value)||0;save();render();};
-$("#packOn").checked=!!S.packOn;$("#packAt").value=S.packAt||"00:00";$("#packN").value=S.packN||30;
-$("#packOn").onchange=e=>{S.packOn=e.target.checked;save();run();};
-$("#packAt").onchange=e=>{if(!/^\d{1,2}:\d{2}$/.test(e.target.value)){e.target.value=S.packAt||"00:00";return;}S.packAt=e.target.value;save();run();};
+$("#fType").value="";["#fType","#fEast","#fMag"].forEach(s=>$(s).oninput=render);$("#fSmall").value=S.minFill??15;$("#fMag").value=S.magMax??14;$("#fMag").addEventListener("input",()=>{S.magMax=$("#fMag").value;save();});$("#fSmall").oninput=()=>{S.minFill=parseFloat($("#fSmall").value)||0;save();render();};
+// Pack up: "Image all night", or a time in half-hour steps from 20:00 to 05:00 (a time saved off that grid is kept as an option)
+function buildPackSel(){const t=[];for(let m=20*60;m<=29*60;m+=30){const h=Math.floor(m/60)%24;t.push(`${String(h).padStart(2,"0")}:${String(m%60).padStart(2,"0")}`);}
+  if(S.packAt&&!t.includes(S.packAt))t.push(S.packAt);
+  $("#packSel").innerHTML=`<option value="">Image all night</option>`+t.map(x=>`<option value="${x}">at ${x}</option>`).join("");
+  $("#packSel").value=S.packOn?S.packAt:"";$("#packNL").hidden=!S.packOn;$("#packN").value=S.packN||30;}
+buildPackSel();
+$("#packSel").onchange=e=>{const v=e.target.value;S.packOn=!!v;if(v)S.packAt=v;save();buildPackSel();run();};
 $("#packN").onchange=e=>{const v=Math.round(+e.target.value);if(!(v>=1)){e.target.value=S.packN||30;return;}S.packN=v;save();run();};
 $("#qRig").onchange=e=>{S.rigPick=e.target.value;save();run();};
 $("#smartEq").onchange=e=>{S.trains.forEach(t=>{if(smartOf(t))t.eq=e.target.checked;});save();buildSettings();run();};
