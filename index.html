@@ -146,8 +146,12 @@ html.phone #settingsView .grid button{min-height:36px}
   html.phone #filterBar>label:not(.sl):not(.chk){display:grid;grid-template-columns:5.2em minmax(0,1fr);width:100%;gap:8px}
   html.phone #filterBar>label:not(.sl):not(.chk) select{width:100%;max-width:none!important;min-width:0}
   html.phone #filterBar>#packNL{grid-template-columns:5.2em 64px 1fr}
-  html.phone #filterBar>label.sl .lt{flex-basis:auto;width:5.2em}
-  html.phone #filterBar>label.sl{flex-wrap:nowrap}
+  /* Smallest target (% of frame): name, number and the info button on one line, the slider underneath at full width */
+  html.phone #filterBar>label.sl{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"lt num info" "sl sl sl";width:100%;gap:6px 8px;align-items:center}
+  html.phone #filterBar>label.sl .lt{grid-area:lt}
+  html.phone #filterBar>label.sl #fSmall{grid-area:num}
+  html.phone #filterBar>label.sl #howToBtn{grid-area:info}
+  html.phone #filterBar>label.sl .slide{grid-area:sl;width:100%;min-width:0;margin:0}
   html.phone label.sl{flex-wrap:wrap;width:100%;gap:2px 8px}
   html.phone label.sl .lt{flex-basis:100%}
   html.phone label.sl .slide{flex:1;width:auto;min-width:0}
@@ -162,7 +166,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.2</small></h1>
+  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.3</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <a id="donate" class="donate" href="#" target="_blank" rel="noopener" hidden>♥ Donate</a>
@@ -195,7 +199,7 @@ html.phone #settingsView .grid button{min-height:36px}
   <label style="margin:0" title="The filter you're imaging through tonight. Sub lengths scale with how much sky it lets through. Set your own factor in Settings → Filter.">Filter <select id="qFilter" style="max-width:220px"></select></label>
   <label style="margin:0" title="Image from dark until you pack up. Only targets that reach at least the chosen number of subs on their scope + camera before then are listed.">Pack up <select id="packSel"></select></label>
   <label id="packNL" style="margin:0" hidden>at least <input type="number" id="packN" min="1" step="1" value="30" style="width:64px"> subs</label>
-  <label style="margin:0" title="How much of the frame width a target must fill to be listed (and to count as a good fit for a train). 15% keeps targets big enough to crop to a good image; raise it for frame-filling targets only. Set 0 to show everything.">Smallest target <input type="number" id="fSmall" min="0" max="90" step="5" style="width:60px"> <span style="white-space:nowrap">% of frame <button id="howToBtn" type="button" title="How to read this list" aria-expanded="false" style="padding:2px 9px">ⓘ</button></span></label>
+  <label style="margin:0" title="How much of the frame width a target must fill to be listed (and to count as a good fit for a train). 15% keeps targets big enough to crop to a good image; raise it for frame-filling targets only. Set 0 to show everything.">Smallest target (% of frame) <input type="number" id="fSmall" min="0" max="90" step="5" style="width:60px"> <button id="howToBtn" type="button" title="How to read this list" aria-expanded="false" style="padding:2px 9px">ⓘ</button></label>
 </div>
 
 <div id="chartBox">

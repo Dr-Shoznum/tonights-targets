@@ -958,19 +958,20 @@ test("Title shows the version, the same one as the service worker cache; the nam
   assert.match(foot, /© 2026 Petar Milevski/);
 });
 
-test("Phone: the filter bar's controls line up and end at the cards' right edge", async () => {
-  const { page, ctx } = await open({ settings: { ...SYD, packOn: true, packAt: "23:30" }, viewport: { width: 393, height: 851 } });
+for (const width of [393, 340]) test(`Phone ${width} px: the filter bar's controls line up, end at the cards' right edge, and the slider gets a full-width row`, async () => {
+  const { page, ctx } = await open({ settings: { ...SYD, packOn: true, packAt: "23:30" }, viewport: { width, height: 851 } });
   const m = await ev(page, () => {
     const r = s => document.querySelector(s).getBoundingClientRect();
     const card = [...document.querySelectorAll("#summary, #summary *")].map(e => e.getBoundingClientRect()).find(b => b.width > 100);
     return { phone: document.documentElement.classList.contains("phone"), over: document.documentElement.scrollWidth - innerWidth, card: card.right,
-      rights: ["#qRig", "#qFilter", "#packSel", "#howToBtn"].map(s => r(s).right), lefts: ["#qRig", "#qFilter", "#packSel", "#packN"].map(s => r(s).left) };
+      rights: ["#qRig", "#qFilter", "#packSel", "#howToBtn", "#filterBar .slide"].map(s => r(s).right), slide: r("#filterBar .slide"), cardL: card.left, lefts: ["#qRig", "#qFilter", "#packSel", "#packN"].map(s => r(s).left) };
   });
   await ctx.close();
   assert.ok(m.phone, "phone layout");
   assert.ok(m.over <= 0, `page scrolls sideways by ${m.over}px`);
   for (const x of m.rights) assert.ok(Math.abs(x - m.card) <= 1, `control ends at ${x}, card at ${m.card}`);
   for (const x of m.lefts) assert.ok(Math.abs(x - m.lefts[0]) <= 1, `controls start at ${m.lefts}`);
+  assert.ok(Math.abs(m.slide.left - m.cardL) <= 1 && m.slide.width > width * 0.8, `slider ${m.slide.left}..${m.slide.right} should span the card`);
 });
 
 test("Phone: title and version on the top line; Night, Donate and Settings below, equal widths", async () => {
