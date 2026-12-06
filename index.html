@@ -497,6 +497,7 @@ try{const raw=localStorage.getItem(STORE);if(raw){S=Object.assign(S,JSON.parse(r
 const hasLoc=()=>Number.isFinite(S.lat)&&Number.isFinite(S.lon);
 if(!hasLoc()){S.lat=null;S.lon=null;}
 S.locations=(S.locations||[]).filter(l=>Number.isFinite(l.lat)&&Number.isFinite(l.lon));
+S.trains.forEach(t=>{if(t.smart&&t.eq===undefined)t.eq=true;}); // added before the EQ tick box: they used the EQ limit
 // one-off: add the Canon 50 mm wide-field train to settings saved before it existed
 if(!S.addedCanon50){if(!S.trains.some(t=>t.fl===50))S.trains.unshift({name:"Canon 50 f/4",fl:50,ap:12.5});S.addedCanon50=true;save();}
 function save(){try{localStorage.setItem(STORE,JSON.stringify(S));}catch(e){}keepData();}
@@ -556,7 +557,8 @@ function camOf(t){if(t.cam&&SMART_CAMS[t.cam])return{name:t.cam,...SMART_CAMS[t.
   return(S.cameras||[]).find(c=>c.name===t.cam)||{name:S.camName,sensorW:S.sensorW,sensorH:S.sensorH,px:S.px,rn:S.rn,eadu:S.eadu};}
 // smart telescopes: lens and camera are one unit, so each pairs only with its own built-in main camera
 // (telephoto; the wide-angle camera is not used). Read noise is a typical estimate for the sensor.
-// maxExp: the longest single exposure the unit allows (Seestar 60 s in EQ mode; DWARF mini 180 s; Draco 300 s).
+// maxExp: longest single exposure in EQ mode (on a wedge); altazExp: in alt-az mode, where field rotation trails longer subs
+// (Seestars 10 s, DWARF mini 15 s; the Draco rotates its sensor, so 300 s either way).
 const SMART_CAMS={
  "Built-in Sony IMX462":{sensorW:5.57,sensorH:3.13,px:2.9,rn:1.0,eadu:0.25,res:"1920×1080"},
  "Built-in Sony IMX662":{sensorW:5.57,sensorH:3.13,px:2.9,rn:1.0,eadu:0.25,res:"1920×1080"},
@@ -564,19 +566,19 @@ const SMART_CAMS={
  "Built-in OmniVision OS08B10":{sensorW:11.14,sensorH:6.26,px:2.9,rn:1.0,eadu:0.25,res:"3840×2160"},
  "Built-in OmniVision OV50Q40 (2×2 binned)":{sensorW:9.81,sensorH:7.35,px:2.394,rn:1.5,eadu:0.25,res:"4096×3072"}};
 const SMART=[
- {name:"DWARF mini",fl:150,ap:30,cam:"Built-in Sony IMX662",maxExp:180},
- {name:"DWARF Draco",fl:340,ap:90,cam:"Built-in OmniVision OV50Q40 (2×2 binned)",maxExp:300},
- {name:"Seestar S30",fl:150,ap:30,cam:"Built-in Sony IMX662",maxExp:60},
- {name:"Seestar S30 Pro",fl:160,ap:30,cam:"Built-in Sony IMX585",maxExp:60},
- {name:"Seestar S50",fl:250,ap:50,cam:"Built-in Sony IMX462",maxExp:60},
- {name:"Seestar S50 Pro",fl:260,ap:50,cam:"Built-in OmniVision OS08B10",maxExp:60}];
+ {name:"DWARF mini",fl:150,ap:30,cam:"Built-in Sony IMX662",maxExp:180,altazExp:15},
+ {name:"DWARF Draco",fl:340,ap:90,cam:"Built-in OmniVision OV50Q40 (2×2 binned)",maxExp:300,altazExp:300},
+ {name:"Seestar S30",fl:150,ap:30,cam:"Built-in Sony IMX662",maxExp:60,altazExp:10},
+ {name:"Seestar S30 Pro",fl:160,ap:30,cam:"Built-in Sony IMX585",maxExp:60,altazExp:10},
+ {name:"Seestar S50",fl:250,ap:50,cam:"Built-in Sony IMX462",maxExp:60,altazExp:10},
+ {name:"Seestar S50 Pro",fl:260,ap:50,cam:"Built-in OmniVision OS08B10",maxExp:60,altazExp:10}];
 const smartOf=t=>t&&t.smart?SMART.find(m=>m.name===t.smart):null;
 // the cameras this user owns (names from the camera list); never empty
 function ownedCams(){const known=new Set([...(S.cameras||[]).map(c=>c.name),S.camName]);const o=(S.myCams||[]).filter(n=>known.has(n));return o.length?o:[S.camName];}
 // every pairing of one of the user's scopes/lenses with one of their cameras is an imaging train ("rig")
 let TR=[];
 function rigs(){const cams=ownedCams();return S.trains.flatMap((t,si)=>{const m=smartOf(t);
-  return m?[{name:t.name,fl:m.fl,ap:m.ap,cam:m.cam,scope:si,maxExp:m.maxExp}]:cams.map(c=>({name:t.name,fl:t.fl,ap:t.ap,cam:c,scope:si}));});}
+  return m?[{name:t.name,fl:m.fl,ap:m.ap,cam:m.cam,scope:si,maxExp:t.eq?m.maxExp:m.altazExp}]:cams.map(c=>({name:t.name,fl:t.fl,ap:t.ap,cam:c,scope:si}));});}
 // "Smart telescope only" ticked: rank targets on the user's smart telescopes alone
 const hasSmart=()=>S.trains.some(t=>smartOf(t));
 function activeRigs(){const all=rigs();return S.smartOnly&&hasSmart()?all.filter(t=>SMART_CAMS[t.cam]):all;}
@@ -699,7 +701,10 @@ function buildSettings(){fillLatLon();document.querySelectorAll("[data-k]").forE
     d.className="trainRow";const m=smartOf(t);
     if(m){const c=camOf({cam:m.cam}),rg={fl:m.fl,ap:m.ap,cam:m.cam},f=fov(rg);
       d.innerHTML=`<div class="trTop"><input type="text" class="trName" value="${escH(t.name)}"> <button title="Remove this smart telescope">✕</button></div>
-      <div class="muted" style="font-size:12px">Smart telescope: ${m.fl} mm, ${m.ap} mm aperture, f/${(m.fl/m.ap).toFixed(1)}. Uses only its own main camera (${escH(m.cam.replace(/^Built-in /,""))}, ${c.res}, ${c.sensorW}×${c.sensorH} mm, ${c.px} µm): ${pixScale(rg).toFixed(2)}″/px · ${f.w.toFixed(2)}° × ${f.h.toFixed(2)}°. Longest sub it allows: ${m.maxExp} s.</div>`;
+      <div class="muted" style="font-size:12px">Smart telescope: ${m.fl} mm, ${m.ap} mm aperture, f/${(m.fl/m.ap).toFixed(1)}. Uses only its own main camera (${escH(m.cam.replace(/^Built-in /,""))}, ${c.res}, ${c.sensorW}×${c.sensorH} mm, ${c.px} µm): ${pixScale(rg).toFixed(2)}″/px · ${f.w.toFixed(2)}° × ${f.h.toFixed(2)}°.</div>
+      <label class="chk" style="margin:6px 0 0;justify-content:flex-start"><input type="checkbox" class="eqMode" style="width:20px;height:20px;margin:0"${t.eq?" checked":""}> EQ mode (on a wedge, polar aligned)</label>
+      <div class="muted" style="font-size:12px">Longest sub: <b>${t.eq?m.maxExp:m.altazExp} s</b> in ${t.eq?"EQ":"alt-az"} mode (${t.eq?`alt-az: ${m.altazExp} s`:`EQ: ${m.maxExp} s`}).</div>`;
+      d.querySelector(".eqMode").onchange=e=>{t.eq=e.target.checked;save();buildSettings();run();};
       const nm=d.querySelector("input");nm.onchange=()=>{t.name=nm.value.trim()||m.name;save();buildFilters();run();};
       d.querySelector("button").onclick=()=>{if(S.trains.length<2||!confirm(`Remove ${t.name}?`))return;S.trains.splice(i,1);save();buildSettings();run();};
       $("#trainInputs").appendChild(d);return;}
@@ -718,7 +723,7 @@ function buildSettings(){fillLatLon();document.querySelectorAll("[data-k]").forE
   const sm=document.createElement("label");sm.style.marginTop="8px";
   sm.innerHTML=`Add a smart telescope<select id="smartAdd"><option value="">Choose…</option>${SMART.map(m=>`<option>${escH(m.name)}</option>`).join("")}</select>`;
   sm.querySelector("select").onchange=e=>{const m=SMART.find(x=>x.name===e.target.value);if(!m)return;
-    S.trains.push({name:m.name,fl:m.fl,ap:m.ap,smart:m.name});save();buildSettings();run();};
+    S.trains.push({name:m.name,fl:m.fl,ap:m.ap,smart:m.name,eq:false});save();buildSettings();run();};
   $("#trainInputs").appendChild(sm);
   buildFilters();}
 function buildFilters(){$("#calTrain").innerHTML=rigs().map((t,i)=>`<option value="${i}">${escH(t.name)} + ${escH(camShort(t.cam))}</option>`).join("");}

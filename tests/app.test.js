@@ -490,19 +490,36 @@ test("'Smart telescope only' tick box: hidden without one, ranks only smart tele
   await ctx.close();
 });
 
-test("Smart telescopes: sub length never longer than the unit allows", async () => {
+test("Smart telescopes: sub length never longer than the unit allows, in EQ or alt-az mode", async () => {
   const { page, ctx } = await open({ date: "2026-12-06", settings: { ...SYD, maxSub: 600, minSub: 5 } });
   const r = await ev(page, () => {
-    const lim = Object.fromEntries(SMART.map(m => [m.name, m.maxExp]));
-    S.trains = SMART.map(m => ({ name: m.name, fl: m.fl, ap: m.ap, smart: m.name }));
+    const lim = Object.fromEntries(SMART.map(m => [m.name, [m.maxExp, m.altazExp]]));
     S.swamp = 1e6; // a huge swamp factor wants very long subs
-    const long = rigs().map(t => [t.name, subFor(t, 21)]);
-    S.minSub = 600; const floor = rigs().map(t => [t.name, subFor(t, 21)]);
-    return { lim, long, floor };
+    const subs = eq => { S.trains = SMART.map(m => ({ name: m.name, fl: m.fl, ap: m.ap, smart: m.name, eq })); return rigs().map(t => [t.name, subFor(t, 21)]); };
+    const eq = subs(true), az = subs(false);
+    S.minSub = 600; const floor = subs(false);
+    return { lim, eq, az, floor };
   });
-  assert.deepEqual(r.lim, { "DWARF mini": 180, "DWARF Draco": 300, "Seestar S30": 60, "Seestar S30 Pro": 60, "Seestar S50": 60, "Seestar S50 Pro": 60 });
-  for (const [n, sub] of r.long) assert.equal(sub, r.lim[n], `${n} capped at ${r.lim[n]} s`);
-  for (const [n, sub] of r.floor) assert.equal(sub, r.lim[n], `${n}: a minimum sub above the limit still gives the limit`);
+  assert.deepEqual(r.lim, { "DWARF mini": [180, 15], "DWARF Draco": [300, 300], "Seestar S30": [60, 10], "Seestar S30 Pro": [60, 10], "Seestar S50": [60, 10], "Seestar S50 Pro": [60, 10] });
+  for (const [n, sub] of r.eq) assert.equal(sub, r.lim[n][0], `${n} EQ capped at ${r.lim[n][0]} s`);
+  for (const [n, sub] of r.az) assert.equal(sub, r.lim[n][1], `${n} alt-az capped at ${r.lim[n][1]} s`);
+  for (const [n, sub] of r.floor) assert.equal(sub, r.lim[n][1], `${n}: a minimum sub above the limit still gives the limit`);
+  await ctx.close();
+});
+
+test("Smart telescope EQ tick box: new ones start alt-az, ticking switches the limit; older ones keep EQ", async () => {
+  const { page, ctx } = await open({ settings: { ...SYD, trains: [{ name: "Askar 200 f/4", fl: 200, ap: 50 }, { name: "DWARF mini", fl: 150, ap: 30, smart: "DWARF mini" }] } });
+  assert.equal(await ev(page, () => S.trains.find(t => t.smart === "DWARF mini").eq), true, "added before the tick box: stays EQ");
+  await ev(page, () => { const s = document.querySelector("#trainInputs").closest("section"); s.hidden = false; s.style.display = "block"; buildSettings(); });
+  await page.selectOption("#smartAdd", "Seestar S50");
+  const row = () => ev(page, () => { const r = [...document.querySelectorAll("#trainInputs .trainRow")].pop(); return { eq: r.querySelector(".eqMode").checked, text: r.textContent.replace(/\s+/g, " "), max: rigs().find(t => t.name === "Seestar S50").maxExp }; });
+  let r = await row();
+  assert.equal(r.eq, false); assert.equal(r.max, 10); assert.match(r.text, /Longest sub: 10 s in alt-az mode/);
+  await page.check("#trainInputs .trainRow:last-of-type .eqMode");
+  r = await row();
+  assert.equal(r.eq, true); assert.equal(r.max, 60); assert.match(r.text, /Longest sub: 60 s in EQ mode/);
+  await page.reload(); await page.waitForFunction(() => typeof run === "function");
+  assert.equal(await ev(page, () => S.trains.find(t => t.smart === "Seestar S50").eq), true, "kept after reload");
   await ctx.close();
 });
 
