@@ -916,7 +916,7 @@ test("Offline files listed in sw.js exist", () => {
   const sw = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
   const files = JSON.parse(sw.match(/FILES\s*=\s*(\[[^\]]*\])/)[1].replace(/'/g, '"'));
   for (const f of files) if (f !== "./") assert.ok(fs.existsSync(path.join(ROOT, f)), f);
-  assert.match(sw, /CACHE = "tonights-targets-v\d+"/);
+  assert.match(sw, /CACHE = "tonights-targets-v\d+\.\d+\.\d+"/);
 });
 
 test("Northern skies: the big northern targets are listed (London, October)", async () => {
@@ -947,6 +947,15 @@ test("My scopes says the focal length includes any flattener or reducer", async 
   const { page, ctx } = await open(); await openSettings(page);
   const t = await page.textContent("body"); await ctx.close();
   assert.match(t, /including any flattener, reducer or Barlow/);
+});
+
+test("Title shows the version, the same one as the service worker cache; the name is in the footer", async () => {
+  const { page, ctx } = await open();
+  const [ver, foot] = await ev(page, () => [document.querySelector("#appVer").textContent, [...document.querySelectorAll(".foot")].map(e => e.textContent).join(" ")]);
+  await ctx.close();
+  const sw = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8").match(/tonights-targets-(v[\d.]+)"/)[1];
+  assert.equal(ver, sw);
+  assert.match(foot, /© 2026 Petar Milevski/);
 });
 
 // ---------------------------------------------------------------- golden results
