@@ -409,6 +409,15 @@ test("Moon bar: white exactly while the Moon is up, one short line above it", as
   assert.ok(Math.abs(m.want - m.got) < 2, `moon up ${m.want.toFixed(1)}% of the bar, drawn ${m.got.toFixed(1)}%`);
   assert.match(m.lbl, /^Moon \d+% · (first quarter|full moon|last quarter|new moon) (tonight|tomorrow|in \d+ days)/);
   assert.equal(m.moonRow, false, "the old moon block is gone");
+  const k = await ev(page, () => {
+    const bs = [...document.querySelectorAll("#clouds .moonBar b")];
+    return { cls: bs.map(b => b.className), bar: getComputedStyle(document.querySelector("#clouds .moonBar")).backgroundColor,
+      key: document.querySelector("#clouds .barLbl .ccKey").textContent.replace(/\s+/g, " ").trim(), pct: +document.querySelector("#clouds .barLbl").textContent.match(/Moon (\d+)%/)[1] };
+  });
+  const want = k.pct < 30 ? "cc warn" : "cc bad";
+  assert.ok(k.cls.length > 0 && k.cls.every(c => c === want), `moon up drawn ${want}`);
+  assert.equal(k.bar, "rgb(46, 160, 67)", "moon down is green");
+  assert.equal(k.key, k.pct < 30 ? "down up (dim)" : "down up");
   assert.deepEqual(errors, []);
   await ctx.close();
 });
