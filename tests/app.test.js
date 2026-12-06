@@ -1016,7 +1016,7 @@ test("Phone: title and version on the top line; Night, Donate and Settings below
   assert.ok(Math.abs(b["#appVer"].r - b["#openSettings"].r) <= 1, "version at the right edge");
   assert.ok(Math.abs(btn[0].l - b["#appTitle"].l) <= 1, "row starts at the left edge");
   assert.ok(Math.abs(b["#today"].l - b["#locHere"].l) <= 1 && Math.abs(b["#today"].r - b["#locHere"].r) <= 1, "Tonight sits under Location");
-  for (const x of btn) assert.ok(Math.abs(x.b - x.t - (b["#locHere"].b - b["#locHere"].t)) <= 2, "Night / Donate / Settings as tall as the other buttons");
+  for (const x of btn) assert.ok(Math.abs(x.b - x.t - (b["#locHere"].b - b["#locHere"].t)) <= 1, "Night / Donate / Settings as tall as the other buttons");
 });
 
 // ---------------------------------------------------------------- golden results
