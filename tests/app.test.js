@@ -328,14 +328,17 @@ test("GPS: position rounded to 0.01°, saved on the device only", async () => {
   await ctx.close();
 });
 
-test("GPS then Save as new location keeps it under a name", async () => {
+test("GPS then typing a Name keeps it under that name, with no pop-up", async () => {
   const { page, ctx } = await open({ context: { geolocation: { latitude: -35.2809, longitude: 149.13 }, permissions: ["geolocation"] } });
   await openSettings(page);
   await page.click("#locHere2");
   await page.waitForFunction(() => S.locName === "My location");
   assert.match(await ev(page, () => document.querySelector("#locHint").textContent), /Not saved/);
-  page.once("dialog", d => d.accept("Canberra"));
-  await page.click("#locSave");
+  const dialogs = []; page.on("dialog", d => { dialogs.push(d.type()); d.dismiss(); });
+  assert.equal(await page.isVisible("#locNameV"), true, "the Name box is there for an unsaved location");
+  await page.fill("#locNameV", "Canberra"); await page.press("#locNameV", "Enter");
+  assert.deepEqual(dialogs, [], "no pop-up");
+  assert.equal(await page.$("#locSave"), null, "no Save as new location button");
   assert.deepEqual(await ev(page, () => [S.locName, S.locations.map(l => [l.name, l.lat, l.lon])]), ["Canberra", [["Canberra", -35.28, 149.13]]]);
   await ctx.close();
 });
@@ -354,7 +357,7 @@ test("Locations: edit a saved one in place, add a new one, delete", async () => 
   const locs = [{ name: "Sydney", lat: -33.87, lon: 151.21, tz: "Australia/Sydney", sqm: 19, horizon: [0, 0, 0, 0, 0, 0, 0, 0] },
                 { name: "Dark site", lat: -34, lon: 150, tz: "Australia/Sydney", sqm: 21.5, horizon: [0, 0, 0, 0, 0, 0, 0, 0] }];
   const { page, ctx, errors } = await open({ settings: { ...SYD, locName: "Sydney", locations: locs } });
-  page.on("dialog", d => d.type() === "prompt" ? d.accept("Test site") : d.accept());
+  const prompts = []; page.on("dialog", d => { if (d.type() === "prompt") prompts.push(d.message()); d.accept(); });
   await openSettings(page);
   await page.selectOption("#locEdit", "1");
   assert.deepEqual(await ev(page, () => [S.locName, S.sqm]), ["Dark site", 21.5]);
@@ -365,10 +368,14 @@ test("Locations: edit a saved one in place, add a new one, delete", async () => 
   await page.fill("#locNameV", "Sydney"); await page.dispatchEvent("#locNameV", "change");
   assert.equal(await ev(page, () => S.locName), "Dark site 2", "a duplicate name is refused");
   await page.selectOption("#locEdit", "new");
+  assert.deepEqual(await ev(page, () => [document.activeElement.id, document.querySelector("#locNameV").value]), ["locNameV", ""], "+ New location puts the cursor in an empty Name box");
   await page.fill("#latV", "35.5"); await page.dispatchEvent("#latV", "change");
   assert.deepEqual(await ev(page, () => [S.lat, S.locations.length, S.locations[1].lat]), [-35.5, 2, -34.1], "a new location leaves the saved ones alone");
-  await page.click("#locSave");
-  assert.deepEqual(await ev(page, () => [S.locName, S.locations.map(l => l.name)]), ["Test site", ["Sydney", "Dark site 2", "Test site"]]);
+  await page.fill("#locNameV", "Sydney"); await page.dispatchEvent("#locNameV", "change");
+  assert.equal(await ev(page, () => S.locations.length), 2, "a taken name does not save it");
+  await page.fill("#locNameV", "Test site"); await page.dispatchEvent("#locNameV", "change");
+  assert.deepEqual(await ev(page, () => [S.locName, S.locations.map(l => [l.name, l.lat])]), ["Test site", [["Sydney", -33.87], ["Dark site 2", -34.1], ["Test site", -35.5]]]);
+  assert.deepEqual(prompts, [], "named in the Name box, no pop-up");
   await page.click("#locDel");
   assert.deepEqual(await ev(page, () => [S.locName, S.locations.map(l => l.name)]), ["Sydney", ["Sydney", "Dark site 2"]]);
   await page.reload(); await page.waitForFunction(() => typeof run === "function");

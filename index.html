@@ -168,7 +168,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.6</small></h1>
+  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.7</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <a id="donate" class="donate" href="#" target="_blank" rel="noopener" hidden>♥ Donate</a>
@@ -244,16 +244,16 @@ html.phone #settingsView .grid button{min-height:36px}
 <h1>Settings</h1>
 <div class="grid">
   <fieldset><legend>Location</legend>
-    <p id="locFirst" hidden style="margin:0 0 8px;padding:8px;border:1px solid #f0b429;border-radius:6px">Stand at your imaging site and tap <b>Use my location</b>, or type its coordinates below. Then tap <b>Save as new location…</b> to keep it with a name.</p>
+    <p id="locFirst" hidden style="margin:0 0 8px;padding:8px;border:1px solid #f0b429;border-radius:6px">Stand at your imaging site and tap <b>Use my location</b>, or type its coordinates below. Then type a <b>Name</b> for it to keep it with a name.</p>
     <div class="bar" style="margin:4px 0 8px"><button id="locHere2" class="primary">Use my location</button> <span class="muted" id="locNow"></span></div>
     <label>Location<select id="locEdit" style="max-width:62%"></select></label>
-    <label id="locNameRow">Name<input type="text" id="locNameV" style="width:170px" maxlength="60"></label>
+    <label id="locNameRow">Name<input type="text" id="locNameV" style="width:170px" maxlength="60" placeholder="Type a name to save it" enterkeyhint="done"></label>
     <label>Latitude (°)<span><input type="text" inputmode="decimal" id="latV" style="width:90px" placeholder="33.87"> <select id="latH"><option value="S">S</option><option value="N">N</option></select></span></label>
     <label>Longitude (°)<span><input type="text" inputmode="decimal" id="lonV" style="width:90px" placeholder="151.21"> <select id="lonH"><option value="E">E</option><option value="W">W</option></select></span></label>
     <p id="locErr" class="muted" hidden style="color:#ff6b6b;margin:2px 0 6px"></p>
     <label>Time zone<input type="text" data-k="tz" style="width:170px"></label>
     <label title="Sky brightness in mag/arcsec² at the zenith on a moonless night. Calibrate it from a real sub below.">Sky SQM (moonless)<input type="number" step="0.05" data-k="sqm" style="width:64px"></label>
-    <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin:8px 0 4px"><button id="locSave">Save as new location…</button><button id="locDel">Delete this location</button></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin:8px 0 4px"><button id="locDel">Delete this location</button></div>
     <p class="muted" id="locHint" style="font-size:12px;margin:4px 0 0"></p>
     <p class="muted" style="font-size:12px;margin:6px 0 0"><b>Privacy:</b> locations and all settings are kept in this browser on this device only. The app has no server and never sends them to its website. The cloud forecast asks Open-Meteo for your coordinates rounded to about 1 km; nothing else leaves the device.</p>
     <div style="margin-top:8px"><button id="exportS">Export settings</button> <button id="importS">Import settings</button><input type="file" id="importFile" accept=".json,application/json" hidden></div>
@@ -1244,21 +1244,21 @@ function buildLocations(){const sel=$("#locSel");
   const i=S.locations.findIndex(l=>l.name===S.locName);sel.value=i>=0?i:-1;
   const ed=$("#locEdit"),l=curLoc();
   ed.innerHTML=S.locations.map((x,k)=>`<option value="${k}">${escH(x.name)}</option>`).join("")+(l?"":`<option value="-1">${hasLoc()?"Not saved yet":"No location set"}</option>`)+`<option value="new">+ New location</option>`;
-  ed.value=i>=0?i:-1;$("#locNameRow").hidden=!l;$("#locNameV").value=l?l.name:"";$("#locDel").hidden=!l;
-  $("#locHint").textContent=l?`Changes here are saved to ${l.name} straight away.`:"Not saved: tap Save as new location… to keep it.";}
+  ed.value=i>=0?i:-1;$("#locNameRow").hidden=!l&&!hasLoc();$("#locNameV").value=l?l.name:"";$("#locDel").hidden=!l;
+  $("#locHint").textContent=l?`Changes here are saved to ${l.name} straight away.`:"Not saved yet: type a name above to keep it.";}
 const curLoc=()=>S.locations.find(l=>l.name===S.locName)||null;
 function useLoc(l){LOC_KEYS.forEach(k=>S[k]=JSON.parse(JSON.stringify(l[k])));S.locName=l.name;save();buildSettings();buildLocations();$("#date").value=todayStr();run();}
 $("#locSel").onchange=()=>{const l=S.locations[+$("#locSel").value];if(l)useLoc(l);};
 $("#locEdit").onchange=()=>{const v=$("#locEdit").value;
-  if(v==="new"){S.locName="New location";save();buildLocations();fillLatLon();$("#latV").focus();$("#latV").select();return;}
+  if(v==="new"){S.locName="New location";save();buildLocations();fillLatLon();$("#locNameV").focus();return;}
   const l=S.locations[+v];if(l)useLoc(l);};
-$("#locNameV").onchange=()=>{const l=curLoc(),n=$("#locNameV").value.trim();if(!l)return;
-  if(!n||S.locations.some(x=>x!==l&&x.name===n)){alert(n?`There is already a location called "${n}".`:"A location needs a name.");$("#locNameV").value=l.name;return;}
-  l.name=n;S.locName=n;save();buildLocations();fillLatLon();};
-$("#locSave").onclick=()=>{if(!hasLoc()){alert("Set a location first: Use my location, or type the latitude and longitude.");return;}
-  const cur=curLoc(),name=(prompt("Name for the new location:",cur?"":(["Custom","My location","New location"].includes(S.locName)?"":S.locName||""))||"").trim();if(!name)return;
-  if(S.locations.some(x=>x.name===name)){alert(`There is already a location called "${name}". Pick it from the list to change it.`);return;}
-  const l={name};LOC_KEYS.forEach(k=>l[k]=JSON.parse(JSON.stringify(S[k])));S.locations.push(l);S.locName=name;save();buildLocations();fillLatLon();};
+// the Name box names a location: renames a saved one, or saves the unsaved one under that name (no pop-up)
+$("#locNameV").onchange=()=>{const l=curLoc(),n=$("#locNameV").value.trim();
+  if(S.locations.some(x=>x!==l&&x.name===n)){alert(`There is already a location called "${n}".`);$("#locNameV").value=l?l.name:"";return;}
+  if(l){if(!n){alert("A location needs a name.");$("#locNameV").value=l.name;return;}l.name=n;S.locName=n;}
+  else{if(!n||!hasLoc())return;const x={name:n};LOC_KEYS.forEach(k=>x[k]=JSON.parse(JSON.stringify(S[k])));S.locations.push(x);S.locName=n;}
+  save();buildLocations();fillLatLon();};
+$("#locNameV").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();e.target.blur();}};
 $("#locDel").onclick=()=>{const l=curLoc();if(!l)return;
   if(!confirm(`Delete the saved location "${l.name}"?`))return;
   S.locations=S.locations.filter(x=>x!==l);const n=S.locations[0];
