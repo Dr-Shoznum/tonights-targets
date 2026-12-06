@@ -119,7 +119,7 @@ html[data-red] .badge{background:#3a0000;color:var(--good)}
 .cloudRow{margin-top:8px}.cloudBar i.cc,.ccKey i.cc{opacity:1}.cc.mDown{background:#4a5059}.cc.mUp{background:#f2f4f7}html[data-red] .cc.mDown{background:#2a0000}html[data-red] .cc.mUp{background:var(--moon)}.cc.good{background:#2ea043}.cc.warn{background:#d29922}.cc.bad{background:#da3633}
 .ccKey{white-space:nowrap;font-size:11px;color:var(--muted);margin-left:6px}.ccKey i.cc{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 3px 0 6px;vertical-align:-1px}
 html[data-red] .cc.good{background:#ff3030}html[data-red] .cc.warn{background:#8c1a1a}html[data-red] .cc.bad{background:#3d0808}
-.barLbl{margin-top:6px;display:flex;align-items:center;gap:6px}.barLbl .moonIcon{width:16px;height:16px}.cloudBar.moonBar{background:#4a5059}.moonBar b{position:absolute;top:0;bottom:0;background:#f2f4f7;border-radius:4px}html[data-red] .cloudBar.moonBar{background:#2a0000}html[data-red] .moonBar b{background:var(--moon)}.cloudBar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line);margin-top:4px}.cloudBar i{display:block;height:8px}.cloudBar{position:relative}#trouble details{margin:6px 0}#trouble summary{cursor:pointer;font-weight:600}#trouble p,#trouble li{font-size:13px;margin:4px 0}#trouble ul{padding-left:18px;margin:4px 0}
+.barLbl{margin-top:6px;display:flex;align-items:center;gap:6px}.barLbl .moonIcon{width:16px;height:16px}.cloudBar.moonBar{background:#4a5059}.moonBar b{position:absolute;top:0;bottom:0;background:#f2f4f7;border-radius:4px}html[data-red] .cloudBar.moonBar{background:#2a0000}html[data-red] .moonBar b{background:var(--moon)}.cloudBar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line);margin-top:4px}.cloudBar i{display:block;height:8px}.cloudBar{position:relative}#howTo summary{display:none}#howTo{border:1px solid var(--line);border-radius:8px;padding:2px 10px 6px}#howTo:not([open]){display:none}#trouble details{margin:6px 0}#trouble summary{cursor:pointer;font-weight:600}#trouble p,#trouble li{font-size:13px;margin:4px 0}#trouble ul{padding-left:18px;margin:4px 0}
 .cloudScale .cs2{transform:none;color:var(--text)}.nowMk{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #000;z-index:1}.cloudScale .csNow{color:var(--text);font-weight:700}html[data-red] .nowMk{background:#000;box-shadow:none;width:3px;margin-left:-1.5px}html[data-red] .cloudScale .csNow{color:var(--text)}.cloudScale .cs2::before{left:0}
 .cloudScale{position:relative;height:30px;font-size:11px;color:var(--muted);margin-top:1px}
 .cloudScale span{position:absolute;top:4px;transform:translateX(-50%);white-space:nowrap;line-height:1.2}
@@ -186,7 +186,7 @@ html.phone #settingsView .grid button{min-height:36px}
     <option value="">All types</option><option value="neb">Nebulae (emission, reflection, dark, SNR)</option><option value="pn">Planetary nebulae</option><option value="gx">Galaxies</option><option value="cl">Star clusters</option><option value="field">Wide fields / star clouds</option>
   </select>
   <label style="margin:0" title="The filter you're imaging through tonight. Sub lengths scale with how much sky it lets through. Set your own factor in Settings → Filter.">Filter <select id="qFilter" style="max-width:220px"></select></label>
-  <label style="margin:0" title="How much of the frame width a target must fill to be listed (and to count as a good fit for a train). 15% keeps targets big enough to crop to a good image; raise it for frame-filling targets only. Set 0 to show everything.">Smallest target <input type="number" id="fSmall" min="0" max="90" step="5" style="width:60px"> % of frame</label>
+  <label style="margin:0" title="How much of the frame width a target must fill to be listed (and to count as a good fit for a train). 15% keeps targets big enough to crop to a good image; raise it for frame-filling targets only. Set 0 to show everything.">Smallest target <input type="number" id="fSmall" min="0" max="90" step="5" style="width:60px"> <span style="white-space:nowrap">% of frame <button id="howToBtn" type="button" title="How to read this list" aria-expanded="false" style="padding:2px 9px">ⓘ</button></span></label>
 </div>
 
 <div id="chartBox">
@@ -210,8 +210,10 @@ html.phone #settingsView .grid button{min-height:36px}
   </div>
 </div>
 
-<p class="legend muted tableOnly" style="margin:6px 0">Beside each target: the <b>best of your scope + camera pairings</b>, the one that frames it largest while it still fits whole. Sub is the exposure for that pairing, ×count how many fit in the time it is up, allowing the gap between subs set in Settings (east h, or total h when past-meridian targets are included). Transit is when the target crosses the meridian, which is when an equatorial mount flips.</p>
-<p class="legend muted cardsOnly" style="margin:6px 0"><span class="badge">scope</span> your best scope and camera (frames it largest while it fits) · <span style="display:inline-block;width:22px;height:4px;background:var(--accent);border-radius:2px;vertical-align:middle"></span> when it's up in the east, across tonight's dark <span id="darkSpan"></span>. Subs: how many fit in the time it is up. Flip: when it crosses the meridian. Tap a target to see its framing.</p>
+<details id="howTo" class="muted" style="margin:6px 0"><summary>How to read this list</summary>
+<p class="legend muted tableOnly" style="margin:4px 0 0">Beside each target: the <b>best of your scope + camera pairings</b>, the one that frames it largest while it still fits whole. Sub is the exposure for that pairing, ×count how many fit in the time it is up, allowing the gap between subs set in Settings (east h, or total h when past-meridian targets are included). Transit is when the target crosses the meridian, which is when an equatorial mount flips.</p>
+<p class="legend muted cardsOnly" style="margin:4px 0 0"><span class="badge">scope</span> your best scope and camera (frames it largest while it fits) · <span style="display:inline-block;width:22px;height:4px;background:var(--accent);border-radius:2px;vertical-align:middle"></span> when it's up in the east, across tonight's dark <span id="darkSpan"></span>. Subs: how many fit in the time it is up. Flip: when it crosses the meridian. Tap a target to see its framing.</p>
+</details>
 <div id="cards"></div>
 <div class="tablewrap"><table>
 <thead><tr id="head"></tr></thead>
@@ -1107,6 +1109,7 @@ function gpsHelp(html){$("#gpsMsg").innerHTML=html;$("#gpsBox").hidden=false;}
 $("#gpsOk").onclick=()=>{$("#gpsBox").hidden=true;};
 $("#gpsManual").onclick=()=>{$("#gpsBox").hidden=true;location.hash="settings";setTimeout(()=>{if(curLoc()){S.locName="New location";save();buildLocations();}const v=$("#latV");v.scrollIntoView({block:"center"});v.focus();},50);};
 $("#chartClose").onclick=closeChart;
+$("#howToBtn").onclick=()=>{const d=$("#howTo");d.open=!d.open;$("#howToBtn").setAttribute("aria-expanded",d.open);};
 $("#reset").onclick=()=>{if(!confirm("Reset everything to the defaults?\n\nThis deletes, on this device:\n• your location and all saved locations\n• your cameras, imaging trains and horizon\n• your sky (SQM) calibration and filters\n\nThe app will then ask for your location again (GPS or enter manually). This can't be undone."))return;
   S=JSON.parse(JSON.stringify(DEFAULTS));S.cameras=JSON.parse(JSON.stringify(CAMERA_PRESETS));S.camName=CAMERA_PRESETS[0].name;S.addedCanon50=true;S.presetsV=2;S.myCams=[CAMERA_PRESETS[0].name];
   $("#fSmall").value=15;$("#fMag").value=14;$("#fEast").value=1;fWest.checked=true;

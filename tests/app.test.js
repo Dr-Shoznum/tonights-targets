@@ -426,6 +426,22 @@ test("My cameras: every camera looks the same (no dot, no highlight); tapping on
   await ctx.close();
 });
 
+test("The list explanation opens from an ⓘ button beside '% of frame'", async () => {
+  const { page, ctx } = await open({ settings: { ...SYD } });
+  const st = () => ev(page, () => { const d = document.querySelector("#howTo"), b = document.querySelector("#howToBtn");
+    return { open: d.open, shown: d.getBoundingClientRect().height > 0, nextToFrame: b.previousElementSibling && /% of frame/.test(b.previousElementSibling.textContent) || /% of frame/.test(b.parentElement.textContent),
+      text: d.textContent, legendsOutside: [...document.querySelectorAll(".legend")].filter(l => !d.contains(l)).length }; });
+  const a = await st();
+  assert.equal(a.open, false); assert.equal(a.shown, false, "hidden until asked");
+  assert.ok(a.nextToFrame, "button sits by '% of frame'");
+  assert.match(a.text, /frames it largest/); assert.equal(a.legendsOutside, 0);
+  await page.click("#howToBtn");
+  const b = await st(); assert.equal(b.open, true); assert.equal(b.shown, true);
+  await page.click("#howToBtn");
+  assert.equal((await st()).shown, false);
+  await ctx.close();
+});
+
 test("Settings has a Troubleshooting section with the Firefox keep-data steps", async () => {
   const { page, ctx, errors } = await open({});
   const t = await ev(page, () => { const f = document.querySelector("#trouble"); return f && { legend: f.querySelector("legend").textContent, n: f.querySelectorAll("details").length, text: f.textContent.replace(/\s+/g, " ") }; });
