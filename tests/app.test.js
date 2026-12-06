@@ -1002,7 +1002,7 @@ for (const width of [393, 340]) test(`Phone ${width} px: the filter bar's contro
 
 test("Phone: the type buttons fill the width, three to a row, equal widths", async () => {
   const { page, ctx } = await open({ viewport: { width: 393, height: 851 } });
-  const c = await ev(page, () => ({ card: document.querySelector("#locHere").getBoundingClientRect().right, left: document.querySelector("#red").getBoundingClientRect().left,
+  const c = await ev(page, () => ({ card: document.querySelector("#today").getBoundingClientRect().right, left: document.querySelector("#red").getBoundingClientRect().left,
     b: [...document.querySelectorAll(".chips button")].map(e => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, w: r.width }; }) }));
   await ctx.close();
   assert.equal(c.b.length, 6);
@@ -1016,14 +1016,16 @@ test("Phone: the type buttons fill the width, three to a row, equal widths", asy
 test("Phone: title and version on the top line; Night, Donate and Settings below, equal widths", async () => {
   const { page, ctx } = await open({ viewport: { width: 393, height: 851 } });
   await ev(page, () => { document.querySelector("#donate").hidden = false; });
-  const b = await ev(page, () => Object.fromEntries(["#appTitle", "#appVer", "#red", "#donate", "#openSettings", "#today", "#locHere"].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [s, { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width }]; })));
+  const b = await ev(page, () => Object.fromEntries(["#appTitle", "#appVer", "#red", "#donate", "#openSettings", "#today", "#locSel"].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [s, { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width }]; })));
+  const noBtn = !(await page.$("#locHere"));
   await ctx.close();
   const btn = ["#red", "#donate", "#openSettings"].map(s => b[s]);
   for (const x of btn) { assert.ok(x.t >= b["#appTitle"].b - 1, "buttons below the title"); assert.ok(Math.abs(x.w - btn[0].w) <= 1, "equal widths"); assert.ok(Math.abs(x.t - btn[0].t) <= 1, "one row"); }
   assert.ok(Math.abs(b["#appVer"].r - b["#openSettings"].r) <= 1, "version at the right edge");
   assert.ok(Math.abs(btn[0].l - b["#appTitle"].l) <= 1, "row starts at the left edge");
-  assert.ok(Math.abs(b["#today"].l - b["#locHere"].l) <= 1 && Math.abs(b["#today"].r - b["#locHere"].r) <= 1, "Tonight sits under Location");
-  for (const x of btn) assert.ok(Math.abs(x.b - x.t - (b["#locHere"].b - b["#locHere"].t)) <= 1, "Night / Donate / Settings as tall as the other buttons");
+  assert.ok(noBtn, "no Location button on the main page (Use my location is in Settings)");
+  assert.ok(Math.abs(b["#locSel"].l - btn[0].l) <= 1 && Math.abs(b["#locSel"].r - b["#today"].r) <= 1, "the location list spans the row");
+  for (const x of btn) assert.ok(Math.abs(x.b - x.t - (b["#today"].b - b["#today"].t)) <= 1, "Night / Donate / Settings as tall as the other buttons");
 });
 
 // ---------------------------------------------------------------- golden results
