@@ -469,6 +469,27 @@ test("Smart telescopes: each pairs only with its own built-in main camera", asyn
   await ctx.close();
 });
 
+test("'Smart telescope only' tick box: hidden without one, ranks only smart telescopes when ticked", async () => {
+  const { page, ctx, errors } = await open({ date: "2026-12-06", settings: { ...SYD } });
+  await page.waitForFunction(() => results && results.length);
+  const vis = () => ev(page, () => document.querySelector("#smartOnlyL").getBoundingClientRect().width > 0);
+  assert.equal(await vis(), false, "hidden with no smart telescope");
+  await ev(page, () => { S.trains.push({ name: "DWARF mini", fl: 150, ap: 30, smart: "DWARF mini" }); save(); run(); });
+  assert.equal(await vis(), true);
+  const badges = () => ev(page, () => [...document.querySelectorAll("#cards .badge.combo, #rows .badge.combo")].map(b => b.firstChild.textContent));
+  const off = await badges();
+  await page.check("#smartOnly");
+  const on = await ev(page, () => ({ tr: TR.map(t => t.cam), saved: S.smartOnly }));
+  assert.deepEqual(on.tr, ["Built-in Sony IMX662"]); assert.equal(on.saved, true);
+  const b = await badges();
+  assert.ok(b.length > 0, "targets listed for the mini");
+  assert.ok(b.every(x => x === "DWARF mini"), "every target on the mini");
+  await page.uncheck("#smartOnly");
+  assert.deepEqual(await badges(), off, "unticked: back to the normal ranking");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test("Settings has a Troubleshooting section with the Firefox keep-data steps", async () => {
   const { page, ctx, errors } = await open({});
   const t = await ev(page, () => { const f = document.querySelector("#trouble"); return f && { legend: f.querySelector("legend").textContent, n: f.querySelectorAll("details").length, text: f.textContent.replace(/\s+/g, " ") }; });

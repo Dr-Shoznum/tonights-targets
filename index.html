@@ -119,7 +119,7 @@ html[data-red] .badge{background:#3a0000;color:var(--good)}
 .cloudRow{margin-top:8px}.cloudBar i.cc,.ccKey i.cc{opacity:1}.cc.mDown{background:#4a5059}.cc.mUp{background:#f2f4f7}html[data-red] .cc.mDown{background:#2a0000}html[data-red] .cc.mUp{background:var(--moon)}.cc.good{background:#2ea043}.cc.warn{background:#d29922}.cc.bad{background:#da3633}
 .ccKey{white-space:nowrap;font-size:11px;color:var(--muted);margin-left:6px}.ccKey i.cc{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 3px 0 6px;vertical-align:-1px}
 html[data-red] .cc.good{background:#ff3030}html[data-red] .cc.warn{background:#8c1a1a}html[data-red] .cc.bad{background:#3d0808}
-.barLbl{margin-top:6px;display:flex;align-items:center;gap:6px}.barLbl .moonIcon{width:16px;height:16px}.cloudBar.moonBar{background:#4a5059}.moonBar b{position:absolute;top:0;bottom:0;background:#f2f4f7;border-radius:4px}html[data-red] .cloudBar.moonBar{background:#2a0000}html[data-red] .moonBar b{background:var(--moon)}.cloudBar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line);margin-top:4px}.cloudBar i{display:block;height:8px}.cloudBar{position:relative}#howTo summary{display:none}#howTo{border:1px solid var(--line);border-radius:8px;padding:2px 10px 6px}#howTo:not([open]){display:none}#trouble details{margin:6px 0}#trouble summary{cursor:pointer;font-weight:600}#trouble p,#trouble li{font-size:13px;margin:4px 0}#trouble ul{padding-left:18px;margin:4px 0}
+.barLbl{margin-top:6px;display:flex;align-items:center;gap:6px}.barLbl .moonIcon{width:16px;height:16px}.cloudBar.moonBar{background:#4a5059}.moonBar b{position:absolute;top:0;bottom:0;background:#f2f4f7;border-radius:4px}html[data-red] .cloudBar.moonBar{background:#2a0000}html[data-red] .moonBar b{background:var(--moon)}.cloudBar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line);margin-top:4px}.cloudBar i{display:block;height:8px}.cloudBar{position:relative}#smartOnlyL[hidden]{display:none}#howTo summary{display:none}#howTo{border:1px solid var(--line);border-radius:8px;padding:2px 10px 6px}#howTo:not([open]){display:none}#trouble details{margin:6px 0}#trouble summary{cursor:pointer;font-weight:600}#trouble p,#trouble li{font-size:13px;margin:4px 0}#trouble ul{padding-left:18px;margin:4px 0}
 .cloudScale .cs2{transform:none;color:var(--text)}.nowMk{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #000;z-index:1}.cloudScale .csNow{color:var(--text);font-weight:700}html[data-red] .nowMk{background:#000;box-shadow:none;width:3px;margin-left:-1.5px}html[data-red] .cloudScale .csNow{color:var(--text)}.cloudScale .cs2::before{left:0}
 .cloudScale{position:relative;height:30px;font-size:11px;color:var(--muted);margin-top:1px}
 .cloudScale span{position:absolute;top:4px;transform:translateX(-50%);white-space:nowrap;line-height:1.2}
@@ -187,6 +187,7 @@ html.phone #settingsView .grid button{min-height:36px}
   </select>
   <label style="margin:0" title="The filter you're imaging through tonight. Sub lengths scale with how much sky it lets through. Set your own factor in Settings → Filter.">Filter <select id="qFilter" style="max-width:220px"></select></label>
   <label style="margin:0" title="How much of the frame width a target must fill to be listed (and to count as a good fit for a train). 15% keeps targets big enough to crop to a good image; raise it for frame-filling targets only. Set 0 to show everything.">Smallest target <input type="number" id="fSmall" min="0" max="90" step="5" style="width:60px"> <span style="white-space:nowrap">% of frame <button id="howToBtn" type="button" title="How to read this list" aria-expanded="false" style="padding:2px 9px">ⓘ</button></span></label>
+  <label id="smartOnlyL" class="chk" style="margin:0" hidden title="Rank tonight's targets on your smart telescopes only (they rarely win against a longer scope)."><input type="checkbox" id="smartOnly" style="width:18px;height:18px;margin:0"> Smart telescope only</label>
 </div>
 
 <div id="chartBox">
@@ -575,6 +576,9 @@ function ownedCams(){const known=new Set([...(S.cameras||[]).map(c=>c.name),S.ca
 let TR=[];
 function rigs(){const cams=ownedCams();return S.trains.flatMap((t,si)=>{const m=smartOf(t);
   return m?[{name:t.name,fl:m.fl,ap:m.ap,cam:m.cam,scope:si}]:cams.map(c=>({name:t.name,fl:t.fl,ap:t.ap,cam:c,scope:si}));});}
+// "Smart telescope only" ticked: rank targets on the user's smart telescopes alone
+const hasSmart=()=>S.trains.some(t=>smartOf(t));
+function activeRigs(){const all=rigs();return S.smartOnly&&hasSmart()?all.filter(t=>SMART_CAMS[t.cam]):all;}
 const multiCam=()=>ownedCams().length>1;
 const camShort=n=>SMART_CAMS[n]?"built-in camera":String(n||"camera").replace(/^ZWO\s+/,"").replace(/\s*[\/(].*$/,"").trim();
 // how a train is named in lists: focal length, plus the camera once more than one camera is in use
@@ -762,7 +766,7 @@ function moonSVG(k,waxing,south){const r=11,rx=(r*Math.abs(1-2*k)).toFixed(2),fl
   const sw=k<0.5?0:1;
   return `<svg class="moonIcon" viewBox="-12 -12 24 24" width="30" height="30" aria-hidden="true"><circle r="${r}" fill="#2a2e35" stroke="#555b66" stroke-width="0.6"/>`+
     (k<0.01?"":`<path${flip} d="M0,-${r} A${r},${r} 0 0 1 0,${r} A${rx},${r} 0 0 ${sw} 0,-${r}Z" fill="#e9e4d4"/>`)+`</svg>`;}
-function run(){TR=rigs();{const n=$("#filterNote");if(n)n.textContent=filterF()!==1?` through your filter (${!S.filter||S.filter==="Other"?"own factor":S.filter.toLowerCase()}, ×${filterF()} sky)`:"";}document.documentElement.classList.toggle("noloc",!hasLoc());if(!hasLoc()){N=null;results=[];return;}
+function run(){TR=activeRigs();$("#smartOnlyL").hidden=!hasSmart();{const n=$("#filterNote");if(n)n.textContent=filterF()!==1?` through your filter (${!S.filter||S.filter==="Other"?"own factor":S.filter.toLowerCase()}, ×${filterF()} sky)`:"";}document.documentElement.classList.toggle("noloc",!hasLoc());if(!hasLoc()){N=null;results=[];return;}
   N=computeNight($("#date").value);
   $("#locLabel").textContent=`${Math.abs(S.lat)}°${S.lat<0?"S":"N"} ${Math.abs(S.lon)}°${S.lon<0?"W":"E"}`;
   const dark=N.ds>=0?(N.ss>=0&&N.ss<N.ds?`Sunset <b>${fmtTime(N.t[N.ss])}</b> · `:"")+`Dark <b>${fmtTime(N.t[N.ds])} – ${fmtTime(N.t[N.de])}</b> (${((N.de-N.ds)*STEP/60).toFixed(1)} h)`:"<b class=bad>No astronomical darkness tonight</b>";
@@ -1148,8 +1152,9 @@ $("#prev").onclick=()=>shiftDate(-1);$("#next").onclick=()=>shiftDate(1);
 $("#today").onclick=()=>{$("#date").value=todayStr();run();};
 $("#date").onchange=run;
 $("#fType").value="";$("#q").value="";["#q","#fType","#fEast","#fMag"].forEach(s=>$(s).oninput=render);$("#fSmall").value=S.minFill??15;$("#fMag").value=S.magMax??14;$("#fMag").addEventListener("input",()=>{S.magMax=$("#fMag").value;save();});$("#fSmall").oninput=()=>{S.minFill=parseFloat($("#fSmall").value)||0;save();render();};
+$("#smartOnly").checked=!!S.smartOnly;$("#smartOnly").onchange=e=>{S.smartOnly=e.target.checked;save();run();};
 fWest.checked=S.incWest!==false;$("#fEast").value=S.eastMin??1;
-fWest.onchange=()=>{S.incWest=fWest.checked;save();if(N){TR=rigs();results=CAT.map(analyse);render();}};
+fWest.onchange=()=>{S.incWest=fWest.checked;save();if(N){TR=activeRigs();results=CAT.map(analyse);render();}};
 $("#fEast").addEventListener("input",()=>{const v=parseFloat($("#fEast").value);if(isFinite(v)){S.eastMin=v;save();}});
 $("#red").onclick=()=>{const h=document.documentElement;if(h.hasAttribute("data-red"))h.removeAttribute("data-red");else h.setAttribute("data-red","");
   try{localStorage.setItem(STORE+".red",h.hasAttribute("data-red")?"1":"");}catch(e){}if(selected)drawChart(selected);};
