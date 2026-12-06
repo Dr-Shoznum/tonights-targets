@@ -490,6 +490,22 @@ test("'Smart telescope only' tick box: hidden without one, ranks only smart tele
   await ctx.close();
 });
 
+test("Smart telescopes: sub length never longer than the unit allows", async () => {
+  const { page, ctx } = await open({ date: "2026-12-06", settings: { ...SYD, maxSub: 600, minSub: 5 } });
+  const r = await ev(page, () => {
+    const lim = Object.fromEntries(SMART.map(m => [m.name, m.maxExp]));
+    S.trains = SMART.map(m => ({ name: m.name, fl: m.fl, ap: m.ap, smart: m.name }));
+    S.swamp = 1e6; // a huge swamp factor wants very long subs
+    const long = rigs().map(t => [t.name, subFor(t, 21)]);
+    S.minSub = 600; const floor = rigs().map(t => [t.name, subFor(t, 21)]);
+    return { lim, long, floor };
+  });
+  assert.deepEqual(r.lim, { "DWARF mini": 180, "DWARF Draco": 300, "Seestar S30": 60, "Seestar S30 Pro": 60, "Seestar S50": 60, "Seestar S50 Pro": 60 });
+  for (const [n, sub] of r.long) assert.equal(sub, r.lim[n], `${n} capped at ${r.lim[n]} s`);
+  for (const [n, sub] of r.floor) assert.equal(sub, r.lim[n], `${n}: a minimum sub above the limit still gives the limit`);
+  await ctx.close();
+});
+
 test("Settings has a Troubleshooting section with the Firefox keep-data steps", async () => {
   const { page, ctx, errors } = await open({});
   const t = await ev(page, () => { const f = document.querySelector("#trouble"); return f && { legend: f.querySelector("legend").textContent, n: f.querySelectorAll("details").length, text: f.textContent.replace(/\s+/g, " ") }; });

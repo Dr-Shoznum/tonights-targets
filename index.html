@@ -556,6 +556,7 @@ function camOf(t){if(t.cam&&SMART_CAMS[t.cam])return{name:t.cam,...SMART_CAMS[t.
   return(S.cameras||[]).find(c=>c.name===t.cam)||{name:S.camName,sensorW:S.sensorW,sensorH:S.sensorH,px:S.px,rn:S.rn,eadu:S.eadu};}
 // smart telescopes: lens and camera are one unit, so each pairs only with its own built-in main camera
 // (telephoto; the wide-angle camera is not used). Read noise is a typical estimate for the sensor.
+// maxExp: the longest single exposure the unit allows (Seestar 60 s in EQ mode; DWARF mini 180 s; Draco 300 s).
 const SMART_CAMS={
  "Built-in Sony IMX462":{sensorW:5.57,sensorH:3.13,px:2.9,rn:1.0,eadu:0.25,res:"1920×1080"},
  "Built-in Sony IMX662":{sensorW:5.57,sensorH:3.13,px:2.9,rn:1.0,eadu:0.25,res:"1920×1080"},
@@ -563,19 +564,19 @@ const SMART_CAMS={
  "Built-in OmniVision OS08B10":{sensorW:11.14,sensorH:6.26,px:2.9,rn:1.0,eadu:0.25,res:"3840×2160"},
  "Built-in OmniVision OV50Q40 (2×2 binned)":{sensorW:9.81,sensorH:7.35,px:2.394,rn:1.5,eadu:0.25,res:"4096×3072"}};
 const SMART=[
- {name:"DWARF mini",fl:150,ap:30,cam:"Built-in Sony IMX662"},
- {name:"DWARF Draco",fl:340,ap:90,cam:"Built-in OmniVision OV50Q40 (2×2 binned)"},
- {name:"Seestar S30",fl:150,ap:30,cam:"Built-in Sony IMX662"},
- {name:"Seestar S30 Pro",fl:160,ap:30,cam:"Built-in Sony IMX585"},
- {name:"Seestar S50",fl:250,ap:50,cam:"Built-in Sony IMX462"},
- {name:"Seestar S50 Pro",fl:260,ap:50,cam:"Built-in OmniVision OS08B10"}];
+ {name:"DWARF mini",fl:150,ap:30,cam:"Built-in Sony IMX662",maxExp:180},
+ {name:"DWARF Draco",fl:340,ap:90,cam:"Built-in OmniVision OV50Q40 (2×2 binned)",maxExp:300},
+ {name:"Seestar S30",fl:150,ap:30,cam:"Built-in Sony IMX662",maxExp:60},
+ {name:"Seestar S30 Pro",fl:160,ap:30,cam:"Built-in Sony IMX585",maxExp:60},
+ {name:"Seestar S50",fl:250,ap:50,cam:"Built-in Sony IMX462",maxExp:60},
+ {name:"Seestar S50 Pro",fl:260,ap:50,cam:"Built-in OmniVision OS08B10",maxExp:60}];
 const smartOf=t=>t&&t.smart?SMART.find(m=>m.name===t.smart):null;
 // the cameras this user owns (names from the camera list); never empty
 function ownedCams(){const known=new Set([...(S.cameras||[]).map(c=>c.name),S.camName]);const o=(S.myCams||[]).filter(n=>known.has(n));return o.length?o:[S.camName];}
 // every pairing of one of the user's scopes/lenses with one of their cameras is an imaging train ("rig")
 let TR=[];
 function rigs(){const cams=ownedCams();return S.trains.flatMap((t,si)=>{const m=smartOf(t);
-  return m?[{name:t.name,fl:m.fl,ap:m.ap,cam:m.cam,scope:si}]:cams.map(c=>({name:t.name,fl:t.fl,ap:t.ap,cam:c,scope:si}));});}
+  return m?[{name:t.name,fl:m.fl,ap:m.ap,cam:m.cam,scope:si,maxExp:m.maxExp}]:cams.map(c=>({name:t.name,fl:t.fl,ap:t.ap,cam:c,scope:si}));});}
 // "Smart telescope only" ticked: rank targets on the user's smart telescopes alone
 const hasSmart=()=>S.trains.some(t=>smartOf(t));
 function activeRigs(){const all=rigs();return S.smartOnly&&hasSmart()?all.filter(t=>SMART_CAMS[t.cam]):all;}
@@ -603,7 +604,8 @@ const FILTERS=[
 const filterF=()=>{const f=+S.filterF;return f>0&&f<=3?f:1;};
 const NICE=[5,10,15,20,30,45,60,90,120,150,180,240,300,360,420,480,600,900,1200];
 function subFor(t,V){const rn=camOf(t).rn;let s=S.swamp*rn*rn/(skyRate(t,V)*filterF());s=Math.min(Math.max(s,S.minSub),S.maxSub);
-  let best=NICE[0];for(const n of NICE){if(n<=s)best=n;}return Math.max(best,S.minSub);}
+  if(t.maxExp)s=Math.min(s,t.maxExp);
+  let best=NICE[0];for(const n of NICE){if(n<=s)best=n;}best=Math.max(best,S.minSub);return t.maxExp?Math.min(best,t.maxExp):best;}
 
 // ---------- the night ----------
 const STEP=5,NS=289;
@@ -697,7 +699,7 @@ function buildSettings(){fillLatLon();document.querySelectorAll("[data-k]").forE
     d.className="trainRow";const m=smartOf(t);
     if(m){const c=camOf({cam:m.cam}),rg={fl:m.fl,ap:m.ap,cam:m.cam},f=fov(rg);
       d.innerHTML=`<div class="trTop"><input type="text" class="trName" value="${escH(t.name)}"> <button title="Remove this smart telescope">✕</button></div>
-      <div class="muted" style="font-size:12px">Smart telescope: ${m.fl} mm, ${m.ap} mm aperture, f/${(m.fl/m.ap).toFixed(1)}. Uses only its own main camera (${escH(m.cam.replace(/^Built-in /,""))}, ${c.res}, ${c.sensorW}×${c.sensorH} mm, ${c.px} µm): ${pixScale(rg).toFixed(2)}″/px · ${f.w.toFixed(2)}° × ${f.h.toFixed(2)}°</div>`;
+      <div class="muted" style="font-size:12px">Smart telescope: ${m.fl} mm, ${m.ap} mm aperture, f/${(m.fl/m.ap).toFixed(1)}. Uses only its own main camera (${escH(m.cam.replace(/^Built-in /,""))}, ${c.res}, ${c.sensorW}×${c.sensorH} mm, ${c.px} µm): ${pixScale(rg).toFixed(2)}″/px · ${f.w.toFixed(2)}° × ${f.h.toFixed(2)}°. Longest sub it allows: ${m.maxExp} s.</div>`;
       const nm=d.querySelector("input");nm.onchange=()=>{t.name=nm.value.trim()||m.name;save();buildFilters();run();};
       d.querySelector("button").onclick=()=>{if(S.trains.length<2||!confirm(`Remove ${t.name}?`))return;S.trains.splice(i,1);save();buildSettings();run();};
       $("#trainInputs").appendChild(d);return;}
