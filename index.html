@@ -116,7 +116,7 @@ html[data-red] .badge{background:#3a0000;color:var(--good)}
 .tc2{color:var(--muted);font-size:12.5px;margin-top:2px}
 .tbar{position:relative;height:4px;background:var(--line);border-radius:2px;margin-top:7px}
 .tbar i{position:absolute;top:0;height:4px;background:var(--accent);border-radius:2px}
-.cloudRow{margin-top:8px}.cloudBar i.cc,.ccKey i.cc{opacity:1}.cc.good{background:#2ea043}.cc.warn{background:#d29922}.cc.bad{background:#da3633}
+.cloudRow{margin-top:8px}.cloudBar i.cc,.ccKey i.cc{opacity:1}.cc.mDown{background:#4a5059}.cc.mUp{background:#f2f4f7}html[data-red] .cc.mDown{background:#2a0000}html[data-red] .cc.mUp{background:var(--moon)}.cc.good{background:#2ea043}.cc.warn{background:#d29922}.cc.bad{background:#da3633}
 .ccKey{white-space:nowrap;font-size:11px;color:var(--muted);margin-left:6px}.ccKey i.cc{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 3px 0 6px;vertical-align:-1px}
 html[data-red] .cc.good{background:#ff3030}html[data-red] .cc.warn{background:#8c1a1a}html[data-red] .cc.bad{background:#3d0808}
 .barLbl{margin-top:6px;display:flex;align-items:center;gap:6px}.barLbl .moonIcon{width:16px;height:16px}.cloudBar.moonBar{background:#4a5059}.moonBar b{position:absolute;top:0;bottom:0;background:#f2f4f7;border-radius:4px}html[data-red] .cloudBar.moonBar{background:#2a0000}html[data-red] .moonBar b{background:var(--moon)}.cloudBar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line);margin-top:4px}.cloudBar i{display:block;height:8px}.cloudBar{position:relative}
@@ -766,7 +766,7 @@ function renderClouds(){const el=$("#clouds");if(!el||!N)return;
   // the Moon: grey while it's down, white while it's up
   const ups=[];let st=-1;for(let i=i0;i<=N.de+1;i++){const up=i<=N.de&&N.mAlt[i]>0;if(up&&st<0)st=i;if(!up&&st>=0){ups.push([st,Math.min(i,N.de)]);st=-1;}}
   const moonBar=`<div class="cloudBar moonBar">${nowMark(tS,tE)}${ups.map(([a,b])=>`<b title="Moon up ${fmtTime(N.t[a])}–${fmtTime(N.t[b])}" style="left:${((N.t[a]-tS)/len*100).toFixed(2)}%;width:${Math.max(0.6,(N.t[b]-N.t[a])/len*100).toFixed(2)}%"></b>`).join("")}</div>`;
-  const tail=`${moonLbl}${moonBar}${cloudScale(i0)}`;
+  const tail=`${moonLbl.replace(/<\/div>$/,`<span class="ccKey"><i class="cc mDown"></i>down <i class="cc mUp"></i>up</span></div>`)}${moonBar}${cloudScale(i0)}`;
   const msg=t=>{el.innerHTML=`<div class="cloudRow"><span class="muted">☁ ${t}</span>${tail}</div>`;fitCloudScale();};
   if(CL.key!==cloudKey()||Date.now()-CL.at>(CL.err?2:30)*60000){if(!CL.busy){msg("Loading cloud forecast…");loadClouds();}return;}
   if(CL.err){msg(CL.err);return;}
