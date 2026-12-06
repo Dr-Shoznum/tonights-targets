@@ -117,7 +117,7 @@ html[data-red] .badge{background:#3a0000;color:var(--good)}
 .tbar{position:relative;height:4px;background:var(--line);border-radius:2px;margin-top:7px}
 .tbar i{position:absolute;top:0;height:4px;background:var(--accent);border-radius:2px}
 .cloudRow{margin-top:8px}.barLbl{margin-top:6px;display:flex;align-items:center;gap:6px}.barLbl .moonIcon{width:16px;height:16px}.cloudBar.moonBar{background:#4a5059}.moonBar b{position:absolute;top:0;bottom:0;background:#f2f4f7;border-radius:4px}html[data-red] .cloudBar.moonBar{background:#2a0000}html[data-red] .moonBar b{background:var(--moon)}.cloudBar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line);margin-top:4px}.cloudBar i{display:block;height:8px}.cloudBar{position:relative}
-.cloudScale .cs2{transform:none;color:var(--text)}.nowMk{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#ff5a5a;z-index:1}.cloudScale .csNow{color:#ff5a5a;font-weight:600}.cloudScale .cs2::before{left:0}
+.cloudScale .cs2{transform:none;color:var(--text)}.nowMk{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#ff5a5a;z-index:1}.cloudScale .csNow{color:#ff5a5a;font-weight:600}html[data-red] .nowMk{background:#000;width:3px;margin-left:-1.5px}html[data-red] .cloudScale .csNow{color:var(--text)}.cloudScale .cs2::before{left:0}
 .cloudScale{position:relative;height:30px;font-size:11px;color:var(--muted);margin-top:1px}
 .cloudScale span{position:absolute;top:4px;transform:translateX(-50%);white-space:nowrap;line-height:1.2}
 .cloudScale span::before{content:"";position:absolute;left:50%;top:-4px;height:4px;border-left:1px solid var(--muted)}
@@ -155,7 +155,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <div id="topLine">
   <h1 id="appTitle">Tonight's Targets <small class="byline">by Petar Milevski © 2026</small></h1>
   <span class="muted" id="locLabel" hidden></span>
-  <button id="red" title="Red light for night vision">Red<span class="long"> mode</span></button>
+  <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <a id="donate" class="donate" href="#" target="_blank" rel="noopener" hidden>♥ Donate</a>
   <button id="openSettings" class="icon" title="Settings" aria-label="Settings">⚙</button>
 </div>
