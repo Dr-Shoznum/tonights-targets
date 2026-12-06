@@ -442,6 +442,33 @@ test("The list explanation opens from an ⓘ button beside '% of frame'", async 
   await ctx.close();
 });
 
+test("Smart telescopes: each pairs only with its own built-in main camera", async () => {
+  const { page, ctx, errors } = await open({ settings: { ...SYD } });
+  const tbl = await ev(page, () => SMART.map(m => [m.name, m.fl, m.ap, !!SMART_CAMS[m.cam]]));
+  assert.deepEqual(tbl, [["DWARF mini", 150, 30, true], ["DWARF Draco", 340, 90, true], ["Seestar S30", 150, 30, true],
+    ["Seestar S30 Pro", 160, 30, true], ["Seestar S50", 250, 50, true], ["Seestar S50 Pro", 260, 50, true]]);
+  await ev(page, () => { const s = document.querySelector("#trainInputs").closest("section"); s.hidden = false; s.style.display = "block";
+    S.myCams = [S.cameras[0].name, "ZWO ASI533MC Pro"]; buildSettings(); });
+  const before = await ev(page, () => rigs().length);
+  await page.selectOption("#smartAdd", "Seestar S50");
+  const r = await ev(page, () => {
+    const all = rigs(), mine = all.filter(x => x.name === "Seestar S50"), t = mine[0];
+    return { added: all.length - 0, mine: mine.map(x => x.cam), px: +pixScale(t).toFixed(2), fov: [+fov(t).w.toFixed(2), +fov(t).h.toFixed(2)],
+      builtInElsewhere: all.some(x => x.name !== "Seestar S50" && /^Built-in/.test(x.cam)), rows: document.querySelectorAll("#trainInputs .trainRow").length,
+      rowText: [...document.querySelectorAll("#trainInputs .trainRow")].pop().textContent, sub: subFor(t, 20) };
+  });
+  assert.equal(r.added, before + 1, "one new pairing, not one per camera");
+  assert.deepEqual(r.mine, ["Built-in Sony IMX462"]);
+  assert.equal(r.px, 2.39); assert.deepEqual(r.fov, [1.28, 0.72]);
+  assert.equal(r.builtInElsewhere, false, "the built-in camera is never paired with other scopes");
+  assert.match(r.rowText, /Smart telescope: 250 mm, 50 mm aperture, f\/5\.0/);
+  assert.ok(r.sub > 0);
+  await page.reload(); await page.waitForFunction(() => typeof run === "function");
+  assert.deepEqual(await ev(page, () => S.trains.filter(t => t.smart).map(t => t.smart)), ["Seestar S50"], "kept after reload");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test("Settings has a Troubleshooting section with the Firefox keep-data steps", async () => {
   const { page, ctx, errors } = await open({});
   const t = await ev(page, () => { const f = document.querySelector("#trouble"); return f && { legend: f.querySelector("legend").textContent, n: f.querySelectorAll("details").length, text: f.textContent.replace(/\s+/g, " ") }; });

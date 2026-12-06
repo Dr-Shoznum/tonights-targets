@@ -259,7 +259,7 @@ html.phone #settingsView .grid button{min-height:36px}
     <label>Dark when sun below (°)<select data-k="twilight"><option value="-18">-18 astronomical</option><option value="-15">-15</option><option value="-12">-12 nautical</option></select></label>
   </fieldset>
   <fieldset><legend>My scopes / lenses</legend>
-    <p class="muted" style="font-size:12px;margin:0 0 6px">Every scope or lens here is paired with every camera under My cameras. Each pairing is an imaging train, and each target shows the best one of yours.</p>
+    <p class="muted" style="font-size:12px;margin:0 0 6px">Every scope or lens here is paired with every camera under My cameras; a smart telescope uses only its own built-in camera. Each pairing is an imaging train, and each target shows the best one of yours.</p>
     <div id="trainInputs"></div>
   </fieldset>
   <fieldset><legend>My cameras</legend>
@@ -550,17 +550,35 @@ function zenithSqmFrom(skyV,alt){const k=0.172,X=airmass(90-alt);const B=34.08*M
 // camera / optics. K: e-/s/m² per pixel from a mag-0 sky (~100 nm Bayer band × QE 0.8 × optics 0.9)
 const K0=7.3e9;
 // each train is a scope + one of the saved cameras; the camera being edited in Settings is the live S values
-function camOf(t){if(!t.cam||t.cam===S.camName)return{name:S.camName,sensorW:S.sensorW,sensorH:S.sensorH,px:S.px,rn:S.rn,eadu:S.eadu};
+function camOf(t){if(t.cam&&SMART_CAMS[t.cam])return{name:t.cam,...SMART_CAMS[t.cam]};
+  if(!t.cam||t.cam===S.camName)return{name:S.camName,sensorW:S.sensorW,sensorH:S.sensorH,px:S.px,rn:S.rn,eadu:S.eadu};
   return(S.cameras||[]).find(c=>c.name===t.cam)||{name:S.camName,sensorW:S.sensorW,sensorH:S.sensorH,px:S.px,rn:S.rn,eadu:S.eadu};}
+// smart telescopes: lens and camera are one unit, so each pairs only with its own built-in main camera
+// (telephoto; the wide-angle camera is not used). Read noise is a typical estimate for the sensor.
+const SMART_CAMS={
+ "Built-in Sony IMX462":{sensorW:5.57,sensorH:3.13,px:2.9,rn:1.0,eadu:0.25,res:"1920×1080"},
+ "Built-in Sony IMX662":{sensorW:5.57,sensorH:3.13,px:2.9,rn:1.0,eadu:0.25,res:"1920×1080"},
+ "Built-in Sony IMX585":{sensorW:11.14,sensorH:6.26,px:2.9,rn:1.0,eadu:0.25,res:"3840×2160"},
+ "Built-in OmniVision OS08B10":{sensorW:11.14,sensorH:6.26,px:2.9,rn:1.0,eadu:0.25,res:"3840×2160"},
+ "Built-in OmniVision OV50Q40 (2×2 binned)":{sensorW:9.81,sensorH:7.35,px:2.394,rn:1.5,eadu:0.25,res:"4096×3072"}};
+const SMART=[
+ {name:"DWARF mini",fl:150,ap:30,cam:"Built-in Sony IMX662"},
+ {name:"DWARF Draco",fl:340,ap:90,cam:"Built-in OmniVision OV50Q40 (2×2 binned)"},
+ {name:"Seestar S30",fl:150,ap:30,cam:"Built-in Sony IMX662"},
+ {name:"Seestar S30 Pro",fl:160,ap:30,cam:"Built-in Sony IMX585"},
+ {name:"Seestar S50",fl:250,ap:50,cam:"Built-in Sony IMX462"},
+ {name:"Seestar S50 Pro",fl:260,ap:50,cam:"Built-in OmniVision OS08B10"}];
+const smartOf=t=>t&&t.smart?SMART.find(m=>m.name===t.smart):null;
 // the cameras this user owns (names from the camera list); never empty
 function ownedCams(){const known=new Set([...(S.cameras||[]).map(c=>c.name),S.camName]);const o=(S.myCams||[]).filter(n=>known.has(n));return o.length?o:[S.camName];}
 // every pairing of one of the user's scopes/lenses with one of their cameras is an imaging train ("rig")
 let TR=[];
-function rigs(){const cams=ownedCams();return S.trains.flatMap((t,si)=>cams.map(c=>({name:t.name,fl:t.fl,ap:t.ap,cam:c,scope:si})));}
+function rigs(){const cams=ownedCams();return S.trains.flatMap((t,si)=>{const m=smartOf(t);
+  return m?[{name:t.name,fl:m.fl,ap:m.ap,cam:m.cam,scope:si}]:cams.map(c=>({name:t.name,fl:t.fl,ap:t.ap,cam:c,scope:si}));});}
 const multiCam=()=>ownedCams().length>1;
-const camShort=n=>String(n||"camera").replace(/^ZWO\s+/,"").replace(/\s*[\/(].*$/,"").trim();
+const camShort=n=>SMART_CAMS[n]?"built-in camera":String(n||"camera").replace(/^ZWO\s+/,"").replace(/\s*[\/(].*$/,"").trim();
 // how a train is named in lists: focal length, plus the camera once more than one camera is in use
-const trainShort=t=>`${t.fl} mm`+(multiCam()?` · ${camShort(camOf(t).name)}`:"");
+const trainShort=t=>`${t.fl} mm`+(multiCam()&&!SMART_CAMS[t.cam]?` · ${camShort(camOf(t).name)}`:"");
 const pixScale=t=>206.265*camOf(t).px/t.fl;
 const apArea=t=>Math.PI*Math.pow(t.ap/2000,2);
 const skyRate=(t,V)=>K0*Math.pow(10,-0.4*V)*pixScale(t)**2*apArea(t);
@@ -672,7 +690,13 @@ function buildSettings(){fillLatLon();document.querySelectorAll("[data-k]").forE
       const lo=S.locations.find(x=>x.name===S.locName);if(lo)lo.horizon=[...S.horizon];save();run();};$("#horizonInputs").appendChild(l);});
   $("#trainInputs").innerHTML="";
   S.trains.forEach((t,i)=>{const d=document.createElement("div");d.style.margin="6px 0";
-    d.className="trainRow";
+    d.className="trainRow";const m=smartOf(t);
+    if(m){const c=camOf({cam:m.cam}),rg={fl:m.fl,ap:m.ap,cam:m.cam},f=fov(rg);
+      d.innerHTML=`<div class="trTop"><input type="text" class="trName" value="${escH(t.name)}"> <button title="Remove this smart telescope">✕</button></div>
+      <div class="muted" style="font-size:12px">Smart telescope: ${m.fl} mm, ${m.ap} mm aperture, f/${(m.fl/m.ap).toFixed(1)}. Uses only its own main camera (${escH(m.cam.replace(/^Built-in /,""))}, ${c.res}, ${c.sensorW}×${c.sensorH} mm, ${c.px} µm): ${pixScale(rg).toFixed(2)}″/px · ${f.w.toFixed(2)}° × ${f.h.toFixed(2)}°</div>`;
+      const nm=d.querySelector("input");nm.onchange=()=>{t.name=nm.value.trim()||m.name;save();buildFilters();run();};
+      d.querySelector("button").onclick=()=>{if(S.trains.length<2||!confirm(`Remove ${t.name}?`))return;S.trains.splice(i,1);save();buildSettings();run();};
+      $("#trainInputs").appendChild(d);return;}
     d.innerHTML=`<div class="trTop"><input type="text" class="trName" value="${escH(t.name)}"> <button title="Remove this scope / lens">✕</button></div>
       <div class="trNums">FL <input type="number" style="width:70px" value="${t.fl}"> mm &nbsp; aperture <input type="number" style="width:70px" step="0.5" value="${t.ap}"> mm</div>
       <div class="muted" style="font-size:12px"></div>`;
@@ -685,6 +709,11 @@ function buildSettings(){fillLatLon();document.querySelectorAll("[data-k]").forE
     $("#trainInputs").appendChild(d);});
   const add=document.createElement("button");add.textContent="+ Add scope / lens";
   add.onclick=()=>{S.trains.push({name:"New scope",fl:300,ap:60});save();buildSettings();run();};$("#trainInputs").appendChild(add);
+  const sm=document.createElement("label");sm.style.marginTop="8px";
+  sm.innerHTML=`Add a smart telescope<select id="smartAdd"><option value="">Choose…</option>${SMART.map(m=>`<option>${escH(m.name)}</option>`).join("")}</select>`;
+  sm.querySelector("select").onchange=e=>{const m=SMART.find(x=>x.name===e.target.value);if(!m)return;
+    S.trains.push({name:m.name,fl:m.fl,ap:m.ap,smart:m.name});save();buildSettings();run();};
+  $("#trainInputs").appendChild(sm);
   buildFilters();}
 function buildFilters(){$("#calTrain").innerHTML=rigs().map((t,i)=>`<option value="${i}">${escH(t.name)} + ${escH(camShort(t.cam))}</option>`).join("");}
 

@@ -4,7 +4,7 @@ A single-page astrophotography target planner. Open `index.html` in a browser; t
 
 For a chosen night and location it lists the deep-sky targets that are east of the meridian, in the order they become available, and for each one:
 
-- **Best train**: you list the scopes/lenses and cameras you own, and every pairing of the two is an imaging train (3 scopes and 2 cameras make 6). For each target the app names the pairing that frames it largest while it still fits whole. With one camera that is simply your longest focal length that fits.
+- **Best train**: you list the scopes/lenses and cameras you own, and every pairing of the two is an imaging train (3 scopes and 2 cameras make 6). For each target the app names the pairing that frames it largest while it still fits whole. With one camera that is simply your longest focal length that fits. Smart telescopes (DWARF mini, DWARF Draco, Seestar S30, S30 Pro, S50, S50 Pro) can be added from a list; each is paired only with its own built-in main camera, never with your other scopes or cameras (the wide-angle camera is not used).
 - **Sub length**: the shortest exposure where sky noise swamps read noise, so longer subs add almost nothing.
 - **East window, transit and total hours**: when it clears your horizon in astronomical dark, and when it crosses the meridian.
 - **Moon distance and sky brightness** at the middle of its window.
@@ -52,7 +52,7 @@ Sub lengths, framing and the best-train choice use each pairing's own camera. Ca
 
 ## Tests
 
-`tests/app.test.js` drives the real page in headless Chromium with every outside request stubbed (no real forecast, no real location). It checks the astronomy (sun at the 2026 equinox and solstices, moon phases against the 2026 eclipses, sunset), the scope × camera pairings and best choice, sub length, filter and sub count, the cloud bar colours and the Moon bar, location privacy (nothing sent before a location is set, only rounded coordinates to the forecast), Export / Import, Reset, and that every view renders without errors. `tests/golden.json` records the default setup's answers for three dates, so an accidental change to the results fails.
+`tests/app.test.js` drives the real page in headless Chromium with every outside request stubbed (no real forecast, no real location). It checks the astronomy (sun at the 2026 equinox and solstices, moon phases against the 2026 eclipses, sunset), the scope × camera pairings and best choice, smart telescopes pairing only with their built-in camera, sub length, filter and sub count, the cloud bar colours and the Moon bar, location privacy (nothing sent before a location is set, only rounded coordinates to the forecast), Export / Import, Reset, and that every view renders without errors. `tests/golden.json` records the default setup's answers for three dates, so an accidental change to the results fails.
 
 ```
 cd tests
