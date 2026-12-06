@@ -381,6 +381,22 @@ test("Cloud bar: starts at sunset, labels sunset / session start / end, no strip
   await ctx.close();
 });
 
+test("Cloud bar: each hour coloured clear / partly / cloudy, with a key", async () => {
+  const { page, ctx, errors } = await open({ date: "2026-12-06" });
+  await page.waitForSelector("#clouds .cloudBar i.cc", { timeout: 5000 });
+  const c = await ev(page, () => ({
+    cells: [...document.querySelectorAll("#clouds .cloudBar:not(.moonBar) i")].map(i => [+i.title.match(/: (\d+)%/)[1], i.className]),
+    key: document.querySelector("#clouds .ccKey").textContent.replace(/\s+/g, " ").trim(),
+    cols: ["good", "warn", "bad"].map(k => getComputedStyle(document.querySelector("#clouds .ccKey .cc." + k)).backgroundColor)
+  }));
+  assert.ok(c.cells.length > 0);
+  for (const [v, cls] of c.cells) assert.equal(cls, "cc " + (v < 20 ? "good" : v < 50 ? "warn" : "bad"), `${v}% coloured ${cls}`);
+  assert.equal(c.key, "clear partly cloudy");
+  assert.equal(new Set(c.cols).size, 3, "three different colours");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test("Moon bar: white exactly while the Moon is up, one short line above it", async () => {
   const { page, ctx, errors } = await open({ date: "2026-12-20" });
   await page.waitForSelector("#clouds .moonBar", { timeout: 5000 });
