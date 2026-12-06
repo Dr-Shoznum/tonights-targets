@@ -397,6 +397,26 @@ test("Moon bar: white exactly while the Moon is up, one short line above it", as
   await ctx.close();
 });
 
+test("A 'now' mark sits on both bars at the current time, tonight only", async () => {
+  const ctx = await browser.newContext({ serviceWorkers: "block" });
+  await ctx.addInitScript(s => localStorage.setItem("astroTargets.v1", s), JSON.stringify(SYD));
+  await ctx.route("**/*", r => { const u = r.request().url(); if (u.startsWith(base)) return r.continue();
+    if (u.includes("open-meteo")) return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(forecastFor(u)) }); return r.abort(); });
+  const page = await ctx.newPage(); const errors = []; page.on("pageerror", e => errors.push(e.message));
+  await page.clock.install({ time: new Date("2026-12-06T12:30:00Z") });   // 23:30 in Sydney
+  await page.goto(base); await page.waitForFunction(() => typeof run === "function");
+  await page.waitForSelector("#clouds .cloudBar", { timeout: 5000 });
+  const m = await page.evaluate(() => { const i0 = N.ss < N.ds ? N.ss : N.ds, want = (Date.now() - N.t[i0]) / (N.t[N.de] - N.t[i0]) * 100;
+    return { n: document.querySelectorAll("#clouds .nowMk").length, lbl: !!document.querySelector("#clouds .csNow"), want, got: [...document.querySelectorAll("#clouds .nowMk")].map(e => parseFloat(e.style.left)) }; });
+  assert.equal(m.n, 2, "on the cloud bar and the Moon bar");
+  assert.ok(m.lbl, "'now' on the time scale");
+  for (const g of m.got) assert.ok(Math.abs(g - m.want) < 0.1);
+  await setDate(page, "2026-12-09");
+  assert.equal(await page.evaluate(() => document.querySelectorAll("#clouds .nowMk").length), 0, "not on another night");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test("Source holds no removed sites or personal email", async () => {
   const src = fs.readdirSync(ROOT).filter(f => /\.(html|js|md|webmanifest)$/.test(f)).map(f => fs.readFileSync(path.join(ROOT, f), "utf8")).join("\n");
   for (const bad of [/meteoblue/i, /skippysky/i]) assert.ok(!bad.test(src), `found ${bad}`);

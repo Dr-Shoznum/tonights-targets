@@ -117,7 +117,7 @@ html[data-red] .badge{background:#3a0000;color:var(--good)}
 .tbar{position:relative;height:4px;background:var(--line);border-radius:2px;margin-top:7px}
 .tbar i{position:absolute;top:0;height:4px;background:var(--accent);border-radius:2px}
 .cloudRow{margin-top:8px}.barLbl{margin-top:6px;display:flex;align-items:center;gap:6px}.barLbl .moonIcon{width:16px;height:16px}.cloudBar.moonBar{background:#4a5059}.moonBar b{position:absolute;top:0;bottom:0;background:#f2f4f7;border-radius:4px}html[data-red] .cloudBar.moonBar{background:#2a0000}html[data-red] .moonBar b{background:var(--moon)}.cloudBar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line);margin-top:4px}.cloudBar i{display:block;height:8px}.cloudBar{position:relative}
-.cloudScale .cs2{transform:none;color:var(--text)}.cloudScale .cs2::before{left:0}
+.cloudScale .cs2{transform:none;color:var(--text)}.nowMk{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#ff5a5a;z-index:1}.cloudScale .csNow{color:#ff5a5a;font-weight:600}.cloudScale .cs2::before{left:0}
 .cloudScale{position:relative;height:30px;font-size:11px;color:var(--muted);margin-top:1px}
 .cloudScale span{position:absolute;top:4px;transform:translateX(-50%);white-space:nowrap;line-height:1.2}
 .cloudScale span::before{content:"";position:absolute;left:50%;top:-4px;height:4px;border-left:1px solid var(--muted)}
@@ -732,12 +732,16 @@ async function loadClouds(){const key=cloudKey();if(CL.busy)return;CL.busy=true;
 function cloudAt(ms){if(!CL.t.length)return null;const i=Math.round((ms/1000-CL.t[0])/3600);return i>=0&&i<CL.t.length&&CL.c[i]!=null?i:null;}
 const cloudCls=v=>v<20?"good":v<50?"warn":"bad";
 // time scale under the cloud bar: sunset (twilight, for setting up), the session's start and end, and each whole hour between
+// where the current time sits on the bars (only when it falls inside them)
+function nowPos(t0,t1){const n=Date.now();return n>=t0&&n<=t1?(n-t0)/Math.max(1,t1-t0)*100:null;}
+const nowMark=(t0,t1)=>{const p=nowPos(t0,t1);return p==null?"":`<u class="nowMk" style="left:${p.toFixed(2)}%"></u>`;};
 function cloudScale(i0){const t0=N.t[i0],len=Math.max(1,N.t[N.de]-t0),pos=i=>(N.t[i]-t0)/len*100,marks=[],twi=i0<N.ds;
   // whole local hours by the clock (the 5-minute night steps start at local noon, so they rarely land on :00);
   // a 15-minute grid also finds the hours in half- and quarter-hour time zones
   const Q=900000,tEnd=N.t[N.de],posT=ms=>(ms-t0)/len*100;
   for(let ms=Math.ceil((t0+60000)/Q)*Q;ms<tEnd-60000;ms+=Q){const t=fmtTime(ms);if(t.endsWith(":00"))marks.push([posT(ms),`<span style="left:${posT(ms).toFixed(2)}%">${t}</span>`]);}
   if(twi)marks.push([pos(N.ds),`<span class="cs2 keep" style="left:${pos(N.ds).toFixed(2)}%">${fmtTime(N.t[N.ds])}<small>session start</small></span>`]);
+  const np=nowPos(t0,tEnd);if(np!=null)marks.push([np,`<span class="csNow keep" style="left:${np.toFixed(2)}%">now</span>`]);
   marks.sort((a,b)=>a[0]-b[0]);
   return `<div class="cloudScale"><span class="cs0 keep">${fmtTime(t0)}<small>${twi?"sunset":"session start"}</small></span>${marks.map(m=>m[1]).join("")}<span class="cs1 keep">${fmtTime(N.t[N.de])}<small>session end</small></span></div>`;}
 // narrow screens: drop the sunset label if session start runs into it (sunset is also in the summary line),
@@ -757,7 +761,7 @@ function renderClouds(){const el=$("#clouds");if(!el||!N)return;
   const i0=N.ss>=0&&N.ss<N.ds?N.ss:N.ds,tS=N.t[i0],tD=N.t[N.ds],tE=N.t[N.de],len=Math.max(1,tE-tS),H=3600000;
   // the Moon: grey while it's down, white while it's up
   const ups=[];let st=-1;for(let i=i0;i<=N.de+1;i++){const up=i<=N.de&&N.mAlt[i]>0;if(up&&st<0)st=i;if(!up&&st>=0){ups.push([st,Math.min(i,N.de)]);st=-1;}}
-  const moonBar=`<div class="cloudBar moonBar">${ups.map(([a,b])=>`<b title="Moon up ${fmtTime(N.t[a])}–${fmtTime(N.t[b])}" style="left:${((N.t[a]-tS)/len*100).toFixed(2)}%;width:${Math.max(0.6,(N.t[b]-N.t[a])/len*100).toFixed(2)}%"></b>`).join("")}</div>`;
+  const moonBar=`<div class="cloudBar moonBar">${nowMark(tS,tE)}${ups.map(([a,b])=>`<b title="Moon up ${fmtTime(N.t[a])}–${fmtTime(N.t[b])}" style="left:${((N.t[a]-tS)/len*100).toFixed(2)}%;width:${Math.max(0.6,(N.t[b]-N.t[a])/len*100).toFixed(2)}%"></b>`).join("")}</div>`;
   const tail=`${moonLbl}${moonBar}${cloudScale(i0)}`;
   const msg=t=>{el.innerHTML=`<div class="cloudRow"><span class="muted">☁ ${t}</span>${tail}</div>`;fitCloudScale();};
   if(CL.key!==cloudKey()||Date.now()-CL.at>(CL.err?2:30)*60000){if(!CL.busy){msg("Loading cloud forecast…");loadClouds();}return;}
@@ -773,7 +777,9 @@ function renderClouds(){const el=$("#clouds");if(!el||!N)return;
   const cells=hrs.map(({k,a,b,v})=>{const w=((b-a)/len*100).toFixed(3);if(v==null)return `<i style="width:${w}%;background:transparent"></i>`;
     return `<i title="${fmtTime(Math.max(a,CL.t[k]*1000))}: ${v}% (low ${CL.lo[k]}, mid ${CL.mi[k]}, high ${CL.hi[k]})" style="width:${w}%;background:${v<20?"var(--good)":v<50?"var(--warn)":"var(--muted)"};opacity:${(0.35+v/100*0.65).toFixed(2)}"></i>`;}).join("");
   el.innerHTML=`<div class="cloudRow"><span>☁ Clouds: ${nowTxt}dark-hours average <b class="${cloudCls(avg)}">${avg}%</b> · clear hours ${clear} of ${whole.length}</span>
-    <div class="cloudBar">${cells}</div>${tail}</div>`;fitCloudScale();}
+    <div class="cloudBar">${cells}${nowMark(tS,tE)}</div>${tail}</div>`;fitCloudScale();}
+// keep the "now" mark moving
+setInterval(()=>{if(N&&!document.hidden&&nowPos(N.t[0],N.t[NS-1])!=null)renderClouds();},60000);
 
 
 
