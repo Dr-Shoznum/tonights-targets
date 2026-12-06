@@ -993,6 +993,19 @@ for (const width of [393, 340]) test(`Phone ${width} px: the filter bar's contro
   assert.ok(Math.abs(m.slide.left - m.cardL) <= 1 && m.slide.width > width * 0.8, `slider ${m.slide.left}..${m.slide.right} should span the card`);
 });
 
+test("Phone: the type buttons fill the width, three to a row, equal widths", async () => {
+  const { page, ctx } = await open({ viewport: { width: 393, height: 851 } });
+  const c = await ev(page, () => ({ card: document.querySelector("#locHere").getBoundingClientRect().right, left: document.querySelector("#red").getBoundingClientRect().left,
+    b: [...document.querySelectorAll(".chips button")].map(e => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, w: r.width }; }) }));
+  await ctx.close();
+  assert.equal(c.b.length, 6);
+  for (const x of c.b) assert.ok(Math.abs(x.w - c.b[0].w) <= 1, "equal widths");
+  for (const row of [c.b.slice(0, 3), c.b.slice(3)]) {
+    assert.ok(row.every(x => Math.abs(x.t - row[0].t) <= 1), "three to a row");
+    assert.ok(Math.abs(row[0].l - c.left) <= 1 && Math.abs(row[2].r - c.card) <= 1, "row spans the full width");
+  }
+});
+
 test("Phone: title and version on the top line; Night, Donate and Settings below, equal widths", async () => {
   const { page, ctx } = await open({ viewport: { width: 393, height: 851 } });
   await ev(page, () => { document.querySelector("#donate").hidden = false; });
@@ -1003,6 +1016,7 @@ test("Phone: title and version on the top line; Night, Donate and Settings below
   assert.ok(Math.abs(b["#appVer"].r - b["#openSettings"].r) <= 1, "version at the right edge");
   assert.ok(Math.abs(btn[0].l - b["#appTitle"].l) <= 1, "row starts at the left edge");
   assert.ok(Math.abs(b["#today"].l - b["#locHere"].l) <= 1 && Math.abs(b["#today"].r - b["#locHere"].r) <= 1, "Tonight sits under Location");
+  for (const x of btn) assert.ok(Math.abs(x.b - x.t - (b["#locHere"].b - b["#locHere"].t)) <= 2, "Night / Donate / Settings as tall as the other buttons");
 });
 
 // ---------------------------------------------------------------- golden results

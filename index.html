@@ -94,7 +94,8 @@ button.danger{background:var(--bad);border-color:var(--bad);color:#fff;font-weig
 #locBar{margin:6px 0}#locBar #locSel{flex:1;min-width:0;max-width:520px}#locBar #locHere{flex:0 0 auto}
 #locHere,#today{width:92px;padding-left:4px;padding-right:4px;text-align:center}
 #navBar{margin:6px 0}
-html.phone #topLine{flex-wrap:wrap;gap:8px}html.phone #topLine #appTitle{flex-basis:100%;display:flex;justify-content:space-between;align-items:baseline;font-size:20px}html.phone #topLine #red,html.phone #topLine .donate,html.phone #topLine #openSettings{flex:1 1 0;width:auto;min-height:38px;font-size:14px}html.phone #topLine #openSettings{font-size:20px;padding-left:4px;padding-right:4px}
+html.phone #topLine{flex-wrap:wrap;gap:8px}html.phone #topLine #appTitle{flex-basis:100%;display:flex;justify-content:space-between;align-items:baseline;font-size:20px}html.phone #topLine #red,html.phone #topLine .donate,html.phone #topLine #openSettings{flex:1 1 0;width:auto;min-height:0;font-size:inherit;line-height:normal;padding:5px 4px;align-self:stretch}html.phone #topLine #openSettings{font-size:1.25em;line-height:1}
+html.phone .chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}html.phone .chips button{padding:4px 6px;min-width:0}
 html.phone #topLine .long,html.phone #navBar .long{display:none}
 html.phone #locBar #locSel{max-width:none;font-size:13px;padding:5px 4px}
 html.phone #navBar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
@@ -166,7 +167,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.4</small></h1>
+  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.5</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <a id="donate" class="donate" href="#" target="_blank" rel="noopener" hidden>♥ Donate</a>
