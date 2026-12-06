@@ -130,7 +130,7 @@ html[data-red] .cc.good{background:#ff3030}html[data-red] .cc.warn{background:#8
 .nw{white-space:nowrap}.moonIcon{flex:0 0 auto}
 html[data-red] .moonIcon path{fill:#a02020}
 .trainRow{margin:8px 0;padding:8px;border:1px solid var(--accent);border-radius:8px}
-.trTop{display:flex;gap:6px;align-items:center}.camRow.on{border-color:var(--accent)}.trName{width:180px}
+.trTop{display:flex;gap:6px;align-items:center}.camRow{border-color:var(--accent)}.camRow{position:relative}.camRow input[type=radio]{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}.trName{width:180px}
 .trNums{margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
 html.phone #settingsView .grid{display:block}
 html.phone #settingsView fieldset{width:100%;margin:0 0 12px;padding:10px 10px}
@@ -261,7 +261,7 @@ html.phone #settingsView .grid button{min-height:36px}
     <div id="trainInputs"></div>
   </fieldset>
   <fieldset><legend>My cameras</legend>
-    <p class="muted" style="font-size:12px;margin:0 0 6px">The cameras you own. Each one is paired with every scope / lens above. Tap a camera to see or change its details.</p>
+    <p class="muted" style="font-size:12px;margin:0 0 6px">The cameras you own. All of them are paired with every scope / lens above, and each target gets the best pairing. Tap a camera to see or change its details below.</p>
     <div id="myCams"></div>
     <label>Add a camera I own<select id="camAdd"></select></label>
     <h3 id="camDetailsH" style="font-size:14px;margin:12px 0 4px"></h3>

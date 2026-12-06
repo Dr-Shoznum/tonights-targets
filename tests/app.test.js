@@ -397,15 +397,32 @@ test("Cloud bar: each hour coloured clear / partly / cloudy, with a key", async 
   await ctx.close();
 });
 
-test("Each scope sits in a box outlined like the chosen camera", async () => {
+test("Each scope sits in a box outlined like the cameras", async () => {
   const { page, ctx } = await open({});
   const b = await ev(page, () => {
     const s = document.querySelector("#settings") || document.querySelector("#trainInputs").closest("section"); s.hidden = false; s.style.display = "block"; buildSettings();
     const st = e => { const c = getComputedStyle(e); return [c.borderTopColor, c.borderTopWidth, c.borderRadius]; };
-    return { rows: [...document.querySelectorAll("#trainInputs .trainRow")].map(st), cam: st(document.querySelector("#myCams .camRow.on")) };
+    return { rows: [...document.querySelectorAll("#trainInputs .trainRow")].map(st), cam: st(document.querySelector("#myCams .camRow")) };
   });
   assert.ok(b.rows.length >= 1);
   for (const r of b.rows) assert.deepEqual(r, b.cam);
+  await ctx.close();
+});
+
+test("My cameras: every camera looks the same (no dot, no highlight); tapping one shows its details", async () => {
+  const { page, ctx } = await open({ settings: { ...SYD } });
+  await ev(page, () => { const s = document.querySelector("#myCams").closest("section"); s.hidden = false; s.style.display = "block";
+    S.myCams = [S.cameras[0].name, "ZWO ASI533MC Pro"]; buildSettings(); });
+  const look = () => ev(page, () => [...document.querySelectorAll("#myCams .camRow")].map(l => { const c = getComputedStyle(l); return [c.borderTopColor, c.backgroundColor, l.querySelector("input").getBoundingClientRect().width <= 1]; }));
+  const a = await look();
+  assert.equal(a.length, 2);
+  assert.deepEqual(a[0], a[1], "both rows look the same");
+  assert.ok(a[0][2], "no radio dot");
+  await page.click("#myCams .camRow:nth-child(2) b");
+  assert.equal(await ev(page, () => S.camName), "ZWO ASI533MC Pro");
+  assert.match(await ev(page, () => document.querySelector("#camDetailsH").textContent), /ZWO ASI533MC Pro/);
+  const b = await look();
+  assert.deepEqual(b[0], b[1], "still the same after tapping");
   await ctx.close();
 });
 
