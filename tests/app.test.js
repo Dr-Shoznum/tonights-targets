@@ -470,6 +470,93 @@ test("Asks the browser to keep its data, once there is a location (never before)
   }
 });
 
+// ---------------------------------------------------------------- horizon measuring (experimental)
+
+test("Camera aim from device orientation: level north/east/west, tilted up", async () => {
+  const { page, ctx } = await open();
+  const r = await ev(page, () => [[0, 90, 0], [270, 90, 0], [90, 90, 0], [0, 120, 0], [0, 60, 0], [45, 100, 0]].map(([a, b, g]) => camAim(a, b, g)).map(o => [Math.round(o.az) % 360, Math.round(o.alt) + 0]));
+  assert.deepEqual(r, [[0, 0], [90, 0], [270, 0], [0, 30], [0, -30], [315, 10]]);
+  await ctx.close();
+});
+
+// angles that point the camera at azimuth az, altitude alt (phone upright, no roll)
+const aim = (az, alt) => ({ alpha: (360 - az) % 360, beta: 90 + alt, gamma: 0 });
+
+test("Horizon sweep with a compass fills the sliders with the highest point per direction", async () => {
+  const { page, ctx, errors } = await open({ context: { permissions: [] } });
+  page.on("dialog", d => d.accept());
+  await openSettings(page);
+  await page.click("#hzOpen");
+  const send = (type, o, extra = {}) => page.evaluate(([t, o, x]) => dispatchEvent(new DeviceOrientationEvent(t, { ...o, absolute: t === "deviceorientationabsolute", ...x })), [type, o, extra]);
+  await send("deviceorientationabsolute", aim(0, 10));
+  assert.equal(await page.textContent("#hzGo"), "Start");
+  await page.click("#hzGo");
+  // tree line: direction k (N, NE, …) peaks at 5k+3°, lower in between; the plain (non-compass) event must be ignored
+  for (let az = 0; az < 360; az += 3) {
+    const k = Math.round(az / 45) % 8, d = Math.abs(((az - k * 45 + 540) % 360) - 180);
+    const alt = 5 * k + 3 - d * 0.1;   // d: degrees from that direction's centre
+    await send("deviceorientationabsolute", aim(az, alt));
+    await send("deviceorientation", { alpha: 123, beta: 170, gamma: 0 });
+  }
+  assert.equal(await page.textContent("#hzGo"), "Done");
+  await page.click("#hzGo"); await page.waitForTimeout(200);
+  assert.deepEqual(await ev(page, () => S.horizon), [3, 8, 13, 18, 23, 28, 33, 38]);
+  assert.ok(await page.isHidden("#hzm"));
+  const sliders = await ev(page, () => [...document.querySelectorAll("#horizonInputs input[type=number]")].map(i => +i.value));
+  assert.deepEqual(sliders, [3, 8, 13, 18, 23, 28, 33, 38], "sliders show it, and stay editable");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("iPhone-style compass heading works too", async () => {
+  const { page, ctx } = await open();
+  page.on("dialog", d => d.accept());
+  await openSettings(page);
+  await page.click("#hzOpen");
+  const send = (heading, alt) => page.evaluate(([h, alt]) => { const e = new DeviceOrientationEvent("deviceorientation", { alpha: 0, beta: 90 + alt, gamma: 0 }); Object.defineProperty(e, "webkitCompassHeading", { value: h }); dispatchEvent(e); }, [heading, alt]);
+  await send(0, 5); await page.click("#hzGo");
+  for (let h = 0; h < 360; h += 5) await send(h, h >= 160 && h <= 200 ? 25 : 5);
+  await page.click("#hzGo"); await page.waitForTimeout(200);
+  assert.deepEqual(await ev(page, () => S.horizon), [5, 5, 5, 5, 25, 5, 5, 5]);
+  await ctx.close();
+});
+
+test("No compass: face each direction and tap Mark; Cancel changes nothing", async () => {
+  const { page, ctx } = await open({ settings: { ...SYD, horizon: [1, 1, 1, 1, 1, 1, 1, 1] } });
+  page.on("dialog", d => d.accept());
+  await openSettings(page);
+  await page.click("#hzOpen");
+  await page.evaluate(() => dispatchEvent(new DeviceOrientationEvent("deviceorientation", { alpha: 10, beta: 95, gamma: 0 })));
+  await page.click("#hzCancel");
+  assert.deepEqual(await ev(page, () => S.horizon), [1, 1, 1, 1, 1, 1, 1, 1]);
+  await page.click("#hzOpen");
+  await page.evaluate(() => dispatchEvent(new DeviceOrientationEvent("deviceorientation", { alpha: 10, beta: 95, gamma: 0 })));
+  await page.waitForTimeout(2800);
+  assert.equal(await page.textContent("#hzGo"), "Mark N");
+  for (let k = 0; k < 8; k++) {
+    await page.evaluate(alt => dispatchEvent(new DeviceOrientationEvent("deviceorientation", { alpha: 10, beta: 90 + alt, gamma: 0 })), k * 2);
+    await page.click("#hzGo");
+  }
+  assert.equal(await page.textContent("#hzGo"), "Use these");
+  await page.click("#hzGo"); await page.waitForTimeout(200);
+  assert.deepEqual(await ev(page, () => S.horizon), [0, 2, 4, 6, 8, 10, 12, 14]);
+  await ctx.close();
+});
+
+test("A measured horizon is saved to the location being edited", async () => {
+  const locs = [{ name: "Sydney", lat: -33.87, lon: 151.21, tz: "Australia/Sydney", sqm: 19, horizon: [0, 0, 0, 0, 0, 0, 0, 0] }];
+  const { page, ctx } = await open({ settings: { ...SYD, locName: "Sydney", locations: locs } });
+  page.on("dialog", d => d.accept());
+  await openSettings(page);
+  await page.click("#hzOpen");
+  const send = (az, alt) => page.evaluate(o => dispatchEvent(new DeviceOrientationEvent("deviceorientationabsolute", { ...o, absolute: true })), aim(az, alt));
+  await send(0, 12); await page.click("#hzGo");
+  for (let az = 0; az < 360; az += 10) await send(az, 12);
+  await page.click("#hzGo"); await page.waitForTimeout(200);
+  assert.deepEqual(await ev(page, () => S.locations[0].horizon), [12, 12, 12, 12, 12, 12, 12, 12]);
+  await ctx.close();
+});
+
 test("Red mode is remembered", async () => {
   const { page, ctx } = await open();
   await page.click("#red");

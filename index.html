@@ -60,6 +60,17 @@ canvas{width:100%;height:220px;display:block}
 .step input{text-align:center;-moz-appearance:textfield;appearance:textfield}
 .step input::-webkit-inner-spin-button,.step input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .foot{font-size:12px;color:var(--muted);margin-top:16px}
+#hzm{position:fixed;inset:0;background:#000;z-index:60;display:flex;flex-direction:column;justify-content:space-between;color:#fff}
+#hzm[hidden]{display:none}
+#hzVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#hzm .hzX{position:absolute;left:50%;top:50%;width:70px;height:70px;transform:translate(-50%,-50%);pointer-events:none}
+#hzm .hzX::before,#hzm .hzX::after{content:"";position:absolute;background:#ff3b3b;box-shadow:0 0 2px #000}
+#hzm .hzX::before{left:0;right:0;top:50%;height:2px;margin-top:-1px}#hzm .hzX::after{top:0;bottom:0;left:50%;width:2px;margin-left:-1px}
+#hzm .hzP{position:relative;background:rgba(0,0,0,.62);padding:10px 12px}
+#hzRead{font-size:20px;font-weight:700}#hzHint{font-size:13px;margin-top:4px;color:#ddd}
+#hzCells{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin-bottom:8px;text-align:center;font-size:12px}
+#hzCells span{border:1px solid #555;border-radius:4px;padding:3px 0}#hzCells span.got{border-color:#3fb950;color:#7ee787}#hzCells span.now{background:#333}
+#hzm .bar{justify-content:flex-end}
 #horizonInputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 16px}
 #horizonInputs label.hz{margin:0;gap:6px}#horizonInputs .hzd{width:26px}#horizonInputs .slide{flex:1;min-width:0;width:auto}
 #settingsView label.sl{flex-wrap:wrap}#settingsView label.sl .lt{flex-basis:100%}#settingsView label.sl .slide{flex:1;min-width:0;width:auto}
@@ -236,6 +247,8 @@ html.phone #settingsView .grid button{min-height:36px}
   </fieldset>
   <fieldset><legend>Horizon (obstructed up to this altitude °)</legend>
     <div id="horizonInputs"></div>
+    <div style="margin:8px 0 4px"><button id="hzOpen">📐 Measure with phone camera <span class="muted" style="font-weight:400">(experimental)</span></button></div>
+    <p class="muted" style="font-size:12px;margin:2px 0 8px">Stand at your site, sweep the camera along the tops of trees and roofs all the way round, and the sliders are filled in. Rough only: check them and drag any slider to change it.</p>
     <label class="sl"><span class="lt">Minimum altitude anywhere (°)</span><input type="number" step="1" data-k="minAlt" style="width:64px"></label>
     <label>Dark when sun below (°)<select data-k="twilight"><option value="-18">-18 astronomical</option><option value="-15">-15</option><option value="-12">-12 nautical</option></select></label>
   </fieldset>
@@ -276,6 +289,12 @@ html.phone #settingsView .grid button{min-height:36px}
 </div>
 <p class="muted" style="margin:8px 0 0">Settings are kept in this browser only. <button id="reset">Reset to defaults</button></p>
 </section>
+<div id="hzm" hidden>
+  <video id="hzVideo" playsinline muted autoplay></video>
+  <div class="hzP"><div id="hzRead">Starting…</div><div id="hzHint"></div></div>
+  <div class="hzX"></div>
+  <div class="hzP"><div id="hzCells"></div><div class="bar"><button id="hzCancel">Cancel</button><button id="hzGo" class="primary">Start</button></div></div>
+</div>
 <div id="gpsBox" class="modal" hidden><div class="modalCard">
   <h2 style="margin:0 0 8px;font-size:17px">Location</h2><div id="gpsMsg"></div>
   <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap"><button id="gpsOk">OK</button><button id="gpsManual" class="primary">Enter manually</button></div>
@@ -870,6 +889,56 @@ $("#filterSel").onchange=()=>pickFilter(+$("#filterSel").value);
 $("#qFilter").onchange=()=>pickFilter(+$("#qFilter").value);
 $("#filterF").onchange=()=>{const v=parseFloat(String($("#filterF").value).replace(",","."));if(!(v>=0.005&&v<=3)){alert("Use a factor between 0.005 and 3.");$("#filterF").value=filterF();return;}
   S.filterF=v;const p=FILTERS.find(x=>x[0]===S.filter);if(!p||p[1]!==v)S.filter="Other";save();buildFilter();run();};
+// ---------- measure the horizon with the phone (experimental) ----------
+// Direction the back camera points, from the device-orientation angles (W3C: alpha about z, beta about x, gamma about y;
+// with an absolute alpha the earth frame is x east, y north, z up). The camera looks along the device's -z axis.
+function camAim(a,b,g){const vx=-(cos(a)*sin(g)+sin(a)*sin(b)*cos(g)),vy=-(sin(a)*sin(g)-cos(a)*sin(b)*cos(g)),vz=-cos(b)*cos(g);
+  return{az:n360(atan2(vx,vy)),alt:asin(vz)};}
+const HZ_DIRS=["N","NE","E","SE","S","SW","W","NW"],hzSector=az=>Math.round(n360(az)/45)%8;
+let HZ=null;
+function hzOrient(e){if(!HZ||e.beta==null||e.gamma==null)return;
+  if(e.type==="deviceorientationabsolute")HZ.abs=true;else if(HZ.abs)return; // prefer the absolute event when the browser has it
+  let az=null;const alt=camAim(0,e.beta,e.gamma).alt;
+  if(e.webkitCompassHeading!=null&&e.webkitCompassHeading>=0)az=e.webkitCompassHeading;          // iPhone / iPad
+  else if((e.type==="deviceorientationabsolute"||e.absolute)&&e.alpha!=null)az=camAim(e.alpha,e.beta,e.gamma).az;
+  HZ.alt=alt;if(az!=null){HZ.az=az;HZ.compass=true;}
+  if(HZ.on&&HZ.mode==="sweep"&&az!=null){const k=hzSector(az);HZ.max[k]=Math.max(HZ.max[k]??-90,alt);HZ.n[k]++;}
+  hzShow();}
+function hzShow(){if(!HZ)return;const done=HZ.n.filter(Boolean).length;
+  $("#hzRead").textContent=HZ.alt==null?"Waiting for the motion sensors…":(HZ.az!=null?`${HZ_DIRS[hzSector(HZ.az)]} ${HZ.az.toFixed(0)}°`:"No compass")+` · up ${Math.max(0,HZ.alt).toFixed(0)}°`;
+  $("#hzCells").innerHTML=HZ_DIRS.map((d,k)=>{const now=HZ.mode==="step"?k===HZ.step:HZ.az!=null&&hzSector(HZ.az)===k;
+    return `<span class="${HZ.n[k]?"got":""}${now?" now":""}">${d}<br>${HZ.n[k]?Math.max(0,Math.round(HZ.max[k]))+"°":"–"}</span>`;}).join("");
+  const go=$("#hzGo");
+  if(HZ.mode==="step"){go.textContent=HZ.step<8?`Mark ${HZ_DIRS[HZ.step]}`:"Use these";
+    $("#hzHint").textContent=HZ.step<8?`Your browser gives no compass direction, so do it by hand: face ${HZ_DIRS[HZ.step]}, put the crosshair on the top of whatever is in the way (or the horizon if it's clear) and tap Mark.`:"All 8 done: tap Use these to put them in the sliders.";}
+  else if(!HZ.on){go.textContent="Start";$("#hzHint").textContent="Face north. Put the crosshair on the top of the trees or roofs, tap Start, then turn slowly clockwise all the way round, keeping the crosshair on the top edge. Directions are by compass (magnetic), so they're rough near cars or metal.";}
+  else{go.textContent="Done";$("#hzHint").textContent=`Turn slowly clockwise, crosshair on the top edge… ${done} of 8 directions seen. Tap Done when you're back at north.`;}}
+async function hzCamera(){const v=$("#hzVideo");if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return;
+  try{let st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});if(!HZ){st.getTracks().forEach(t=>t.stop());return;}
+    // the widest back camera: an "ultra wide" one by name (iPhone), else zoomed all the way out (Android)
+    try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="videoinput"&&/ultra ?wide/i.test(d.label)&&!/front/i.test(d.label));
+      if(ds.length){const w=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:ds[0].deviceId}},audio:false});st.getTracks().forEach(t=>t.stop());st=w;}}catch(e){}
+    if(!HZ){st.getTracks().forEach(t=>t.stop());return;}
+    try{const t=st.getVideoTracks()[0],c=t.getCapabilities?t.getCapabilities():{};if(c.zoom&&c.zoom.min!=null)await t.applyConstraints({advanced:[{zoom:c.zoom.min}]});}catch(e){}
+    HZ.stream=st;v.srcObject=st;}
+  catch(e){$("#hzHint").textContent+=" (No camera picture: aim along the back of the phone instead.)";}}
+$("#hzOpen").onclick=async()=>{
+  try{if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==="function"&&await DeviceOrientationEvent.requestPermission()!=="granted"){
+    alert("Motion sensors weren't allowed, so the horizon can't be measured. Set the sliders by hand.");return;}}catch(e){}
+  HZ={on:false,mode:"sweep",max:Array(8).fill(null),n:Array(8).fill(0),az:null,alt:null,abs:false,compass:false,step:0,stream:null};
+  $("#hzm").hidden=false;addEventListener("deviceorientationabsolute",hzOrient);addEventListener("deviceorientation",hzOrient);hzShow();hzCamera();
+  setTimeout(()=>{if(HZ&&!HZ.compass&&HZ.mode==="sweep"&&!HZ.on){HZ.mode="step";hzShow();}},2500);
+  setTimeout(()=>{if(HZ&&HZ.alt==null)$("#hzRead").textContent="This browser gives no motion sensors here. Set the sliders by hand.";},3000);};
+function hzClose(){if(HZ&&HZ.stream)HZ.stream.getTracks().forEach(t=>t.stop());HZ=null;$("#hzVideo").srcObject=null;$("#hzm").hidden=true;
+  removeEventListener("deviceorientationabsolute",hzOrient);removeEventListener("deviceorientation",hzOrient);}
+function hzApply(){const vals=S.horizon.map((v,k)=>HZ.n[k]?Math.min(60,Math.max(0,Math.round(HZ.max[k]))):v),got=HZ.n.filter(Boolean).length;
+  S.horizon=vals;const lo=S.locations.find(x=>x.name===S.locName);if(lo)lo.horizon=[...vals];save();hzClose();buildSettings();run();
+  setTimeout(()=>alert(`Horizon set for ${got} of 8 directions${got<8?" (the rest are unchanged)":""}. Drag any slider to change it.`),50);}
+$("#hzCancel").onclick=hzClose;
+$("#hzGo").onclick=()=>{if(!HZ)return;
+  if(HZ.mode==="step"){if(HZ.step>=8){hzApply();return;}if(HZ.alt==null)return;HZ.max[HZ.step]=HZ.alt;HZ.n[HZ.step]=1;HZ.step++;hzShow();return;}
+  if(!HZ.on){if(HZ.alt==null)return;HZ.on=true;hzShow();return;}
+  hzApply();};
 // ---------- export / import settings (a file the user keeps; nothing is uploaded) ----------
 $("#exportS").onclick=()=>{const blob=new Blob([JSON.stringify({app:"tonights-targets",v:1,settings:S},null,1)],{type:"application/json"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="tonights-targets-settings.json";document.body.appendChild(a);a.click();
