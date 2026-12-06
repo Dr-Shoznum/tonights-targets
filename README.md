@@ -64,6 +64,10 @@ npm run update-golden   # only after a deliberate change to the results
 
 GitHub runs them on every push (Actions → Tests).
 
+## Copyright
+
+© 2026 Petar Milevski. All rights reserved. The app is free to use at its website, but the code, text and images may not be copied, modified or republished without permission. See [LICENSE](LICENSE).
+
 ## Support
 
 If you find it useful, the **♥ Donate** button in the app goes to PayPal.
