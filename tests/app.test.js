@@ -397,6 +397,18 @@ test("Cloud bar: each hour coloured clear / partly / cloudy, with a key", async 
   await ctx.close();
 });
 
+test("Settings has a Troubleshooting section with the Firefox keep-data steps", async () => {
+  const { page, ctx, errors } = await open({});
+  const t = await ev(page, () => { const f = document.querySelector("#trouble"); return f && { legend: f.querySelector("legend").textContent, n: f.querySelectorAll("details").length, text: f.textContent.replace(/\s+/g, " ") }; });
+  assert.ok(t, "Troubleshooting fieldset exists");
+  assert.equal(t.legend, "Troubleshooting");
+  assert.equal(t.n, 3);
+  assert.match(t.text, /History → Choose what you want Firefox to remember → Manage Exceptions/);
+  assert.match(t.text, /https:\/\/dr-shoznum\.github\.io/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test("Moon bar: white exactly while the Moon is up, one short line above it", async () => {
   const { page, ctx, errors } = await open({ date: "2026-12-20" });
   await page.waitForSelector("#clouds .moonBar", { timeout: 5000 });
