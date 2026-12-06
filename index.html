@@ -97,9 +97,9 @@ button.danger{background:var(--bad);border-color:var(--bad);color:#fff;font-weig
 html.phone #topLine{flex-wrap:wrap;gap:8px}html.phone #topLine #appTitle{flex-basis:100%;display:flex;justify-content:space-between;align-items:baseline;font-size:20px}html.phone #topLine #red,html.phone #topLine .donate,html.phone #topLine #openSettings{flex:1 1 0;width:auto;min-height:38px;font-size:14px}html.phone #topLine #openSettings{font-size:20px;padding-left:4px;padding-right:4px}
 html.phone #topLine .long,html.phone #navBar .long{display:none}
 html.phone #locBar #locSel{max-width:none;font-size:13px;padding:5px 4px}
-html.phone #navBar{display:grid;grid-template-columns:auto 1fr auto auto;gap:6px}
+html.phone #navBar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
 html.phone #navBar #date{min-width:0;width:100%}
-html.phone #navBar #prev,html.phone #navBar #next{min-width:40px}
+html.phone #navBar #next{min-width:56px}
 #needLoc{display:none}html.noloc #needLoc{display:block}
 html.noloc #summary,html.noloc #navBar,html.noloc #filterBar,html.noloc .chips,html.noloc #chartBox,html.noloc .legend,html.noloc #cards,html.noloc .tablewrap,html.noloc #count{display:none!important}
 #cards{display:none}
@@ -166,7 +166,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.3</small></h1>
+  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.4</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <a id="donate" class="donate" href="#" target="_blank" rel="noopener" hidden>♥ Donate</a>
@@ -177,7 +177,6 @@ html.phone #settingsView .grid button{min-height:36px}
   <button id="locHere" title="Use this phone's location">Location</button>
 </div>
 <div class="bar" id="navBar">
-  <button id="prev" title="Previous night">◀<span class="long"> Night</span></button>
   <input type="date" id="date">
   <button id="next" title="Next night"><span class="long">Night </span>▶</button>
   <button id="today">Tonight</button>
@@ -732,6 +731,7 @@ function subFor(t,V){const rn=camOf(t).rn;let s=S.swamp*rn*rn/(skyRate(t,V)*filt
 const STEP=5,NS=289;
 let N=null;
 let fmtCache={tz:null,f:null};
+const fmtMin=ms=>fmtTime(ms+30000); // to the nearest minute
 function fmtTime(ms){if(fmtCache.tz!==S.tz)fmtCache={tz:S.tz,f:new Intl.DateTimeFormat("en-AU",{timeZone:S.tz,hour:"2-digit",minute:"2-digit",hour12:false})};return fmtCache.f.format(ms);}
 function computeNight(dateStr){const[y,m,d]=dateStr.split("-").map(Number);
   const t0=Date.UTC(y,m-1,d,12)-S.lon/15*3600000;
@@ -744,6 +744,10 @@ function computeNight(dateStr){const[y,m,d]=dateStr.split("-").map(Number);
     R.dark.push(sa<S.twilight);}
   R.jdMid=jdOf(R.t[144]);
   R.ds=R.dark.indexOf(true);R.de=R.dark.lastIndexOf(true);R.ss=R.sunAlt.findIndex(a=>a<-0.833);
+  // the exact moments, found between the two 5-minute steps either side (the sun's altitude is a straight line over 5 minutes);
+  // shown to the minute, while the windows stay on the 5-minute steps
+  const cross=(i,lvl)=>{if(i<=0)return R.t[0];if(i>=NS)return R.t[NS-1];const a=R.sunAlt[i-1],b=R.sunAlt[i];return a===b?R.t[i]:R.t[i-1]+(a-lvl)/(a-b)*(R.t[i]-R.t[i-1]);};
+  R.ssT=R.ss>=0?cross(R.ss,-0.833):null;R.dsT=R.ds>=0?cross(R.ds,S.twilight):null;R.deT=R.de>=0?cross(R.de+1,S.twilight):null;
   return R;}
 
 // "Pack up at": imaging stops at this local time; PACK is the first 5-minute step at or after it (-1 = imaging all night)
@@ -902,7 +906,7 @@ function run(){TR=activeRigs();buildRigPick();syncSmartEq();{const n=$("#filterN
   N=computeNight($("#date").value);
   PACK=S.packOn?packIdx():-1;
   $("#locLabel").textContent=`${Math.abs(S.lat)}°${S.lat<0?"S":"N"} ${Math.abs(S.lon)}°${S.lon<0?"W":"E"}`;
-  const dark=N.ds>=0?(N.ss>=0&&N.ss<N.ds?`Sunset <b>${fmtTime(N.t[N.ss])}</b> · `:"")+`Dark <b>${fmtTime(N.t[N.ds])} – ${fmtTime(N.t[N.de])}</b> (${((N.de-N.ds)*STEP/60).toFixed(1)} h)`:"<b class=bad>No astronomical darkness tonight</b>";
+  const dark=N.ds>=0?(N.ss>=0&&N.ss<N.ds?`Sunset <b>${fmtMin(N.ssT)}</b> · `:"")+`Dark <b>${fmtMin(N.dsT)} – ${fmtMin(N.deT)}</b> (${((N.deT-N.dsT)/3600000).toFixed(1)} h)`:"<b class=bad>No astronomical darkness tonight</b>";
   $("#summary").innerHTML=`<div>${dark} · sky SQM ${S.sqm}</div>
     <div id="clouds"></div>`;
   renderClouds();
@@ -930,10 +934,10 @@ function cloudScale(i0){const t0=N.t[i0],len=Math.max(1,N.t[N.de]-t0),pos=i=>(N.
   // a 15-minute grid also finds the hours in half- and quarter-hour time zones
   const Q=900000,tEnd=N.t[N.de],posT=ms=>(ms-t0)/len*100;
   for(let ms=Math.ceil((t0+60000)/Q)*Q;ms<tEnd-60000;ms+=Q){const t=fmtTime(ms);if(t.endsWith(":00"))marks.push([posT(ms),`<span style="left:${posT(ms).toFixed(2)}%">${t}</span>`]);}
-  if(twi)marks.push([pos(N.ds),`<span class="cs2 keep" style="left:${pos(N.ds).toFixed(2)}%">${fmtTime(N.t[N.ds])}<small>session start</small></span>`]);
+  if(twi)marks.push([pos(N.ds),`<span class="cs2 keep" style="left:${pos(N.ds).toFixed(2)}%">${fmtMin(N.dsT)}<small>session start</small></span>`]);
   const np=nowPos(t0,tEnd);if(np!=null)marks.push([np,`<span class="csNow keep" style="left:${np.toFixed(2)}%">now</span>`]);
   marks.sort((a,b)=>a[0]-b[0]);
-  return `<div class="cloudScale"><span class="cs0 keep">${fmtTime(t0)}<small>${twi?"sunset":"session start"}</small></span>${marks.map(m=>m[1]).join("")}<span class="cs1 keep">${fmtTime(N.t[N.de])}<small>session end</small></span></div>`;}
+  return `<div class="cloudScale"><span class="cs0 keep">${fmtMin(twi?N.ssT:N.dsT)}<small>${twi?"sunset":"session start"}</small></span>${marks.map(m=>m[1]).join("")}<span class="cs1 keep">${fmtMin(N.deT)}<small>session end</small></span></div>`;}
 // narrow screens: drop the sunset label if session start runs into it (sunset is also in the summary line),
 // then hide any hour label that would run into a kept label or the hour before it
 function fitCloudScale(){
@@ -996,7 +1000,7 @@ function render(){if(!N)return;
   document.querySelectorAll("#rows tr").forEach(tr=>tr.onclick=()=>{if(selected===tr.dataset.id){closeChart();return;}selected=tr.dataset.id;render();drawChart(selected);});
   // phone view: one card per target with its best train, sub length and a bar showing when in the dark it is up east
   const span=Math.max(1,N.de-N.ds);
-  $("#darkSpan").textContent=N.ds>=0?`(${fmtTime(N.t[N.ds])} → ${fmtTime(N.t[N.de])})`:"";
+  $("#darkSpan").textContent=N.ds>=0?`(${fmtMin(N.dsT)} → ${fmtMin(N.deT)})`:"";
   $("#cards").innerHTML=rows.map(r=>{const t=TR[r.best],sub=r.subs[r.best]!=null?`${nSubs(r)} × ${r.subs[r.best]} s`:"";
     const[ws,we]=fWest.checked?[r.aStart,r.aEnd]:[r.eStart,r.eEnd],win=ws!=null?`up ${fmtTime(N.t[ws])}–${fmtTime(N.t[we])}`:"";
     const tr=r.transit>=0?`flip ${fmtTime(N.t[r.transit])}`:"";
@@ -1283,7 +1287,7 @@ $("#reset").onclick=()=>{if(!confirm("Reset everything to the defaults?\n\nThis 
   $("#qRig").value="";buildPackSel();
   ["#fSmall","#fMag","#fEast"].forEach(s=>$(s).dispatchEvent(new Event("input")));
   save();buildSettings();run();};
-$("#prev").onclick=()=>shiftDate(-1);$("#next").onclick=()=>shiftDate(1);
+$("#next").onclick=()=>shiftDate(1);
 $("#today").onclick=()=>{$("#date").value=todayStr();run();};
 $("#date").onchange=run;
 $("#fType").value="";["#fType","#fEast","#fMag"].forEach(s=>$(s).oninput=render);$("#fSmall").value=S.minFill??15;$("#fMag").value=S.magMax??14;$("#fMag").addEventListener("input",()=>{S.magMax=$("#fMag").value;save();});$("#fSmall").oninput=()=>{S.minFill=parseFloat($("#fSmall").value)||0;save();render();};

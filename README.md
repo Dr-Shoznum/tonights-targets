@@ -25,7 +25,7 @@ Open it at **https://dr-shoznum.github.io/tonights-targets/**.
 
 The first time, the app asks where you are imaging from: tap **Use my location** at your site (GPS), or **Enter manually** to type its coordinates. Those are the only two ways a location is set; there is no built-in one. Then, in **⚙ Settings**, save it by name and set your horizon, **My scopes / lenses** and **My cameras**.
 
-- **◀ Night / Night ▶ / Tonight** pick the night; everything is recalculated for that date, so targets follow the seasons.
+- **Night ▶ / Tonight** (or the date box) pick the night; everything is recalculated for that date, so targets follow the seasons.
 - **Filters**: type buttons (Nebulae, Galaxies, Clusters, Wide fields…) and *Smallest target* (% of the frame width) on the main page; *Brighter than mag*, *East of meridian for at least* (hours) and *include targets already past the meridian* in **⚙ Settings → Target list**. Clicking a column heading sorts by it; clicking *Best train · sub* groups targets by train.
 - **⚙ Settings** opens its own page: location (Use my location, or type the coordinates; pick a saved location to edit or rename it, + New location to add one, Delete this location to remove it), horizon obstructions in 8 directions (set by hand, or **📐 Measure with phone camera (experimental)**: sweep the camera along the tree line all the way round and the compass and tilt sensors fill the sliders in; the picture never leaves the phone), My scopes / lenses (focal length as you image with it, including any flattener, reducer or Barlow), My cameras (from a list of ZWO, ToupTek, QHY, Canon, Nikon and Sony models, or your own details), and sub-length limits.
 - **Night mode** turns everything dim red to keep your night vision.

@@ -104,6 +104,25 @@ test("Sunset on the equator at the equinox is about 18:11 UTC (5-minute steps)",
   await ctx.close();
 });
 
+test("Sunset and dark are shown to the minute: exact 18:11 UTC at the equinox, and they move night to night", async () => {
+  const { page, ctx } = await open({ settings: { lat: 0, lon: 0, tz: "UTC" }, date: "2026-03-20" });
+  const ss = await ev(page, () => new Date(N.ssT).toISOString().slice(11, 16));
+  const m = +ss.slice(0, 2) * 60 + +ss.slice(3);
+  assert.ok(m >= 18 * 60 + 9 && m <= 18 * 60 + 13, `exact sunset ${ss}`);
+  await ctx.close();
+  // Sydney in early December: sunset gets about a minute later each night, which 5-minute steps could not show
+  const s = await open({ date: "2026-12-06" }), seen = [];
+  for (let i = 0; i < 4; i++) {
+    seen.push(await ev(s.page, () => document.querySelector("#summary").textContent.match(/Sunset (\d\d:\d\d) · Dark (\d\d:\d\d)/).slice(1).join(" ")));
+    await s.page.click("#next"); await s.page.waitForTimeout(200);
+  }
+  const bar = await ev(s.page, () => [document.querySelector(".cloudScale").textContent, fmtMin(N.ssT), !!document.querySelector("#prev")]);
+  await s.ctx.close();
+  assert.equal(new Set(seen.map(x => x.split(" ")[0])).size, 4, `sunset should change each night: ${seen}`);
+  assert.ok(bar[0].includes(bar[1]), `the bar's sunset label is the exact time ${bar[1]}`);
+  assert.equal(bar[2], false, "no previous-night button (Tonight goes back)");
+});
+
 test("Moon line is short: 'Next: … in N days'", async () => {
   const { page, ctx } = await open({ date: "2026-12-20" });
   const line = await ev(page, () => moonPhaseLine());
@@ -977,12 +996,13 @@ for (const width of [393, 340]) test(`Phone ${width} px: the filter bar's contro
 test("Phone: title and version on the top line; Night, Donate and Settings below, equal widths", async () => {
   const { page, ctx } = await open({ viewport: { width: 393, height: 851 } });
   await ev(page, () => { document.querySelector("#donate").hidden = false; });
-  const b = await ev(page, () => Object.fromEntries(["#appTitle", "#appVer", "#red", "#donate", "#openSettings"].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [s, { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width }]; })));
+  const b = await ev(page, () => Object.fromEntries(["#appTitle", "#appVer", "#red", "#donate", "#openSettings", "#today", "#locHere"].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [s, { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width }]; })));
   await ctx.close();
   const btn = ["#red", "#donate", "#openSettings"].map(s => b[s]);
   for (const x of btn) { assert.ok(x.t >= b["#appTitle"].b - 1, "buttons below the title"); assert.ok(Math.abs(x.w - btn[0].w) <= 1, "equal widths"); assert.ok(Math.abs(x.t - btn[0].t) <= 1, "one row"); }
   assert.ok(Math.abs(b["#appVer"].r - b["#openSettings"].r) <= 1, "version at the right edge");
   assert.ok(Math.abs(btn[0].l - b["#appTitle"].l) <= 1, "row starts at the left edge");
+  assert.ok(Math.abs(b["#today"].l - b["#locHere"].l) <= 1 && Math.abs(b["#today"].r - b["#locHere"].r) <= 1, "Tonight sits under Location");
 });
 
 // ---------------------------------------------------------------- golden results
