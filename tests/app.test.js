@@ -943,6 +943,12 @@ test("Long focal length: small targets at 2000 mm, the tiniest once Smallest tar
   for (const id of ["M57", "NGC 6543", "Stephan's Quintet", "NGC 7662"]) { assert.ok(ids.includes(id), `${id} not listed at 2000 mm`); assert.equal(best[id], "C8 f/10"); }
 });
 
+test("My scopes says the focal length includes any flattener or reducer", async () => {
+  const { page, ctx } = await open(); await openSettings(page);
+  const t = await page.textContent("body"); await ctx.close();
+  assert.match(t, /including any flattener, reducer or Barlow/);
+});
+
 // ---------------------------------------------------------------- golden results
 
 test("Results match the recorded golden answers (Sydney, default setup)", async () => {
