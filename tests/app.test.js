@@ -543,6 +543,40 @@ test("Main-page EQ mode tick box: only while 'Smart telescope only' is ticked, s
   await ctx.close();
 });
 
+test("Pack up at: windows stop at the pack-up time and only targets reaching n subs are listed", async () => {
+  const { page, ctx, errors } = await open({ date: "2026-12-06", settings: { ...SYD } });
+  await page.waitForFunction(() => results && results.length);
+  const snap = () => ev(page, () => ({ n: document.querySelectorAll("#rows tr").length, pack: PACK,
+    rows: [...document.querySelectorAll("#rows tr")].map(tr => results.find(r => r.o[0] === tr.dataset.id)).map(r => ({ id: r.o[0], end: r.aEnd ?? -1, subs: nSubs(r) })) }));
+  const before = await snap();
+  assert.equal(before.pack, -1);
+  await page.fill("#packAt", "23:00"); await page.dispatchEvent("#packAt", "change");
+  await page.fill("#packN", "200"); await page.dispatchEvent("#packN", "change");
+  await page.check("#packOn");
+  const after = await snap();
+  const packTime = await ev(page, () => fmtTime(N.t[PACK]));
+  assert.equal(packTime, "23:00", "pack-up step lands on 23:00");
+  assert.ok(after.n > 0 && after.n < before.n, `fewer targets (${after.n} of ${before.n})`);
+  for (const r of after.rows) { assert.ok(r.end < after.pack, `${r.id} window ends before pack-up`); assert.ok(r.subs >= 200, `${r.id} has ${r.subs} subs`); }
+  const okIdx = await ev(page, () => { const r = results.find(x => x.aEnd != null); return track(r.o).pts.findIndex((q, i) => q.ok && i >= PACK); });
+  assert.equal(okIdx, -1, "nothing counts after pack-up");
+  await page.reload(); await page.waitForFunction(() => results && results.length);
+  assert.deepEqual(await ev(page, () => [S.packOn, S.packAt, S.packN, $("#packOn").checked, $("#packAt").value, $("#packN").value]), [true, "23:00", 200, true, "23:00", "200"]);
+  await page.uncheck("#packOn");
+  assert.equal((await snap()).n, before.n, "unticked: back to the whole night");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("Pack up at a time after dark ends, or a time past midnight, still works", async () => {
+  const { page, ctx } = await open({ date: "2026-12-06", settings: { ...SYD, packOn: true, packAt: "01:30", packN: 1 } });
+  await page.waitForFunction(() => results && results.length);
+  assert.equal(await ev(page, () => fmtTime(N.t[PACK])), "01:30");
+  await ev(page, () => { S.packAt = "11:00"; run(); });
+  assert.equal(await ev(page, () => PACK > N.de), true, "a morning pack-up is after dark ends: the whole night counts");
+  await ctx.close();
+});
+
 test("Settings has a Troubleshooting section with the Firefox keep-data steps", async () => {
   const { page, ctx, errors } = await open({});
   const t = await ev(page, () => { const f = document.querySelector("#trouble"); return f && { legend: f.querySelector("legend").textContent, n: f.querySelectorAll("details").length, text: f.textContent.replace(/\s+/g, " ") }; });

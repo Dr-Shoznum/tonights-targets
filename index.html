@@ -189,6 +189,7 @@ html.phone #settingsView .grid button{min-height:36px}
   <label style="margin:0" title="How much of the frame width a target must fill to be listed (and to count as a good fit for a train). 15% keeps targets big enough to crop to a good image; raise it for frame-filling targets only. Set 0 to show everything.">Smallest target <input type="number" id="fSmall" min="0" max="90" step="5" style="width:60px"> <span style="white-space:nowrap">% of frame <button id="howToBtn" type="button" title="How to read this list" aria-expanded="false" style="padding:2px 9px">ⓘ</button></span></label>
   <label id="smartOnlyL" class="chk" style="margin:0" hidden title="Rank tonight's targets on your smart telescopes only (they rarely win against a longer scope)."><input type="checkbox" id="smartOnly" style="width:18px;height:18px;margin:0"> Smart telescope only</label>
   <label id="smartEqL" class="chk" style="margin:0" hidden title="EQ mode (on a wedge, polar aligned) for your smart telescopes: allows longer subs. Each one can also be set on its own in Settings → My scopes / lenses."><input type="checkbox" id="smartEq" style="width:18px;height:18px;margin:0"> EQ mode</label>
+  <span id="packBox" class="chk" style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap" title="Image from dark until you pack up. Only targets that reach at least this many subs on their best scope + camera before then are listed."><label class="chk" style="margin:0"><input type="checkbox" id="packOn" style="width:18px;height:18px;margin:0"> Pack up at</label> <input type="time" id="packAt" value="00:00" style="width:110px"> <label style="margin:0">at least <input type="number" id="packN" min="1" step="1" value="30" style="width:64px"> subs</label></span>
 </div>
 
 <div id="chartBox">
@@ -490,6 +491,7 @@ const DEFAULTS={lat:null,lon:null,tz:DEVICE_TZ,sqm:21.0,minAlt:20,twilight:-18,
   trains:[{name:"Canon 50 f/4",fl:50,ap:12.5},{name:"Askar 200 f/4",fl:200,ap:50},{name:"FC-100DF f/4.9",fl:490,ap:100},{name:"FC-100DF f/7.7",fl:770,ap:100}],
   camName:"ZWO ASI2600MC Duo / Pro",rn:1.5,eadu:0.25,swamp:10,minSub:5,maxSub:300,gapSub:5,sensorW:23.5,sensorH:15.7,px:3.76,
   locations:[],
+  packOn:false,packAt:"00:00",packN:30,
   locName:""};
 const STORE="astroTargets.v1";
 let S=JSON.parse(JSON.stringify(DEFAULTS));
@@ -631,9 +633,14 @@ function computeNight(dateStr){const[y,m,d]=dateStr.split("-").map(Number);
   R.ds=R.dark.indexOf(true);R.de=R.dark.lastIndexOf(true);R.ss=R.sunAlt.findIndex(a=>a<-0.833);
   return R;}
 
+// "Pack up at": imaging stops at this local time; PACK is the first 5-minute step at or after it (-1 = imaging all night)
+let PACK=-1;
+function packIdx(){const m=/^(\d{1,2}):(\d{2})$/.exec(S.packAt||"");if(!m)return -1;
+  const rel=x=>((x-720)%1440+1440)%1440,want=rel((+m[1]%24)*60+ +m[2]);
+  for(let i=0;i<NS;i++){const[h,mm]=fmtTime(N.t[i]).split(":").map(Number);if(rel((h%24)*60+mm)>=want)return i;}return NS;}
 function track(o){const p=precess(o[3]*15,o[4],N.jdMid),pts=[];
   for(let i=0;i<NS;i++){const ha=n180(N.lst[i]-p.ra),{alt,az}=altAz(ha,p.dec,S.lat);
-    const hz=Math.max(horizonAt(az),S.minAlt);pts.push({ha,alt,az,hz,ok:N.dark[i]&&alt>=hz});}
+    const hz=Math.max(horizonAt(az),S.minAlt);pts.push({ha,alt,az,hz,ok:N.dark[i]&&alt>=hz&&(PACK<0||i<PACK)});}
   return{p,pts};}
 
 function analyse(o){const{p,pts}=track(o);let east=[],all=[],transit=-1,maxAlt=-90;
@@ -753,6 +760,7 @@ function comboBadge(r){const t=TR[r.best],fp=r.fills[r.best]*100;
   const tip=`${r.o[1]} spans ${fp<1?"under 1":fp.toFixed(0)}% of the frame on ${t.name} (${t.fl} mm) with the ${camOf(t).name}: the train that frames it largest while it still fits.`;
   return `<span class="badge combo" title="${escH(tip)}">${escH(t.name)}<small>${escH(camShort(camOf(t).name))}</small></span>`;}
 // sub length on the best train, and how many fit in the window shown
+const packN=()=>Math.max(1,Math.round(+S.packN||1));
 const winH=r=>fWest.checked?r.totH:r.eastH;
 const nSubs=r=>r.subs[r.best]!=null?Math.floor(winH(r)*3600/(r.subs[r.best]+Math.max(0,S.gapSub??5))):0;
 function trainCol(){
@@ -779,6 +787,7 @@ function moonSVG(k,waxing,south){const r=11,rx=(r*Math.abs(1-2*k)).toFixed(2),fl
     (k<0.01?"":`<path${flip} d="M0,-${r} A${r},${r} 0 0 1 0,${r} A${rx},${r} 0 0 ${sw} 0,-${r}Z" fill="#e9e4d4"/>`)+`</svg>`;}
 function run(){TR=activeRigs();$("#smartOnlyL").hidden=!hasSmart();syncSmartEq();{const n=$("#filterNote");if(n)n.textContent=filterF()!==1?` through your filter (${!S.filter||S.filter==="Other"?"own factor":S.filter.toLowerCase()}, ×${filterF()} sky)`:"";}document.documentElement.classList.toggle("noloc",!hasLoc());if(!hasLoc()){N=null;results=[];return;}
   N=computeNight($("#date").value);
+  PACK=S.packOn?packIdx():-1;
   $("#locLabel").textContent=`${Math.abs(S.lat)}°${S.lat<0?"S":"N"} ${Math.abs(S.lon)}°${S.lon<0?"W":"E"}`;
   const dark=N.ds>=0?(N.ss>=0&&N.ss<N.ds?`Sunset <b>${fmtTime(N.t[N.ss])}</b> · `:"")+`Dark <b>${fmtTime(N.t[N.ds])} – ${fmtTime(N.t[N.de])}</b> (${((N.de-N.ds)*STEP/60).toFixed(1)} h)`:"<b class=bad>No astronomical darkness tonight</b>";
   $("#summary").innerHTML=`<div>${dark} · sky SQM ${S.sqm}</div>
@@ -858,12 +867,13 @@ function render(){if(!N)return;
   document.querySelectorAll("#head th").forEach(th=>th.onclick=()=>{const k=th.dataset.k;if(sortKey===k)sortAsc=!sortAsc;else{sortKey=k;sortAsc=(k==="name"||k==="eStart"||k==="transit");}render();});
   const q=$("#q").value.trim().toLowerCase(),ft=$("#fType").value,minE=parseFloat($("#fEast").value)||0;
   const mv=parseFloat($("#fMag").value),magMax=isNaN(mv)?null:mv;
-  const why={search:0,type:0,size:0,mag:0,east:0};
+  const why={search:0,type:0,size:0,mag:0,east:0,pack:0};
   let rows=results.filter(r=>{if(q&&!(r.o[0]+" "+r.o[1]).toLowerCase().includes(q)){why.search++;return false;}
     if(ft&&TYPE_GROUP[r.o[2]]!==ft){why.type++;return false;}
     if(!TR.some((t,i)=>isGreen(r,i))){why.size++;return false;}
     if(magMax!=null&&r.o[7]!==99&&r.o[7]>magMax){why.mag++;return false;}
-    const ok=fWest.checked?r.totH>=Math.max(minE,STEP/60):r.eastH>=Math.max(minE,STEP/60);if(!ok)why.east++;return ok;});
+    const ok=fWest.checked?r.totH>=Math.max(minE,STEP/60):r.eastH>=Math.max(minE,STEP/60);if(!ok){why.east++;return false;}
+    if(PACK>=0&&nSubs(r)<packN()){why.pack++;return false;}return true;});
   lastWhy=why;
   const col=cols.find(c=>c.k===sortKey)||cols[3];
   // "order they appear": by when the east window opens; targets already up at dark go first in the order they reach the meridian
@@ -883,7 +893,7 @@ function render(){if(!N)return;
       <div class="tc2">${[sub,win,tr].filter(Boolean).join(" · ")}</div>${r.eStart!=null?`<div class="tbar"><i style="left:${L.toFixed(1)}%;width:${Math.min(W,100-L).toFixed(1)}%"></i></div>`:""}</div>`;}).join("");
   document.querySelectorAll("#cards .tcard").forEach(c=>c.onclick=()=>{if(selected===c.dataset.id){closeChart();return;}selected=c.dataset.id;render();drawChart(selected);
     $("#chartBox").scrollIntoView({behavior:"smooth",block:"start"});});
-  $("#count").textContent=`${rows.length} of ${CAT.length} targets`+(rows.length?"":` — none match. Checked ${results.length}: search ${why.search}, type ${why.type}, size ${why.size}, mag ${why.mag}, not up east ${why.east}. Location ${S.lat}, ${S.lon}, ${S.tz}; date ${$("#date").value}.`);}
+  $("#count").textContent=`${rows.length} of ${CAT.length} targets`+(rows.length?"":` — none match. Checked ${results.length}: search ${why.search}, type ${why.type}, size ${why.size}, mag ${why.mag}, not up east ${why.east}${PACK>=0?`, under ${packN()} subs before ${S.packAt} ${why.pack}`:""}. Location ${S.lat}, ${S.lon}, ${S.tz}; date ${$("#date").value}.`);}
 
 // sky-survey picture of exactly what one train frames (CDS hips2fits; north up, east left)
 let previewFor=null,previewTrain=-1,previewReq=0;
@@ -1157,12 +1167,17 @@ $("#howToBtn").onclick=()=>{const d=$("#howTo");d.open=!d.open;$("#howToBtn").se
 $("#reset").onclick=()=>{if(!confirm("Reset everything to the defaults?\n\nThis deletes, on this device:\n• your location and all saved locations\n• your cameras, imaging trains and horizon\n• your sky (SQM) calibration and filters\n\nThe app will then ask for your location again (GPS or enter manually). This can't be undone."))return;
   S=JSON.parse(JSON.stringify(DEFAULTS));S.cameras=JSON.parse(JSON.stringify(CAMERA_PRESETS));S.camName=CAMERA_PRESETS[0].name;S.addedCanon50=true;S.presetsV=2;S.myCams=[CAMERA_PRESETS[0].name];
   $("#fSmall").value=15;$("#fMag").value=14;$("#fEast").value=1;fWest.checked=true;
+  $("#packOn").checked=false;$("#packAt").value="00:00";$("#packN").value=30;$("#smartOnly").checked=false;
   ["#fSmall","#fMag","#fEast"].forEach(s=>$(s).dispatchEvent(new Event("input")));
   save();buildSettings();run();};
 $("#prev").onclick=()=>shiftDate(-1);$("#next").onclick=()=>shiftDate(1);
 $("#today").onclick=()=>{$("#date").value=todayStr();run();};
 $("#date").onchange=run;
 $("#fType").value="";$("#q").value="";["#q","#fType","#fEast","#fMag"].forEach(s=>$(s).oninput=render);$("#fSmall").value=S.minFill??15;$("#fMag").value=S.magMax??14;$("#fMag").addEventListener("input",()=>{S.magMax=$("#fMag").value;save();});$("#fSmall").oninput=()=>{S.minFill=parseFloat($("#fSmall").value)||0;save();render();};
+$("#packOn").checked=!!S.packOn;$("#packAt").value=S.packAt||"00:00";$("#packN").value=S.packN||30;
+$("#packOn").onchange=e=>{S.packOn=e.target.checked;save();run();};
+$("#packAt").onchange=e=>{if(!/^\d{1,2}:\d{2}$/.test(e.target.value)){e.target.value=S.packAt||"00:00";return;}S.packAt=e.target.value;save();run();};
+$("#packN").onchange=e=>{const v=Math.round(+e.target.value);if(!(v>=1)){e.target.value=S.packN||30;return;}S.packN=v;save();run();};
 $("#smartEq").onchange=e=>{S.trains.forEach(t=>{if(smartOf(t))t.eq=e.target.checked;});save();buildSettings();run();};
 $("#smartOnly").checked=!!S.smartOnly;$("#smartOnly").onchange=e=>{S.smartOnly=e.target.checked;save();run();};
 fWest.checked=S.incWest!==false;$("#fEast").value=S.eastMin??1;
