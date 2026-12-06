@@ -397,6 +397,18 @@ test("Cloud bar: each hour coloured clear / partly / cloudy, with a key", async 
   await ctx.close();
 });
 
+test("Each scope sits in a box outlined like the chosen camera", async () => {
+  const { page, ctx } = await open({});
+  const b = await ev(page, () => {
+    const s = document.querySelector("#settings") || document.querySelector("#trainInputs").closest("section"); s.hidden = false; s.style.display = "block"; buildSettings();
+    const st = e => { const c = getComputedStyle(e); return [c.borderTopColor, c.borderTopWidth, c.borderRadius]; };
+    return { rows: [...document.querySelectorAll("#trainInputs .trainRow")].map(st), cam: st(document.querySelector("#myCams .camRow.on")) };
+  });
+  assert.ok(b.rows.length >= 1);
+  for (const r of b.rows) assert.deepEqual(r, b.cam);
+  await ctx.close();
+});
+
 test("Settings has a Troubleshooting section with the Firefox keep-data steps", async () => {
   const { page, ctx, errors } = await open({});
   const t = await ev(page, () => { const f = document.querySelector("#trouble"); return f && { legend: f.querySelector("legend").textContent, n: f.querySelectorAll("details").length, text: f.textContent.replace(/\s+/g, " ") }; });
