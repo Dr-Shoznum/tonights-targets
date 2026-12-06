@@ -116,7 +116,7 @@ html[data-red] .badge{background:#3a0000;color:var(--good)}
 .tc2{color:var(--muted);font-size:12.5px;margin-top:2px}
 .tbar{position:relative;height:4px;background:var(--line);border-radius:2px;margin-top:7px}
 .tbar i{position:absolute;top:0;height:4px;background:var(--accent);border-radius:2px}
-.cloudRow{margin-top:8px}.cloudBar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line);margin-top:4px}.cloudBar i{display:block;height:8px}.cloudBar{position:relative}
+.cloudRow{margin-top:8px}.barLbl{margin-top:6px;display:flex;align-items:center;gap:6px}.barLbl .moonIcon{width:16px;height:16px}.cloudBar.moonBar{background:#4a5059}.moonBar b{position:absolute;top:0;bottom:0;background:#f2f4f7;border-radius:4px}html[data-red] .cloudBar.moonBar{background:#2a0000}html[data-red] .moonBar b{background:var(--moon)}.cloudBar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line);margin-top:4px}.cloudBar i{display:block;height:8px}.cloudBar{position:relative}
 .cloudScale .cs2{transform:none;color:var(--text)}.cloudScale .cs2::before{left:0}
 .cloudScale{position:relative;height:30px;font-size:11px;color:var(--muted);margin-top:1px}
 .cloudScale span{position:absolute;top:4px;transform:translateX(-50%);white-space:nowrap;line-height:1.2}
@@ -124,7 +124,7 @@ html[data-red] .badge{background:#3a0000;color:var(--good)}
 .cloudScale .cs0{left:0;transform:none;text-align:left}.cloudScale .cs0::before{left:0}
 .cloudScale .cs1{left:auto;right:0;transform:none;text-align:right}.cloudScale .cs1::before{left:auto;right:0}
 .cloudScale .cs0,.cloudScale .cs1{color:var(--text)}.cloudScale small{display:block;color:var(--muted);font-size:10px}
-.nw{white-space:nowrap}.moonRow{display:flex;align-items:center;gap:10px;margin-top:6px}.moonIcon{flex:0 0 auto}
+.nw{white-space:nowrap}.moonIcon{flex:0 0 auto}
 html[data-red] .moonIcon path{fill:#a02020}
 .trainRow{margin:8px 0;padding-bottom:6px;border-bottom:1px solid var(--line)}
 .trTop{display:flex;gap:6px;align-items:center}.camRow.on{border-color:var(--accent)}.trName{width:180px}
@@ -711,21 +711,9 @@ function moonSVG(k,waxing,south){const r=11,rx=(r*Math.abs(1-2*k)).toFixed(2),fl
     (k<0.01?"":`<path${flip} d="M0,-${r} A${r},${r} 0 0 1 0,${r} A${rx},${r} 0 0 ${sw} 0,-${r}Z" fill="#e9e4d4"/>`)+`</svg>`;}
 function run(){TR=rigs();{const n=$("#filterNote");if(n)n.textContent=filterF()!==1?` through your filter (${!S.filter||S.filter==="Other"?"own factor":S.filter.toLowerCase()}, ×${filterF()} sky)`:"";}document.documentElement.classList.toggle("noloc",!hasLoc());if(!hasLoc()){N=null;results=[];return;}
   N=computeNight($("#date").value);
-  const ill=(1+cos(N.mPhase[144]))/2;
-  let rise=-1,set=-1;for(let i=1;i<NS;i++){if(N.mAlt[i-1]<0&&N.mAlt[i]>=0&&rise<0)rise=i;if(N.mAlt[i-1]>=0&&N.mAlt[i]<0&&set<0)set=i;}
   $("#locLabel").textContent=`${Math.abs(S.lat)}°${S.lat<0?"S":"N"} ${Math.abs(S.lon)}°${S.lon<0?"W":"E"}`;
   const dark=N.ds>=0?(N.ss>=0&&N.ss<N.ds?`Sunset <b>${fmtTime(N.t[N.ss])}</b> · `:"")+`Dark <b>${fmtTime(N.t[N.ds])} – ${fmtTime(N.t[N.de])}</b> (${((N.de-N.ds)*STEP/60).toFixed(1)} h)`:"<b class=bad>No astronomical darkness tonight</b>";
-  const waxing=(1+cos(N.mPhase[150]))/2>ill;
-  const pname=ill<0.03?"New moon":ill>0.97?"Full moon":Math.abs(ill-0.5)<0.04?(waxing?"First quarter":"Last quarter"):(waxing?"Waxing ":"Waning ")+(ill<0.5?"crescent":"gibbous");
-  // moon-free dark: stretches of darkness with the Moon below the horizon (best for imaging)
-  const free=[];if(N.ds>=0){let st=-1;for(let i=N.ds;i<=N.de+1;i++){const ok=i<=N.de&&N.dark[i]&&N.mAlt[i]<0;if(ok&&st<0)st=i;if(!ok&&st>=0){free.push([st,i-1]);st=-1;}}}
-  const freeTxt=N.ds<0?"":free.length?free.map(([a,b])=>`${fmtTime(N.t[a])}–${fmtTime(N.t[b])}`).join(", "):"none";
-  const freeH=free.reduce((h,[a,b])=>h+(b-a)*STEP/60,0);
-  const riseSet=`${rise>=0?`<span class="nw">rises <b>${fmtTime(N.t[rise])}</b></span>`:""}${rise>=0&&set>=0?" · ":""}${set>=0?`<span class="nw">sets <b>${fmtTime(N.t[set])}</b></span>`:""}${rise<0&&set<0?(N.mAlt[144]>0?"up all night":"down all night"):""}`;
   $("#summary").innerHTML=`<div>${dark} · sky SQM ${S.sqm}</div>
-    <div class="moonRow">${moonSVG(ill,waxing,S.lat<0)}<div><b>${pname}</b> ${(ill*100).toFixed(0)}% · ${riseSet}<br>
-    <span class="${freeH>=2?"good":freeH>0?"warn":"bad"}">Moon-free dark: ${freeTxt}${free.length?` (${freeH.toFixed(1)} h)`:""}</span><br>
-    <span class="muted" style="font-size:12.5px">${moonPhaseLine()}</span></div></div>
     <div id="clouds"></div>`;
   renderClouds();
   results=CAT.map(analyse);render();if(selected)drawChart(selected);}
@@ -762,15 +750,22 @@ function fitCloudScale(){
   all.filter(e=>!e.classList.contains("keep")).forEach(e=>{const r=R(e);if(kept.some(k=>hit(r,k))||(prev&&hit(r,prev)))e.style.visibility="hidden";else prev=r;});}
 addEventListener("resize",fitCloudScale);
 function renderClouds(){const el=$("#clouds");if(!el||!N)return;
-  if(CL.key!==cloudKey()||Date.now()-CL.at>(CL.err?2:30)*60000){if(!CL.busy){el.innerHTML=`<span class="muted">Loading cloud forecast…</span>`;loadClouds();}return;}
-  if(CL.err){el.innerHTML=`<span class="muted">${CL.err}</span>`;return;}
-  if(N.ds<0){el.innerHTML="";return;}
-  // each forecast value is the cloud at its hour, so it covers half an hour either side, cut to the session
-  // the bar starts at sunset, so the twilight (setting-up time) shows too; the average and clear hours count the dark only
-  const i0=N.ss>=0&&N.ss<N.ds?N.ss:N.ds,tS=N.t[i0],tD=N.t[N.ds],tE=N.t[N.de],len=Math.max(1,tE-tS),H=3600000,hrs=[];
-  CL.t.forEach((t,k)=>{const T=t*1000,a=Math.max(tS,T-H/2),b=Math.min(tE,T+H/2);if(b>a)hrs.push({k,a,b,v:CL.c[k]});});
+  const ill=(1+cos(N.mPhase[144]))/2,waxing=(1+cos(N.mPhase[150]))/2>ill;
+  const moonLbl=`<div class="barLbl">${moonSVG(ill,waxing,S.lat<0)} Moon ${(ill*100).toFixed(0)}% · ${moonPhaseLine().replace(/^Next: /,"")}</div>`;
+  if(N.ds<0){el.innerHTML=moonLbl;return;}
+  // both bars run from sunset to the end of the dark, so the twilight (setting-up time) shows too
+  const i0=N.ss>=0&&N.ss<N.ds?N.ss:N.ds,tS=N.t[i0],tD=N.t[N.ds],tE=N.t[N.de],len=Math.max(1,tE-tS),H=3600000;
+  // the Moon: grey while it's down, white while it's up
+  const ups=[];let st=-1;for(let i=i0;i<=N.de+1;i++){const up=i<=N.de&&N.mAlt[i]>0;if(up&&st<0)st=i;if(!up&&st>=0){ups.push([st,Math.min(i,N.de)]);st=-1;}}
+  const moonBar=`<div class="cloudBar moonBar">${ups.map(([a,b])=>`<b title="Moon up ${fmtTime(N.t[a])}–${fmtTime(N.t[b])}" style="left:${((N.t[a]-tS)/len*100).toFixed(2)}%;width:${Math.max(0.6,(N.t[b]-N.t[a])/len*100).toFixed(2)}%"></b>`).join("")}</div>`;
+  const tail=`${moonLbl}${moonBar}${cloudScale(i0)}`;
+  const msg=t=>{el.innerHTML=`<div class="cloudRow"><span class="muted">☁ ${t}</span>${tail}</div>`;fitCloudScale();};
+  if(CL.key!==cloudKey()||Date.now()-CL.at>(CL.err?2:30)*60000){if(!CL.busy){msg("Loading cloud forecast…");loadClouds();}return;}
+  if(CL.err){msg(CL.err);return;}
+  // each forecast value is the cloud at its hour, so it covers half an hour either side; the average and clear hours count the dark only
+  const hrs=[];CL.t.forEach((t,k)=>{const T=t*1000,a=Math.max(tS,T-H/2),b=Math.min(tE,T+H/2);if(b>a)hrs.push({k,a,b,v:CL.c[k]});});
   const known=hrs.filter(h=>h.v!=null&&h.b>tD).map(h=>({...h,a:Math.max(h.a,tD)}));
-  if(!known.length){el.innerHTML=`<span class="muted">No cloud forecast this far ahead (16 days).</span>`;return;}
+  if(!known.length){msg("No cloud forecast this far ahead (16 days).");return;}
   const kLen=known.reduce((s,h)=>s+h.b-h.a,0),avg=Math.round(known.reduce((s,h)=>s+h.v*(h.b-h.a),0)/kLen);
   const whole=known.filter(h=>h.b-h.a>=H/2),clear=whole.filter(h=>h.v<20).length;
   const nowK=cloudAt(Date.now()),isTonight=$("#date").value===todayStr();
@@ -778,7 +773,7 @@ function renderClouds(){const el=$("#clouds");if(!el||!N)return;
   const cells=hrs.map(({k,a,b,v})=>{const w=((b-a)/len*100).toFixed(3);if(v==null)return `<i style="width:${w}%;background:transparent"></i>`;
     return `<i title="${fmtTime(Math.max(a,CL.t[k]*1000))}: ${v}% (low ${CL.lo[k]}, mid ${CL.mi[k]}, high ${CL.hi[k]})" style="width:${w}%;background:${v<20?"var(--good)":v<50?"var(--warn)":"var(--muted)"};opacity:${(0.35+v/100*0.65).toFixed(2)}"></i>`;}).join("");
   el.innerHTML=`<div class="cloudRow"><span>☁ Clouds: ${nowTxt}dark-hours average <b class="${cloudCls(avg)}">${avg}%</b> · clear hours ${clear} of ${whole.length}</span>
-    <div class="cloudBar">${cells}</div>${cloudScale(i0)}</div>`;fitCloudScale();}
+    <div class="cloudBar">${cells}</div>${tail}</div>`;fitCloudScale();}
 
 
 

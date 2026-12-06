@@ -381,6 +381,22 @@ test("Cloud bar: starts at sunset, labels sunset / session start / end, no strip
   await ctx.close();
 });
 
+test("Moon bar: white exactly while the Moon is up, one short line above it", async () => {
+  const { page, ctx, errors } = await open({ date: "2026-12-20" });
+  await page.waitForSelector("#clouds .moonBar", { timeout: 5000 });
+  const m = await ev(page, () => {
+    const i0 = N.ss < N.ds ? N.ss : N.ds, len = N.t[N.de] - N.t[i0];
+    let upMs = 0; for (let i = i0; i < N.de; i++) if (N.mAlt[i] > 0) upMs += N.t[i + 1] - N.t[i];
+    const segs = [...document.querySelectorAll("#clouds .moonBar b")].reduce((s, b) => s + parseFloat(b.style.width), 0);
+    return { want: upMs / len * 100, got: segs, lbl: document.querySelector("#clouds .barLbl").textContent.trim(), moonRow: !!document.querySelector(".moonRow") };
+  });
+  assert.ok(Math.abs(m.want - m.got) < 2, `moon up ${m.want.toFixed(1)}% of the bar, drawn ${m.got.toFixed(1)}%`);
+  assert.match(m.lbl, /^Moon \d+% · (first quarter|full moon|last quarter|new moon) (tonight|tomorrow|in \d+ days)/);
+  assert.equal(m.moonRow, false, "the old moon block is gone");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test("Source holds no removed sites or personal email", async () => {
   const src = fs.readdirSync(ROOT).filter(f => /\.(html|js|md|webmanifest)$/.test(f)).map(f => fs.readFileSync(path.join(ROOT, f), "utf8")).join("\n");
   for (const bad of [/meteoblue/i, /skippysky/i]) assert.ok(!bad.test(src), `found ${bad}`);
