@@ -168,7 +168,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.12</small></h1>
+  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.13</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <button id="openSettings" class="icon" title="Settings" aria-label="Settings">⚙</button>
@@ -859,10 +859,12 @@ function buildSettings(){fillLatLon();document.querySelectorAll("[data-k]").forE
   $("#trainInputs").appendChild(sm);
   buildFilters();}
 function buildFilters(){$("#calTrain").innerHTML=rigs().map((t,i)=>`<option value="${i}">${escH(t.name)} + ${escH(camShort(t.cam))}</option>`).join("");fillCal();}
-// the calibration boxes keep what was last typed (saved, and in the export)
-const CAL_IDS=["calTrain","calExp","calBg","calBias","calAlt"];
-function fillCal(){const c=S.cal||{};CAL_IDS.forEach(id=>{const el=$("#"+id);if(c[id]!=null&&(el.tagName!=="SELECT"||el.querySelector(`option[value="${c[id]}"]`)))el.value=c[id];});}
-CAL_IDS.forEach(id=>$("#"+id).addEventListener("change",()=>{S.cal=Object.fromEntries(CAL_IDS.map(k=>[k,$("#"+k).value]));save();}));
+// the calibration boxes keep what was last typed for each location (saved, and in the export)
+const CAL_IDS=["calTrain","calExp","calBg","calBias","calAlt"],CAL_EMPTY={calTrain:"0",calExp:"120",calBg:"",calBias:"",calAlt:"60"};
+function calHome(){const l=curLoc();if(l&&!l.cal&&S.cal){l.cal=S.cal;delete S.cal;}return l||S;}  // 1.0.12 kept one set for all locations
+function fillCal(){const c=calHome().cal||CAL_EMPTY;CAL_IDS.forEach(id=>{const el=$("#"+id),v=c[id]??CAL_EMPTY[id];
+  el.value=el.tagName!=="SELECT"||el.querySelector(`option[value="${v}"]`)?v:"0";});}
+CAL_IDS.forEach(id=>$("#"+id).addEventListener("change",()=>{calHome().cal=Object.fromEntries(CAL_IDS.map(k=>[k,$("#"+k).value]));save();}));
 
 const COLS=[
  {k:"name",h:"Target · best scope + camera",v:r=>r.o[0]+" "+r.o[1],f:r=>`<div class="tgt"><span><b>${r.o[1]}</b> <span class="muted">${r.o[0]!==r.o[1]&&!r.o[0].startsWith("WF ")?r.o[0]:""}</span></span>${comboBadge(r)}</div>`},
@@ -1262,7 +1264,7 @@ $("#locEdit").onchange=()=>{const v=$("#locEdit").value;
 $("#locNameV").onchange=()=>{const l=curLoc(),n=$("#locNameV").value.trim();
   if(S.locations.some(x=>x!==l&&x.name===n)){alert(`There is already a location called "${n}".`);$("#locNameV").value=l?l.name:"";return;}
   if(l){if(!n){alert("A location needs a name.");$("#locNameV").value=l.name;return;}l.name=n;S.locName=n;}
-  else{if(!n||!hasLoc())return;const x={name:n};LOC_KEYS.forEach(k=>x[k]=JSON.parse(JSON.stringify(S[k])));S.locations.push(x);S.locName=n;}
+  else{if(!n||!hasLoc())return;const x={name:n};LOC_KEYS.forEach(k=>x[k]=JSON.parse(JSON.stringify(S[k])));if(S.cal){x.cal=S.cal;delete S.cal;}S.locations.push(x);S.locName=n;}
   save();buildLocations();fillLatLon();};
 $("#locNameV").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();e.target.blur();}};
 $("#locDel").onclick=()=>{const l=curLoc();if(!l)return;

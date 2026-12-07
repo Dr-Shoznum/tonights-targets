@@ -402,6 +402,30 @@ test("Calibrate sky saves the SQM into the selected location (kept after switchi
   await ctx.close();
 });
 
+test("Each location keeps its own calibration numbers and SQM (switching never carries one site's numbers to another)", async () => {
+  const H = [0, 0, 0, 0, 0, 0, 0, 0];
+  const locs = [{ name: "Site A", lat: -34, lon: 149, tz: "Australia/Sydney", sqm: 21, horizon: H },
+                { name: "Site B", lat: -33.87, lon: 151.21, tz: "Australia/Sydney", sqm: 20, horizon: H }];
+  const { page, ctx, errors } = await open({ settings: { ...SYD, locName: "Site A", locations: locs, cal: { calTrain: "0", calExp: "30", calBg: "999", calBias: "500", calAlt: "45" } } });
+  await openSettings(page);
+  const box = () => ev(page, () => ["calExp", "calBg", "calBias", "calAlt"].map(id => document.querySelector("#" + id).value));
+  assert.deepEqual(await box(), ["30", "999", "500", "45"], "1.0.12's single set moves to the selected location");
+  const calibrate = vals => page.evaluate(vals => { ["calExp", "calBg", "calBias", "calAlt"].forEach((id, i) => { const el = document.querySelector("#" + id); el.value = vals[i]; el.dispatchEvent(new Event("change")); });
+    document.querySelector("#calGo").click(); return S.sqm; }, vals);
+  const a = await calibrate(["60", "660", "500", "80"]);
+  await page.selectOption("#locEdit", "1");
+  assert.deepEqual(await box(), ["120", "", "", "60"], "Site B starts with empty boxes, not Site A's");
+  assert.equal(await ev(page, () => S.sqm), 20);
+  const b = await calibrate(["120", "900", "500", "70"]);
+  await page.selectOption("#locEdit", "0");
+  assert.deepEqual(await box(), ["60", "660", "500", "80"], "Site A's numbers are still Site A's");
+  assert.deepEqual(await ev(page, () => [S.sqm, S.locations.map(l => l.sqm), S.cal]), [a, [a, b], undefined]);
+  await page.selectOption("#locEdit", "1");
+  assert.deepEqual(await box(), ["120", "900", "500", "70"]);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test("Cloud forecast: only rounded coordinates are sent, and the bar is drawn", async () => {
   const { page, ctx, outside } = await open({ settings: { ...SYD, lat: -33.87654, lon: 151.20987 } });
   await page.waitForSelector("#clouds .cloudRow", { timeout: 5000 });
