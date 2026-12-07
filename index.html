@@ -168,7 +168,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.11</small></h1>
+  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.12</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <button id="openSettings" class="icon" title="Settings" aria-label="Settings">⚙</button>
@@ -792,7 +792,7 @@ window.addEventListener("error",e=>{let d=document.getElementById("errBox");if(!
 function tzOK(z){try{new Intl.DateTimeFormat("en",{timeZone:z});return !!z;}catch(e){return false;}}
 if(!tzOK(S.tz)){S.tz=tzOK(DEFAULTS.tz)?DEFAULTS.tz:"UTC";}
 const fWest=$("#fWest");
-let lastWhy=null;let sortKey="eStart",sortAsc=true,selected=null,results=[];
+let lastWhy=null;let sortKey=S.sortKey||"eStart",sortAsc=S.sortAsc!==false,selected=null,results=[];
 function todayStr(){const now=new Date();const parts=new Intl.DateTimeFormat("en-CA",{timeZone:S.tz,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",hour12:false}).formatToParts(now);
   const g=k=>parts.find(p=>p.type===k).value;let d=new Date(Date.UTC(+g("year"),+g("month")-1,+g("day")));
   // before noon it may still be last night (imaging at 2 am): use yesterday's date until that night's sunrise
@@ -858,7 +858,11 @@ function buildSettings(){fillLatLon();document.querySelectorAll("[data-k]").forE
     S.trains.push({name:m.name,fl:m.fl,ap:m.ap,smart:m.name,eq:false});save();buildSettings();run();};
   $("#trainInputs").appendChild(sm);
   buildFilters();}
-function buildFilters(){$("#calTrain").innerHTML=rigs().map((t,i)=>`<option value="${i}">${escH(t.name)} + ${escH(camShort(t.cam))}</option>`).join("");}
+function buildFilters(){$("#calTrain").innerHTML=rigs().map((t,i)=>`<option value="${i}">${escH(t.name)} + ${escH(camShort(t.cam))}</option>`).join("");fillCal();}
+// the calibration boxes keep what was last typed (saved, and in the export)
+const CAL_IDS=["calTrain","calExp","calBg","calBias","calAlt"];
+function fillCal(){const c=S.cal||{};CAL_IDS.forEach(id=>{const el=$("#"+id);if(c[id]!=null&&(el.tagName!=="SELECT"||el.querySelector(`option[value="${c[id]}"]`)))el.value=c[id];});}
+CAL_IDS.forEach(id=>$("#"+id).addEventListener("change",()=>{S.cal=Object.fromEntries(CAL_IDS.map(k=>[k,$("#"+k).value]));save();}));
 
 const COLS=[
  {k:"name",h:"Target · best scope + camera",v:r=>r.o[0]+" "+r.o[1],f:r=>`<div class="tgt"><span><b>${r.o[1]}</b> <span class="muted">${r.o[0]!==r.o[1]&&!r.o[0].startsWith("WF ")?r.o[0]:""}</span></span>${comboBadge(r)}</div>`},
@@ -985,7 +989,7 @@ function render(){if(!N)return;
   const cols=[...COLS.slice(0,4),trainCol(),...COLS.slice(4)];
   if(!cols.some(c=>c.k===sortKey)){sortKey="eStart";sortAsc=true;}
   $("#head").innerHTML=cols.map(c=>`<th data-k="${c.k}" class="${c.k===sortKey?"sorted"+(sortAsc?" asc":""):""}">${c.h}</th>`).join("");
-  document.querySelectorAll("#head th").forEach(th=>th.onclick=()=>{const k=th.dataset.k;if(sortKey===k)sortAsc=!sortAsc;else{sortKey=k;sortAsc=(k==="name"||k==="eStart"||k==="transit");}render();});
+  document.querySelectorAll("#head th").forEach(th=>th.onclick=()=>{const k=th.dataset.k;if(sortKey===k)sortAsc=!sortAsc;else{sortKey=k;sortAsc=(k==="name"||k==="eStart"||k==="transit");}S.sortKey=sortKey;S.sortAsc=sortAsc;save();render();});
   const ft=$("#fType").value,minE=parseFloat($("#fEast").value)||0;
   const mv=parseFloat($("#fMag").value),magMax=isNaN(mv)?null:mv;
   const why={type:0,size:0,mag:0,east:0,pack:0};
@@ -1076,7 +1080,7 @@ function drawAlt(r){const cv=$("#chart");if(!cv||!N)return;const{pts}=track(r.o)
 $("#calGo").onclick=()=>{const t=rigs()[+$("#calTrain").value],exp=+$("#calExp").value,bg=+$("#calBg").value,bias=+$("#calBias").value,alt=+$("#calAlt").value;
   if(!(exp>0&&bg>bias&&alt>5)){$("#calOut").textContent="Need exposure, a background above the bias, and an altitude.";return;}
   const rate=(bg-bias)*camOf(t).eadu/exp,V=-2.5*Math.log10(rate/(K0*pixScale(t)**2*apArea(t)*filterF()));
-  S.sqm=Math.round(zenithSqmFrom(V,alt)*100)/100;save();document.querySelector('[data-k="sqm"]').value=S.sqm;
+  S.sqm=Math.round(zenithSqmFrom(V,alt)*100)/100;const l=curLoc();if(l)l.sqm=S.sqm;save();document.querySelector('[data-k="sqm"]').value=S.sqm;
   $("#calOut").textContent=`${rate.toFixed(2)} e⁻/s/px → SQM ${S.sqm}`;run();};
 // ---------- filter ----------
 function buildFilter(){const sel=$("#filterSel"),q=$("#qFilter"),f=filterF(),esc=x=>x.replace(/</g,"&lt;");
@@ -1310,8 +1314,9 @@ fWest.checked=S.incWest!==false;$("#fEast").value=S.eastMin??1;
 fWest.onchange=()=>{S.incWest=fWest.checked;save();if(N){TR=activeRigs();results=CAT.map(analyse);render();}};
 $("#fEast").addEventListener("input",()=>{const v=parseFloat($("#fEast").value);if(isFinite(v)){S.eastMin=v;save();}});
 $("#red").onclick=()=>{const h=document.documentElement;if(h.hasAttribute("data-red"))h.removeAttribute("data-red");else h.setAttribute("data-red","");
-  try{localStorage.setItem(STORE+".red",h.hasAttribute("data-red")?"1":"");}catch(e){}if(selected)drawChart(selected);};
-try{if(localStorage.getItem(STORE+".red"))document.documentElement.setAttribute("data-red","");}catch(e){}
+  S.red=h.hasAttribute("data-red");save();try{localStorage.removeItem(STORE+".red");}catch(e){}if(selected)drawChart(selected);};
+try{if(S.red===undefined&&localStorage.getItem(STORE+".red"))S.red=true;}catch(e){}  // older versions kept red mode in its own key
+if(S.red)document.documentElement.setAttribute("data-red","");
 // type filter as a row of buttons (the hidden <select> still holds the value)
 {const sel=$("#fType"),row=document.createElement("div");row.className="chips";
   const short={"":"All","neb":"Nebulae","pn":"Planetary","gx":"Galaxies","cl":"Clusters","field":"Wide fields"};

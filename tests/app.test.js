@@ -384,6 +384,24 @@ test("Locations: edit a saved one in place, add a new one, delete", async () => 
   await ctx.close();
 });
 
+test("Calibrate sky saves the SQM into the selected location (kept after switching, so it is in the export)", async () => {
+  const locs = [{ name: "Sydney", lat: -33.87, lon: 151.21, tz: "Australia/Sydney", sqm: 19, horizon: [0, 0, 0, 0, 0, 0, 0, 0] },
+                { name: "Dark site", lat: -34, lon: 150, tz: "Australia/Sydney", sqm: 21, horizon: [0, 0, 0, 0, 0, 0, 0, 0] }];
+  const { page, ctx, errors } = await open({ settings: { ...SYD, locName: "Sydney", locations: locs } });
+  await openSettings(page);
+  await page.selectOption("#locEdit", "1");
+  const sqm = await ev(page, () => { const set = (id, v) => document.querySelector(id).value = v;
+    set("#calExp", "60"); set("#calBg", "660"); set("#calBias", "500"); set("#calAlt", "80");
+    document.querySelector("#calGo").click(); return S.sqm; });
+  assert.ok(sqm !== 21 && sqm > 15 && sqm < 23, "calibration changed the SQM: " + sqm);
+  assert.equal(await ev(page, () => S.locations[1].sqm), sqm, "saved into Dark site");
+  await page.selectOption("#locEdit", "0"); await page.selectOption("#locEdit", "1");
+  assert.equal(await ev(page, () => S.sqm), sqm, "still there after switching away and back");
+  assert.equal(await ev(page, () => S.locations[0].sqm), 19, "Sydney untouched");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test("Cloud forecast: only rounded coordinates are sent, and the bar is drawn", async () => {
   const { page, ctx, outside } = await open({ settings: { ...SYD, lat: -33.87654, lon: 151.20987 } });
   await page.waitForSelector("#clouds .cloudRow", { timeout: 5000 });
@@ -897,6 +915,33 @@ test("Red mode is remembered", async () => {
   await page.click("#red");
   await page.reload(); await page.waitForFunction(() => typeof run === "function");
   assert.ok(await ev(page, () => document.documentElement.hasAttribute("data-red")));
+  await ctx.close();
+});
+
+test("Calibration boxes, table sort and red mode are saved (so they go in the export too)", async () => {
+  const { page, ctx, errors } = await open();
+  await page.click("#red");
+  await openSettings(page);
+  await page.evaluate(() => { for (const [id, v] of [["calExp", "60"], ["calBg", "660"], ["calBias", "500"], ["calAlt", "80"]]) {
+    const el = document.querySelector("#" + id); el.value = v; el.dispatchEvent(new Event("change")); } });
+  await page.click("#back");
+  const th = await ev(page, () => [...document.querySelectorAll("#head th")].find(t => t.dataset.k === "name") ? "name" : document.querySelector("#head th").dataset.k);
+  await page.click(`#head th[data-k="${th}"]`);
+  const before = await ev(page, () => [S.red, S.cal, S.sortKey, S.sortAsc]);
+  assert.equal(before[0], true); assert.equal(before[1].calBg, "660"); assert.equal(before[2], th);
+  await page.reload(); await page.waitForFunction(() => typeof run === "function");
+  assert.ok(await ev(page, () => document.documentElement.hasAttribute("data-red")), "red mode kept");
+  assert.deepEqual(await ev(page, () => [["calExp", "calBg", "calBias", "calAlt"].map(id => document.querySelector("#" + id).value), sortKey, sortAsc]),
+    [["60", "660", "500", "80"], before[2], before[3]], "calibration boxes and sort kept");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("Red mode saved by an older version (its own key) still opens red", async () => {
+  const { page, ctx } = await open();
+  await page.evaluate(() => localStorage.setItem("astroTargets.v1.red", "1"));
+  await page.reload(); await page.waitForFunction(() => typeof run === "function");
+  assert.ok(await ev(page, () => document.documentElement.hasAttribute("data-red") && S.red === true));
   await ctx.close();
 });
 
