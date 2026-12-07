@@ -1055,6 +1055,13 @@ test("Tonight: during the night it is the night in progress; after sunrise it is
   await ctx.close();
 });
 
+test("The arrow reads 'Next night ▶' on a computer and just ▶ on a phone", async () => {
+  const wide = await open(); const t1 = await wide.page.innerText("#next"); await wide.ctx.close();
+  const phone = await open({ viewport: { width: 393, height: 851 } }); const t2 = await phone.page.innerText("#next"); await phone.ctx.close();
+  assert.equal(t1.trim(), "Next night ▶");
+  assert.equal(t2.trim(), "▶");
+});
+
 // ---------------------------------------------------------------- golden results
 
 test("Results match the recorded golden answers (Sydney, default setup)", async () => {
