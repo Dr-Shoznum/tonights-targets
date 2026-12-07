@@ -26,7 +26,7 @@ Open it at **https://dr-shoznum.github.io/tonights-targets/**.
 The first time, the app asks where you are imaging from: tap **Use my location** at your site (GPS), or **Enter manually** to type its coordinates. Those are the only two ways a location is set; there is no built-in one. Then, in **⚙ Settings**, save it by name and set your horizon, **My scopes / lenses** and **My cameras**.
 
 - **Night ▶ / Tonight** (or the date box) pick the night; everything is recalculated for that date, so targets follow the seasons.
-- **Filters**: type buttons (Nebulae, Galaxies, Clusters, Wide fields…) and *Smallest target* (% of the frame width) on the main page; *Brighter than mag*, *East of meridian for at least* (hours) and *include targets already past the meridian* in **⚙ Settings → Target list**. Clicking a column heading sorts by it; clicking *Best train · sub* groups targets by train.
+- **Filters**: type buttons (Nebulae, Galaxies, Clusters, Wide fields…) and *Hide targets smaller than* (% of the frame width: a target is listed only if it spans at least that much of the frame on one of your pairings) on the main page; *Brighter than mag*, *East of meridian for at least* (hours) and *include targets already past the meridian* in **⚙ Settings → Target list**. Clicking a column heading sorts by it; clicking *Best train · sub* groups targets by train.
 - **⚙ Settings** opens its own page: location (Use my location, or type the coordinates; pick a saved location to edit or rename it; + New location, then type its name, to add one; Delete this location to remove it), horizon obstructions in 8 directions (set by hand, or **📐 Measure with phone camera (experimental)**: sweep the camera along the tree line all the way round and the compass and tilt sensors fill the sliders in; the picture never leaves the phone), My scopes / lenses (focal length as you image with it, including any flattener, reducer or Barlow), My cameras (from a list of ZWO, ToupTek, QHY, Canon, Nikon and Sony models, or your own details), and sub-length limits.
 - **Night mode** turns everything dim red to keep your night vision.
 
@@ -47,7 +47,7 @@ Sub lengths depend on your sky brightness (SQM) and your camera's read noise at 
 - Sun, Moon, precession and sky position use standard low-precision formulae (good to a few arcminutes).
 - Sky brightness follows Krisciunas & Schaefer (1991): your SQM, brightened for airmass and for the Moon's phase and distance.
 - The catalogue is about 230 hand-picked imaging targets for both hemispheres: Milky Way wide fields for short lenses up to small planetary nebulae and galaxies for focal lengths around 2000 mm. Positions are checked against SIMBAD; sizes are approximate.
-- Very small targets (M57, the Cat's Eye) are under the default Smallest target of 15% of the frame even at 2000 mm. Lower Smallest target to see them.
+- Very small targets (M57, the Cat's Eye) are hidden by the default *Hide targets smaller than* 15% of the frame even at 2000 mm. Lower it to see them.
 - Framing pictures come from the CDS hips2fits service (DSS2 colour, or the Mellinger all-sky survey for wide fields), north up and east left. Only the target's coordinates and frame size are sent.
 - The cloud forecast comes from [Open-Meteo](https://open-meteo.com/) (free, no account; weather data CC BY 4.0). Only your location's coordinates, rounded to 0.01°, are sent.
 
@@ -73,4 +73,4 @@ GitHub runs them on every push (Actions → Tests).
 
 ## Support
 
-If you find it useful, the **♥ Donate** button in the app goes to PayPal.
+If you find it useful, the **♥ Donate** button at the top of the app's Settings goes to PayPal.

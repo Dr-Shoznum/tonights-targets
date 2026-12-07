@@ -94,7 +94,7 @@ button.danger{background:var(--bad);border-color:var(--bad);color:#fff;font-weig
 #locBar{margin:6px 0}#locBar #locSel{flex:1;min-width:0;max-width:520px}
 #today{width:92px;padding-left:4px;padding-right:4px;text-align:center}
 #navBar{margin:6px 0}
-html.phone #topLine{flex-wrap:wrap;gap:8px}html.phone #topLine #appTitle{flex-basis:100%;display:flex;justify-content:space-between;align-items:baseline;font-size:20px}html.phone #topLine #red,html.phone #topLine .donate,html.phone #topLine #openSettings{flex:1 1 0;width:auto;min-height:0;font-size:inherit;line-height:normal;padding:5px 4px;align-self:stretch}html.phone #topLine #openSettings{font-size:1.25em;line-height:1}
+html.phone #topLine{flex-wrap:wrap;gap:8px}html.phone #topLine #appTitle{flex-basis:100%;display:flex;justify-content:space-between;align-items:baseline;font-size:20px}html.phone #topLine #red,html.phone #topLine #openSettings{flex:1 1 0;width:auto;min-height:36px;font-size:inherit;line-height:normal;padding:5px 4px;align-self:stretch}html.phone #topLine #openSettings{font-size:1.25em;line-height:1}
 html.phone #topLine>button,html.phone #topLine>.donate,html.phone #locBar>*,html.phone #navBar>*{min-height:36px;box-sizing:border-box}
 html.phone .chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}html.phone .chips button{padding:4px 6px;min-width:0}
 html.phone #topLine .long,html.phone #navBar .long{display:none}
@@ -148,7 +148,7 @@ html.phone #settingsView .grid button{min-height:36px}
   html.phone #filterBar>label:not(.sl):not(.chk){display:grid;grid-template-columns:5.2em minmax(0,1fr);width:100%;gap:8px}
   html.phone #filterBar>label:not(.sl):not(.chk) select{width:100%;max-width:none!important;min-width:0}
   html.phone #filterBar>#packNL{grid-template-columns:5.2em 64px 1fr}
-  /* Smallest target (% of frame): name, number and the info button on one line, the slider underneath at full width */
+  /* Hide targets smaller than (% of frame): name, number and the info button on one line, the slider underneath at full width */
   html.phone #filterBar>label.sl{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"lt num info" "sl sl sl";width:100%;gap:6px 8px;align-items:center}
   html.phone #filterBar>label.sl .lt{grid-area:lt}
   html.phone #filterBar>label.sl #fSmall{grid-area:num}
@@ -168,10 +168,9 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.8</small></h1>
+  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.9</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
-  <a id="donate" class="donate" href="#" target="_blank" rel="noopener" hidden>♥ Donate</a>
   <button id="openSettings" class="icon" title="Settings" aria-label="Settings">⚙</button>
 </div>
 <div class="bar" id="locBar">
@@ -199,7 +198,7 @@ html.phone #settingsView .grid button{min-height:36px}
   <label style="margin:0" title="The filter you're imaging through tonight. Sub lengths scale with how much sky it lets through. Set your own factor in Settings → Filter.">Filter <select id="qFilter" style="max-width:220px"></select></label>
   <label style="margin:0" title="Image from dark until you pack up. Only targets that reach at least the chosen number of subs on their scope + camera before then are listed.">Pack up <select id="packSel"></select></label>
   <label id="packNL" style="margin:0" hidden>at least <input type="number" id="packN" min="1" step="1" value="30" style="width:64px"> subs</label>
-  <label style="margin:0" title="How much of the frame width a target must fill to be listed (and to count as a good fit for a train). 15% keeps targets big enough to crop to a good image; raise it for frame-filling targets only. Set 0 to show everything.">Smallest target (% of frame) <input type="number" id="fSmall" min="0" max="90" step="5" style="width:60px"> <button id="howToBtn" type="button" title="How to read this list" aria-expanded="false" style="padding:2px 9px">ⓘ</button></label>
+  <label style="margin:0" title="Hides targets that would look small in your pictures: a target is listed only if it spans at least this much of the frame's width on one of your scope + camera pairings. Lower it to see small targets; 0 shows everything.">Hide targets smaller than (% of frame) <input type="number" id="fSmall" min="0" max="90" step="5" style="width:60px"> <button id="howToBtn" type="button" title="How to read this list" aria-expanded="false" style="padding:2px 9px">ⓘ</button></label>
 </div>
 
 <div id="chartBox">
@@ -224,6 +223,7 @@ html.phone #settingsView .grid button{min-height:36px}
 </div>
 
 <details id="howTo" class="muted" style="margin:6px 0"><summary>How to read this list</summary>
+<p class="legend muted" style="margin:4px 0 0"><b>Hide targets smaller than (% of frame)</b>: how big a target must look in your picture to be listed. At 35%, a target must span at least 35% of the frame's width with one of your scope + camera pairings (on a frame 2° wide, at least 0.7° across); anything smaller is hidden. Lower it to see small targets such as planetary nebulae and small galaxies; 0 shows everything.</p>
 <p class="legend muted tableOnly" style="margin:4px 0 0">Beside each target: the <b>best of your scope + camera pairings</b>, the one that frames it largest while it still fits whole. Sub is the exposure for that pairing, ×count how many fit in the time it is up, allowing the gap between subs set in Settings (east h, or total h when past-meridian targets are included). Transit is when the target crosses the meridian, which is when an equatorial mount flips.</p>
 <p class="legend muted cardsOnly" style="margin:4px 0 0"><span class="badge">scope</span> your best scope and camera (frames it largest while it fits) · <span style="display:inline-block;width:22px;height:4px;background:var(--accent);border-radius:2px;vertical-align:middle"></span> when it's up in the east, across tonight's dark <span id="darkSpan"></span>. Subs: how many fit in the time it is up. Flip: when it crosses the meridian. Tap a target to see its framing.</p>
 </details>
@@ -239,7 +239,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <p class="foot muted" style="font-size:12px;margin-top:4px">© 2026 Petar Milevski. All rights reserved. Free to use; not to be copied, modified or republished.</p>
 </div>
 <section id="settingsView" hidden>
-<div class="bar" style="margin-top:4px;justify-content:flex-end"><button id="back">Back to targets →</button></div>
+<div class="bar" style="margin-top:4px"><a id="donate" class="donate" href="#" target="_blank" rel="noopener" hidden>♥ Donate</a><button id="back" style="margin-left:auto">Back to targets →</button></div>
 <h1>Settings</h1>
 <div class="grid">
   <fieldset><legend>Location</legend>

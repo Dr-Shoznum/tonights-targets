@@ -630,6 +630,7 @@ test("Main-page Scope + camera dropdown: best per target, or plan the night on o
   assert.ok(one.length > 0 && one.every(b => b === "Askar 200 f/4"), "every target on the chosen pairing");
   assert.equal(await ev(page, () => TR.length), 1);
   await page.reload(); await page.waitForFunction(() => results && results.length);
+  await setDate(page, "2026-12-06"); // a reload goes back to today; compare the same night
   assert.equal(await ev(page, () => $("#qRig").value), key, "remembered");
   await ev(page, () => { S.trains.push({ name: "DWARF mini", fl: 150, ap: 30, smart: "DWARF mini", eq: true }); save(); run(); });
   const opts2 = await ev(page, () => [...document.querySelectorAll("#qRig option")].map(o => o.textContent));
@@ -953,7 +954,7 @@ test("Northern skies: the big northern targets are listed (London, October)", as
   for (const id of ["M31", "NGC 7000", "IC 1805", "NGC 869/884", "IC 1396"]) assert.ok(ids.includes(id), `${id} not listed`);
 });
 
-test("Long focal length: small targets at 2000 mm, the tiniest once Smallest target is lowered", async () => {
+test("Long focal length: small targets at 2000 mm, the tiniest once Hide targets smaller than is lowered", async () => {
   const { page, ctx } = await open({ settings: { lat: 51.5, lon: -0.13, tz: "Europe/London", trains: [{ name: "C8 f/10", fl: 2032, ap: 203 }] }, date: "2026-09-15" });
   await page.check("#fWest"); await page.dispatchEvent("#fWest", "change"); await page.waitForTimeout(200);
   const listed = () => ev(page, () => [...document.querySelectorAll("#rows tr[data-id]")].map(r => r.dataset.id));
@@ -1013,19 +1014,28 @@ test("Phone: the type buttons fill the width, three to a row, equal widths", asy
   }
 });
 
-test("Phone: title and version on the top line; Night, Donate and Settings below, equal widths", async () => {
+test("Phone: title and version on the top line; Night and Settings below, equal widths; Donate is in Settings", async () => {
   const { page, ctx } = await open({ viewport: { width: 393, height: 851 } });
-  await ev(page, () => { document.querySelector("#donate").hidden = false; });
-  const b = await ev(page, () => Object.fromEntries(["#appTitle", "#appVer", "#red", "#donate", "#openSettings", "#today", "#locSel"].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [s, { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width }]; })));
+  const b = await ev(page, () => Object.fromEntries(["#appTitle", "#appVer", "#red", "#openSettings", "#today", "#locSel"].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [s, { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width }]; })));
   const noBtn = !(await page.$("#locHere"));
+  const donate = await ev(page, () => [!!document.querySelector("#settingsView #donate"), !document.querySelector("#mainView #donate")]);
   await ctx.close();
-  const btn = ["#red", "#donate", "#openSettings"].map(s => b[s]);
+  const btn = ["#red", "#openSettings"].map(s => b[s]);
   for (const x of btn) { assert.ok(x.t >= b["#appTitle"].b - 1, "buttons below the title"); assert.ok(Math.abs(x.w - btn[0].w) <= 1, "equal widths"); assert.ok(Math.abs(x.t - btn[0].t) <= 1, "one row"); }
   assert.ok(Math.abs(b["#appVer"].r - b["#openSettings"].r) <= 1, "version at the right edge");
   assert.ok(Math.abs(btn[0].l - b["#appTitle"].l) <= 1, "row starts at the left edge");
+  assert.deepEqual(donate, [true, true], "Donate is in Settings, not on the main page");
   assert.ok(noBtn, "no Location button on the main page (Use my location is in Settings)");
   assert.ok(Math.abs(b["#locSel"].l - btn[0].l) <= 1 && Math.abs(b["#locSel"].r - b["#today"].r) <= 1, "the location list spans the row");
-  for (const x of btn) assert.ok(Math.abs(x.b - x.t - (b["#today"].b - b["#today"].t)) <= 1, "Night / Donate / Settings as tall as the other buttons");
+  for (const x of btn) assert.ok(Math.abs(x.b - x.t - (b["#today"].b - b["#today"].t)) <= 1, "Night / Settings as tall as the other buttons");
+});
+
+test("The size filter is named plainly and explained in the ⓘ", async () => {
+  const { page, ctx } = await open();
+  const t = await ev(page, () => [document.querySelector("#fSmall").closest("label").textContent, document.querySelector("#howTo").textContent]);
+  await ctx.close();
+  assert.match(t[0], /Hide targets smaller than \(% of frame\)/);
+  assert.match(t[1], /how big a target must look in your picture/);
 });
 
 // ---------------------------------------------------------------- golden results
