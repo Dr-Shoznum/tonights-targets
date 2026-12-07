@@ -599,6 +599,7 @@ test("Pack up at: windows stop at the pack-up time and only targets reaching n s
   const okIdx = await ev(page, () => { const r = results.find(x => x.aEnd != null); return track(r.o).pts.findIndex((q, i) => q.ok && i >= PACK); });
   assert.equal(okIdx, -1, "nothing counts after pack-up");
   await page.reload(); await page.waitForFunction(() => results && results.length);
+  await setDate(page, "2026-12-06"); // a reload goes back to today; compare the same night
   assert.deepEqual(await ev(page, () => [S.packOn, S.packAt, S.packN, $("#packSel").value, $("#packN").value]), [true, "23:00", 200, "23:00", "200"]);
   await page.selectOption("#packSel", "");
   assert.equal((await snap()).n, before.n, "unticked: back to the whole night");
@@ -1036,6 +1037,22 @@ test("The size filter is named plainly and explained in the ⓘ", async () => {
   await ctx.close();
   assert.match(t[0], /Hide targets smaller than \(% of frame\)/);
   assert.match(t[1], /how big a target must look in your picture/);
+});
+
+test("Tonight: during the night it is the night in progress; after sunrise it is the coming night", async () => {
+  const { page, ctx } = await open();
+  const at = async iso => { await page.clock.setFixedTime(new Date(iso)); await page.click("#today"); return page.inputValue("#date"); };
+  // Sydney, 8 December 2026: sunrise about 05:40 AEDT
+  assert.equal(await at("2026-12-08T02:00:00+11:00"), "2026-12-07", "2 am: still last night");
+  assert.equal(await at("2026-12-08T05:00:00+11:00"), "2026-12-07", "before sunrise: still last night");
+  assert.equal(await at("2026-12-08T06:05:00+11:00"), "2026-12-08", "after sunrise: tonight");
+  assert.equal(await at("2026-12-08T13:00:00+11:00"), "2026-12-08");
+  assert.equal(await at("2026-12-08T23:30:00+11:00"), "2026-12-08");
+  // forward with ▶, then Tonight comes back to the same night
+  await page.click("#next"); await page.click("#next");
+  assert.equal(await page.inputValue("#date"), "2026-12-10");
+  assert.equal(await at("2026-12-08T06:05:00+11:00"), "2026-12-08");
+  await ctx.close();
 });
 
 // ---------------------------------------------------------------- golden results

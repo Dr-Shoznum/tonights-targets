@@ -168,7 +168,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.9</small></h1>
+  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.10</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <button id="openSettings" class="icon" title="Settings" aria-label="Settings">⚙</button>
@@ -795,7 +795,10 @@ const fWest=$("#fWest");
 let lastWhy=null;let sortKey="eStart",sortAsc=true,selected=null,results=[];
 function todayStr(){const now=new Date();const parts=new Intl.DateTimeFormat("en-CA",{timeZone:S.tz,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",hour12:false}).formatToParts(now);
   const g=k=>parts.find(p=>p.type===k).value;let d=new Date(Date.UTC(+g("year"),+g("month")-1,+g("day")));
-  if(+g("hour")<12)d=new Date(d-86400000);return d.toISOString().slice(0,10);}
+  // before noon it may still be last night (imaging at 2 am): use yesterday's date until that night's sunrise
+  if(+g("hour")<12){const y=new Date(d-86400000).toISOString().slice(0,10),R=computeNight(y);let e=-1;for(let i=R.sunAlt.length-1;i>=0;i--)if(R.sunAlt[i]<-0.833){e=i;break;}
+    if(e<0||now.getTime()<R.t[Math.min(e+1,R.t.length-1)])d=new Date(d-86400000);}
+  return d.toISOString().slice(0,10);}
 function shiftDate(n){const d=new Date($("#date").value+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+n);$("#date").value=d.toISOString().slice(0,10);run();}
 
 function fillLatLon(){const ln=document.getElementById("locNow");
