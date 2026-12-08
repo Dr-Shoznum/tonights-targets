@@ -74,3 +74,5 @@ GitHub runs them on every push (Actions → Tests).
 ## Support
 
 If you find it useful, the **♥ Donate** button at the top of the app's Settings goes to PayPal.
+
+Ideas or problems? Leave a note in this repository's [Issues](https://github.com/Dr-Shoznum/tonights-targets/issues) (no replies or new features promised). The same link is at the bottom of the app's Settings.
