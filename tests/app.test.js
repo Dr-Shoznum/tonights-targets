@@ -215,19 +215,35 @@ test("Names with quotes and < are shown as text, not markup", async () => {
 
 // ---------------------------------------------------------------- sub length, filter, count
 
-test("Sub length = largest nice value under swamp·rn²/(sky·filter), clamped", async () => {
+test("Sub length = largest nice value under swamp·rn²/(sky·filter·dimmest colour), clamped", async () => {
   const { page, ctx } = await open();
   const bad = await ev(page, () => {
     const out = [];
+    for (const filt of ["Colour camera: no filter / UV-IR cut", "Mono: luminance"])
     for (const f of [1, 0.6, 0.07, 0.03, 3]) for (const V of [17, 19, 21, 22]) for (const t of rigs()) {
-      S.filterF = f; S.minSub = 5; S.maxSub = 1200;
-      const raw = Math.min(Math.max(S.swamp * camOf(t).rn ** 2 / (skyRate(t, V) * f), S.minSub), S.maxSub);
+      S.filter = filt; S.filterF = f; S.minSub = 5; S.maxSub = 1200;
+      const dim = filt.startsWith("Mono") ? 1 : 0.75;
+      const raw = Math.min(Math.max(S.swamp * camOf(t).rn ** 2 / (skyRate(t, V) * f * dim), S.minSub), S.maxSub);
       const want = Math.max(NICE.filter(n => n <= raw).pop() ?? NICE[0], S.minSub);
       if (subFor(t, V) !== want) out.push([f, V, t.name, subFor(t, V), want]);
     }
     return out;
   });
   assert.deepEqual(bad, []);
+  await ctx.close();
+});
+
+test("A colour camera's sub allows for its dimmest colour (0.75 of the raw median)", async () => {
+  const { page, ctx } = await open();
+  const r = await ev(page, () => {
+    S.minSub = 1; S.maxSub = 1200; S.filterF = 1; const t = rigs()[0];
+    // Exact ratio before rounding to a nice value: compare the unrounded formula's inputs.
+    S.filter = "Colour camera: no filter / UV-IR cut"; const c = dimF();
+    S.filter = "Mono: red, green or blue"; const m = dimF();
+    S.filter = "Other"; const o = dimF();
+    return { c, m, o };
+  });
+  assert.deepEqual(r, { c: 0.75, m: 1, o: 0.75 });
   await ctx.close();
 });
 

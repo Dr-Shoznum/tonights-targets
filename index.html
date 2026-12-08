@@ -169,7 +169,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.16</small></h1>
+  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.17</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <button id="openSettings" class="icon" title="Settings" aria-label="Settings">⚙</button>
@@ -236,7 +236,7 @@ html.phone #settingsView .grid button{min-height:36px}
 </table></div>
 <p class="muted" id="count"></p>
 
-<p class="foot muted" style="font-size:12px;margin-top:16px">Sub length: the shortest exposure where sky noise swamps read noise<span id="filterNote"></span>; calibrate it from a real sub in Settings.</p>
+<p class="foot muted" style="font-size:12px;margin-top:16px">Sub length: the shortest exposure where sky noise swamps read noise<span id="filterNote"></span>, in a colour camera's dimmest colour; calibrate it from a real sub in Settings.</p>
 <p class="foot muted" style="font-size:12px;margin-top:4px">Cloud forecast: <a href="https://open-meteo.com/" target="_blank" rel="noopener" style="color:inherit">Weather data by Open-Meteo.com</a> (CC BY 4.0).</p>
 <p class="foot muted" style="font-size:12px;margin-top:4px">© 2026 Petar Milevski. All rights reserved. Free to use; not to be copied, modified or republished.</p>
 </div>
@@ -299,7 +299,7 @@ html.phone #settingsView .grid button{min-height:36px}
   </fieldset>
   <fieldset><legend>Calibrate sky from a real sub (moonless)</legend>
     <label>Scope + camera<select id="calTrain"></select></label>
-    <p class="muted" style="font-size:12px;margin:2px 0 8px">Use a sub taken through the filter set above.</p>
+    <p class="muted" style="font-size:12px;margin:2px 0 8px">Use a sub taken through the filter set above. Enter the median of the whole raw sub; for a colour camera the sub length then allows for its dimmest colour, which gets about 0.75 of that.</p>
     <label>Exposure (s)<input type="number" id="calExp" value="120"></label>
     <label>Background median (ADU)<input type="number" id="calBg"></label>
     <label>Bias / dark median (ADU)<input type="number" id="calBias"></label>
@@ -725,7 +725,12 @@ const FILTERS=[
   ["Mono: narrowband 3 nm",0.03]];
 const filterF=()=>{const f=+S.filterF;return f>0&&f<=3?f:1;};
 const NICE=[5,10,15,20,30,45,60,90,120,150,180,240,300,360,420,480,600,900,1200];
-function subFor(t,V){const rn=camOf(t).rn;let s=S.swamp*rn*rn/(skyRate(t,V)*filterF());s=Math.min(Math.max(s,S.minSub),S.maxSub);
+// A colour camera's raw median is mostly its green pixels; the dimmest colour gets less sky,
+// and it is the one that has to swamp read noise. Measured on dark-site subs (ASI2600MC,
+// UV/IR cut): 0.73 and 0.88 of the median, so colour cameras use 0.75.
+const DIM_COLOUR=0.75;
+const dimF=()=>/^Mono/.test(S.filter||"")?1:DIM_COLOUR;
+function subFor(t,V){const rn=camOf(t).rn;let s=S.swamp*rn*rn/(skyRate(t,V)*filterF()*dimF());s=Math.min(Math.max(s,S.minSub),S.maxSub);
   if(t.maxExp)s=Math.min(s,t.maxExp);
   let best=NICE[0];for(const n of NICE){if(n<=s)best=n;}best=Math.max(best,S.minSub);return t.maxExp?Math.min(best,t.maxExp):best;}
 
