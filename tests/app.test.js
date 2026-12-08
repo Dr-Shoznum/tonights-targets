@@ -969,6 +969,30 @@ test("Red mode saved by an older version (its own key) still opens red", async (
   await ctx.close();
 });
 
+test("West of meridian too: a tick box on the main page, saved, and it changes the list", async () => {
+  const { page, ctx, errors } = await open({ date: "2026-12-06" });
+  assert.equal(await ev(page, () => !!document.querySelector("#filterBar #fWest") && !document.querySelector("#settingsView #fWest")), true, "on the main bar, not in Settings");
+  assert.equal(await page.isChecked("#fWest"), true, "ticked by default");
+  const count = () => ev(page, () => document.querySelectorAll("#rows tr[data-id]").length);
+  const on = await count();
+  await page.click("#fWest"); await page.waitForTimeout(200);
+  const off = await count();
+  assert.ok(off < on, `unticked lists fewer (${off} < ${on})`);
+  await page.reload(); await page.waitForFunction(() => typeof run === "function");
+  assert.equal(await page.isChecked("#fWest"), false, "kept after a reload");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("Phone: hidden filter-bar items stay hidden ('at least N subs' only with a pack-up time)", async () => {
+  const { page, ctx } = await open({ viewport: { width: 375, height: 812 } });
+  assert.equal(await page.isVisible("#packNL"), false, "Image all night: no sub count");
+  const opt = await ev(page, () => [...document.querySelectorAll("#packSel option")].find(o => o.value).value);
+  await page.selectOption("#packSel", opt); await page.waitForTimeout(150);
+  assert.equal(await page.isVisible("#packNL"), true, "with a pack-up time: shown");
+  await ctx.close();
+});
+
 // ---------------------------------------------------------------- whole page
 
 test("Every view renders with no script errors (desktop and phone, through the year)", async () => {

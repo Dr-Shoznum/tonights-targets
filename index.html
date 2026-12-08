@@ -148,6 +148,7 @@ html.phone #settingsView .grid button{min-height:36px}
   html.phone #filterBar>label:not(.sl):not(.chk){display:grid;grid-template-columns:5.2em minmax(0,1fr);width:100%;gap:8px}
   html.phone #filterBar>label:not(.sl):not(.chk) select{width:100%;max-width:none!important;min-width:0}
   html.phone #filterBar>#packNL{grid-template-columns:5.2em 64px 1fr}
+  html.phone #filterBar>label[hidden]{display:none!important}
   /* Hide targets smaller than (% of frame): name, number and the info button on one line, the slider underneath at full width */
   html.phone #filterBar>label.sl{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"lt num info" "sl sl sl";width:100%;gap:6px 8px;align-items:center}
   html.phone #filterBar>label.sl .lt{grid-area:lt}
@@ -168,7 +169,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.13</small></h1>
+  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.14</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <button id="openSettings" class="icon" title="Settings" aria-label="Settings">⚙</button>
@@ -199,6 +200,7 @@ html.phone #settingsView .grid button{min-height:36px}
   <label style="margin:0" title="Image from dark until you pack up. Only targets that reach at least the chosen number of subs on their scope + camera before then are listed.">Pack up <select id="packSel"></select></label>
   <label id="packNL" style="margin:0" hidden>at least <input type="number" id="packN" min="1" step="1" value="30" style="width:64px"> subs</label>
   <label style="margin:0" title="Hides targets that would look small in your pictures: a target is listed only if it spans at least this much of the frame's width on one of your scope + camera pairings. Lower it to see small targets; 0 shows everything.">Hide targets smaller than (% of frame) <input type="number" id="fSmall" min="0" max="90" step="5" style="width:60px"> <button id="howToBtn" type="button" title="How to read this list" aria-expanded="false" style="padding:2px 9px">ⓘ</button></label>
+  <label class="chk" style="margin:0" title="Also list targets already west of the meridian (past their highest point), as long as they stay up long enough. Untick to see only targets still rising in the east."><input type="checkbox" id="fWest" style="width:18px;height:18px;margin:0"> West of meridian too</label>
 </div>
 
 <div id="chartBox">
@@ -262,7 +264,6 @@ html.phone #settingsView .grid button{min-height:36px}
   <fieldset><legend>Target list</legend>
     <label style="margin:4px 0" title="Hide targets fainter than this magnitude. Leave empty for no limit. Objects with no listed magnitude (most nebulae) are always shown.">Brighter than mag <input type="number" id="fMag" step="0.5" min="0" placeholder="any" style="width:64px"></label>
     <label style="margin:4px 0">East of meridian for at least <input type="number" id="fEast" step="0.5" min="0" value="1" style="width:60px"> h</label>
-    <label class="chk" style="margin:6px 0;justify-content:flex-start"><input type="checkbox" id="fWest" style="width:20px;height:20px;margin:0"> include targets already past the meridian</label>
   </fieldset>
   <fieldset><legend>Horizon (obstructed up to this altitude °)</legend>
     <div id="horizonInputs"></div>
