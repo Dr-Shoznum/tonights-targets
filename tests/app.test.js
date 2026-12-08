@@ -215,7 +215,7 @@ test("Names with quotes and < are shown as text, not markup", async () => {
 
 // ---------------------------------------------------------------- sub length, filter, count
 
-test("Sub length = largest nice value under swamp·rn²/(sky·filter·dimmest colour), clamped", async () => {
+test("Sub length = smallest nice value at or above swamp·rn²/(sky·filter·dimmest colour), clamped", async () => {
   const { page, ctx } = await open();
   const bad = await ev(page, () => {
     const out = [];
@@ -224,8 +224,43 @@ test("Sub length = largest nice value under swamp·rn²/(sky·filter·dimmest co
       S.filter = filt; S.filterF = f; S.minSub = 5; S.maxSub = 1200;
       const dim = filt.startsWith("Mono") ? 1 : 0.75;
       const raw = Math.min(Math.max(S.swamp * camOf(t).rn ** 2 / (skyRate(t, V) * f * dim), S.minSub), S.maxSub);
-      const want = Math.max(NICE.filter(n => n <= raw).pop() ?? NICE[0], S.minSub);
+      let want = NICE.find(n => n >= raw - 1e-9);
+      if (want === undefined || want > S.maxSub) want = NICE.filter(n => n <= S.maxSub).pop() ?? NICE[0];
+      want = Math.max(want, S.minSub);
       if (subFor(t, V) !== want) out.push([f, V, t.name, subFor(t, V), want]);
+    }
+    return out;
+  });
+  assert.deepEqual(bad, []);
+  await ctx.close();
+});
+
+test("A rounded sub never falls short of the minimum that swamps read noise", async () => {
+  const { page, ctx } = await open();
+  const bad = await ev(page, () => {
+    const out = []; S.minSub = 5; S.maxSub = 1200; S.filterF = 1;
+    for (let V = 18; V <= 22; V += 0.1) for (const t of rigs()) {
+      const raw = S.swamp * camOf(t).rn ** 2 / (skyRate(t, V) * dimF());
+      const s = subFor(t, V);
+      if (raw <= S.maxSub && s < raw - 1e-9) out.push([t.name, +V.toFixed(1), s, +raw.toFixed(1)]);
+    }
+    return out;
+  });
+  assert.deepEqual(bad, []);
+  await ctx.close();
+});
+
+test("The Sky column is the darkest sky in the window, and the sub is worked out from it", async () => {
+  const { page, ctx } = await open({ date: "2026-12-06" });
+  const bad = await ev(page, () => {
+    const out = [];
+    for (const r of results.filter(r => r.best >= 0 && r.mid >= 0)) {
+      const { p, pts } = track(r.o);
+      const win = []; for (let i = 0; i < pts.length; i++) if (pts[i].ok && (fWest.checked || pts[i].ha < 0)) win.push(i);
+      let darkest = -99;
+      for (const i of win) darkest = Math.max(darkest, skyMag(pts[i].alt, N.mAlt[i], angSep(p.ra, p.dec, N.mRa[i], N.mDec[i]), N.mPhase[i], S.sqm));
+      const atMid = skyMag(pts[r.mid].alt, N.mAlt[r.mid], angSep(p.ra, p.dec, N.mRa[r.mid], N.mDec[r.mid]), N.mPhase[r.mid], S.sqm);
+      if (Math.abs(r.skyV - darkest) > 1e-9 || r.skyV < atMid - 1e-9 || r.subs[r.best] !== subFor(TR[r.best], r.skyV)) out.push(r.o[0]);
     }
     return out;
   });
@@ -648,17 +683,17 @@ test("Pack up at: windows stop at the pack-up time and only targets reaching n s
   assert.equal(opts[0], "Image all night"); assert.equal(opts[1], "at 20:00"); assert.equal(opts[opts.length - 1], "at 05:00");
   await page.selectOption("#packSel", "23:00");
   assert.equal(await ev(page, () => document.querySelector("#packNL").getBoundingClientRect().width > 0), true, "sub count shown once a time is chosen");
-  await page.fill("#packN", "200"); await page.dispatchEvent("#packN", "change");
+  await page.fill("#packN", "100"); await page.dispatchEvent("#packN", "change");
   const after = await snap();
   const packTime = await ev(page, () => fmtTime(N.t[PACK]));
   assert.equal(packTime, "23:00", "pack-up step lands on 23:00");
   assert.ok(after.n > 0 && after.n < before.n, `fewer targets (${after.n} of ${before.n})`);
-  for (const r of after.rows) { assert.ok(r.end < after.pack, `${r.id} window ends before pack-up`); assert.ok(r.subs >= 200, `${r.id} has ${r.subs} subs`); }
+  for (const r of after.rows) { assert.ok(r.end < after.pack, `${r.id} window ends before pack-up`); assert.ok(r.subs >= 100, `${r.id} has ${r.subs} subs`); }
   const okIdx = await ev(page, () => { const r = results.find(x => x.aEnd != null); return track(r.o).pts.findIndex((q, i) => q.ok && i >= PACK); });
   assert.equal(okIdx, -1, "nothing counts after pack-up");
   await page.reload(); await page.waitForFunction(() => results && results.length);
   await setDate(page, "2026-12-06"); // a reload goes back to today; compare the same night
-  assert.deepEqual(await ev(page, () => [S.packOn, S.packAt, S.packN, $("#packSel").value, $("#packN").value]), [true, "23:00", 200, "23:00", "200"]);
+  assert.deepEqual(await ev(page, () => [S.packOn, S.packAt, S.packN, $("#packSel").value, $("#packN").value]), [true, "23:00", 100, "23:00", "100"]);
   await page.selectOption("#packSel", "");
   assert.equal((await snap()).n, before.n, "unticked: back to the whole night");
   assert.deepEqual(errors, []);

@@ -169,7 +169,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.17</small></h1>
+  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.18</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <button id="openSettings" class="icon" title="Settings" aria-label="Settings">⚙</button>
@@ -236,7 +236,7 @@ html.phone #settingsView .grid button{min-height:36px}
 </table></div>
 <p class="muted" id="count"></p>
 
-<p class="foot muted" style="font-size:12px;margin-top:16px">Sub length: the shortest exposure where sky noise swamps read noise<span id="filterNote"></span>, in a colour camera's dimmest colour; calibrate it from a real sub in Settings.</p>
+<p class="foot muted" style="font-size:12px;margin-top:16px">Sub length: the shortest exposure where sky noise swamps read noise<span id="filterNote"></span>, in a colour camera's dimmest colour, under the darkest sky in the target's window (Sky column), rounded up; calibrate it from a real sub in Settings.</p>
 <p class="foot muted" style="font-size:12px;margin-top:4px">Cloud forecast: <a href="https://open-meteo.com/" target="_blank" rel="noopener" style="color:inherit">Weather data by Open-Meteo.com</a> (CC BY 4.0).</p>
 <p class="foot muted" style="font-size:12px;margin-top:4px">© 2026 Petar Milevski. All rights reserved. Free to use; not to be copied, modified or republished.</p>
 </div>
@@ -730,9 +730,13 @@ const NICE=[5,10,15,20,30,45,60,90,120,150,180,240,300,360,420,480,600,900,1200]
 // UV/IR cut): 0.73 and 0.88 of the median, so colour cameras use 0.75.
 const DIM_COLOUR=0.75;
 const dimF=()=>/^Mono/.test(S.filter||"")?1:DIM_COLOUR;
-function subFor(t,V){const rn=camOf(t).rn;let s=S.swamp*rn*rn/(skyRate(t,V)*filterF()*dimF());s=Math.min(Math.max(s,S.minSub),S.maxSub);
-  if(t.maxExp)s=Math.min(s,t.maxExp);
-  let best=NICE[0];for(const n of NICE){if(n<=s)best=n;}best=Math.max(best,S.minSub);return t.maxExp?Math.min(best,t.maxExp):best;}
+// The sub is a MINIMUM (the shortest that swamps read noise), so it rounds UP to the next
+// nice value; rounding down would give a sub that no longer swamps it. Never past the
+// longest sub allowed (Settings, or a smart telescope's limit).
+function subFor(t,V){const rn=camOf(t).rn;let s=S.swamp*rn*rn/(skyRate(t,V)*filterF()*dimF());
+  const cap=t.maxExp?Math.min(S.maxSub,t.maxExp):S.maxSub;s=Math.min(Math.max(s,S.minSub),cap);
+  let best=NICE.find(n=>n>=s-1e-9);if(best===undefined||best>cap){best=NICE[0];for(const n of NICE){if(n<=cap)best=n;}}
+  best=Math.max(best,S.minSub);return t.maxExp?Math.min(best,t.maxExp):best;}
 
 // ---------- the night ----------
 const STEP=5,NS=289;
@@ -773,8 +777,10 @@ function analyse(o){const{p,pts}=track(o);let east=[],all=[],transit=-1,maxAlt=-
   const win=(fWest.checked?all:east);const mid=win.length?win[Math.floor(win.length/2)]:-1;
   const r={o,p,eastH:east.length*STEP/60,totH:all.length*STEP/60,eStart:east[0],eEnd:east[east.length-1],aStart:all[0],aEnd:all[all.length-1],
     transit,transitAlt:90-Math.abs(S.lat-p.dec),maxAlt,mid,moonSep:null,skyV:null,subs:[],fills:[],best:-1,mosaic:false};
+  // Sky: the DARKEST it gets in the window (usually where the target is highest). One sub
+  // length is used all night, and the minimum that swamps read noise is longest there.
   if(mid>=0){r.moonSep=angSep(p.ra,p.dec,N.mRa[mid],N.mDec[mid]);
-    r.skyV=skyMag(pts[mid].alt,N.mAlt[mid],r.moonSep,N.mPhase[mid],S.sqm);
+    for(const i of win){const v=skyMag(pts[i].alt,N.mAlt[i],angSep(p.ra,p.dec,N.mRa[i],N.mDec[i]),N.mPhase[i],S.sqm);if(r.skyV==null||v>r.skyV)r.skyV=v;}
     r.subs=TR.map(t=>subFor(t,r.skyV));}
   const maj=o[5]/60,mn=o[6]/60;
   r.fits=[];
