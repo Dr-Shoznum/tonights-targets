@@ -993,17 +993,12 @@ test("Phone: hidden filter-bar items stay hidden ('at least N subs' only with a 
   await ctx.close();
 });
 
-test("Settings ends with the suggestions link to GitHub Issues (no email anywhere)", async () => {
+test("No contact link or email in the app", async () => {
   const { page, ctx } = await open();
   await openSettings(page);
-  const a = await ev(page, () => { const l = document.querySelector("#settingsView #suggest a"); return l && [l.href, l.target, l.rel, l.offsetParent !== null]; });
-  assert.deepEqual(a, ["https://github.com/Dr-Shoznum/tonights-targets/issues", "_blank", "noopener", true]);
-  assert.match(await page.textContent("#suggest"), /no replies or new features promised/);
-  assert.equal(await ev(page, () => document.querySelectorAll('a[href^="mailto:"]').length), 0);
+  assert.equal(await ev(page, () => document.querySelectorAll('a[href*="/issues"], a[href^="mailto:"], #suggest').length), 0);
   await ctx.close();
 });
-
-// ---------------------------------------------------------------- whole page
 
 test("Every view renders with no script errors (desktop and phone, through the year)", async () => {
   for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 800 }]) {
