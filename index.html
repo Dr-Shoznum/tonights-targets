@@ -26,8 +26,10 @@ details{background:var(--panel);border:1px solid var(--line);border-radius:8px;p
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:10px}
 #settingsView{max-width:760px;margin:0 auto}
 #settingsView .grid{grid-template-columns:1fr}
-#settingsView fieldset{background:var(--panel);padding:12px 16px;min-width:0}
+#settingsView fieldset{background:var(--panel);padding:12px 16px;min-width:0;border:1.5px solid var(--good);border-radius:8px}
+#settingsView fieldset fieldset{border:1px solid var(--line)}
 #settingsView label input[type=number],#settingsView label select{flex:0 0 auto}
+#settingsView select{max-width:100%;min-width:0;flex-shrink:1;text-overflow:ellipsis}  /* a long camera or filter name never pushes a dropdown out of its box */
 #settingsView legend{color:var(--text);font-weight:600}
 fieldset{border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:0}
 legend{color:var(--muted);padding:0 4px}
@@ -179,7 +181,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.29</small></h1>
+  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.30</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <button id="openSettings" class="icon" title="Settings" aria-label="Settings">⚙</button>

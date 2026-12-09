@@ -932,6 +932,32 @@ test("First visit: Load settings file restores an export in one tap, with no que
   await b.ctx.close();
 });
 
+test("Phone Settings: every section has a green border and nothing sticks out of it (long camera and filter names included)", async () => {
+  for (const width of [360, 390, 430]) {
+    const { page, ctx, errors } = await open({ viewport: { width, height: 844 }, context: { isMobile: true, hasTouch: true } });
+    await openSettings(page);
+    const r = await ev(page, () => {
+      document.querySelectorAll("#settingsView details").forEach(d => d.open = true);
+      const good = getComputedStyle(document.documentElement).getPropertyValue("--good").trim(), probe = document.createElement("i");
+      probe.style.color = good; document.body.append(probe); const green = getComputedStyle(probe).color; probe.remove();
+      const top = [...document.querySelectorAll("#settingsView fieldset")].filter(f => !f.parentElement.closest("fieldset")), out = [];
+      for (const f of top) { const fr = f.getBoundingClientRect(), cs = getComputedStyle(f), inner = fr.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight);
+        for (const e of f.querySelectorAll("input,select,button,textarea,label")) if (e.offsetParent && e.getBoundingClientRect().right > inner + 0.5) out.push(`${f.querySelector("legend").textContent}: ${e.id || e.tagName}`); }
+      return { n: top.length, green, borders: top.map(f => getComputedStyle(f).borderTopColor), out, page: document.documentElement.scrollWidth, sel: ["#camAdd", "#filterSel"].map(s => document.querySelector(s).options.length) };
+    });
+    assert.ok(r.n >= 8, "every settings section");
+    assert.ok(r.sel.every(k => k > 5), "the long camera and filter lists are filled");
+    r.borders.forEach(b => assert.equal(b, r.green, `${width}px: green border`));
+    assert.deepEqual(r.out, [], `${width}px: nothing wider than its section`);
+    assert.ok(r.page <= width, `${width}px: page ${r.page}`);
+    // Night mode: the same borders go red with everything else
+    const red = await ev(page, () => { document.documentElement.setAttribute("data-red", ""); return getComputedStyle(document.querySelector("#settingsView fieldset")).borderTopColor; });
+    assert.equal(red, "rgb(255, 80, 80)");
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
+
 test("Phone Settings: Buy me a coffee and Back to targets share one row, same height and width", async () => {
   for (const width of [360, 390, 430]) {
     const { page, ctx, errors } = await open({ viewport: { width, height: 844 }, context: { isMobile: true, hasTouch: true } });
