@@ -169,7 +169,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.21</small></h1>
+  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.22</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <button id="openSettings" class="icon" title="Settings" aria-label="Settings">⚙</button>
@@ -1213,6 +1213,8 @@ const CAMERA_PRESETS=[
   {name:"Altair Hypercam 533C",sensorW:11.3,sensorH:11.3,px:3.76,rn:1.2,eadu:0.25},
   {name:"Altair Hypercam 294C Pro",sensorW:19.1,sensorH:13.0,px:4.63,rn:1.8,eadu:0.25},
   {name:"Svbony SV605CC (IMX533)",sensorW:11.3,sensorH:11.3,px:3.76,rn:1.5,eadu:0.25},
+  {name:"Svbony SV605MC (IMX533 mono)",sensorW:11.3,sensorH:11.3,px:3.76,rn:1.5,eadu:0.25},
+  {name:"Svbony SV405CC (IMX294)",sensorW:19.1,sensorH:13.0,px:4.63,rn:1.8,eadu:0.25},
   {name:"Svbony SV705C (IMX585)",sensorW:11.2,sensorH:6.3,px:2.9,rn:1.0,eadu:0.0625},
   {name:"Atik Horizon II",sensorW:17.6,sensorH:13.3,px:3.8,rn:2.0,eadu:0.0625},
   {name:"Atik Apx60 (full frame)",sensorW:36.0,sensorH:24.0,px:3.76,rn:1.5,eadu:0.25},
@@ -1233,6 +1235,15 @@ const CAMERA_PRESETS=[
   {name:"Sony A7S III",sensorW:35.6,sensorH:23.8,px:8.4,rn:1.5,eadu:1.0},
   {name:"Fujifilm X-T4",sensorW:23.5,sensorH:15.6,px:3.76,rn:2.0,eadu:0.4},
   {name:"Fujifilm X-T5",sensorW:23.5,sensorH:15.6,px:3.03,rn:2.0,eadu:0.25},
+  {name:"QSI 683wsg (KAF-8300)",sensorW:17.96,sensorH:13.52,px:5.4,rn:8.0,eadu:0.5},
+  {name:"QSI 690wsg (ICX814)",sensorW:12.5,sensorH:10.0,px:3.69,rn:3.5,eadu:0.3},
+  {name:"Pentax K-1 II (full frame)",sensorW:35.9,sensorH:24.0,px:4.86,rn:2.0,eadu:0.5},
+  {name:"Pentax K-3 III",sensorW:23.3,sensorH:15.5,px:3.76,rn:2.0,eadu:0.4},
+  {name:"Mallincam SkyRaider DS26C TEC (IMX571)",sensorW:23.5,sensorH:15.7,px:3.76,rn:1.2,eadu:0.25},
+  {name:"Mallincam SkyRaider DS10C TEC (IMX294)",sensorW:19.1,sensorH:13.0,px:4.63,rn:1.8,eadu:0.25},
+  {name:"Meade DSI IV (16 MP)",sensorW:17.6,sensorH:13.3,px:3.8,rn:2.0,eadu:0.0625},
+  {name:"Meade DSI III Pro",sensorW:8.8,sensorH:6.6,px:6.45,rn:8.0,eadu:0.5},
+  {name:"Meade DSI II Pro",sensorW:6.5,sensorH:4.8,px:8.6,rn:8.0,eadu:0.5},
   {name:"SBIG STF-8300M",sensorW:17.96,sensorH:13.52,px:5.4,rn:9.3,eadu:0.37},
   {name:"SBIG STF-8300C",sensorW:17.96,sensorH:13.52,px:5.4,rn:9.3,eadu:0.37},
   {name:"SBIG STT-8300M",sensorW:17.96,sensorH:13.52,px:5.4,rn:9.3,eadu:0.37},
@@ -1273,10 +1284,10 @@ if((S.presetsV||1)<2){CAMERA_PRESETS.forEach(p=>{if(!S.cameras.some(c=>c.name===
   const fix={"ZWO ASI294MC Pro":0.25,"ZWO ASI183MC Pro":0.0625};
   S.cameras.forEach(c=>{if(fix[c.name]&&c.eadu===1.0)c.eadu=fix[c.name];});if(fix[S.camName]&&S.eadu===1.0)S.eadu=fix[S.camName];
   S.presetsV=2;save();}
-// one-off for camera lists saved before the SBIG (3) and other-maker (4) presets: add any preset not already in the list
-if(S.presetsV<4){CAMERA_PRESETS.forEach(p=>{if(!S.cameras.some(c=>c.name===p.name))S.cameras.push(JSON.parse(JSON.stringify(p)));});S.presetsV=4;save();}
+// one-off for camera lists saved before the SBIG (3), other-maker (4) and QSI / Pentax / Meade / Mallincam (5) presets: add any preset not already in the list
+if(S.presetsV<5){CAMERA_PRESETS.forEach(p=>{if(!S.cameras.some(c=>c.name===p.name))S.cameras.push(JSON.parse(JSON.stringify(p)));});S.presetsV=5;save();}
 // group camera lists by maker; cameras you saved yourself come last
-const BRANDS=["ZWO","Player One","ToupTek","QHY","Altair","Svbony","Atik","Moravian","FLI","Starlight Xpress","SBIG","Canon","Nikon","Sony","Fujifilm"];
+const BRANDS=["ZWO","Player One","ToupTek","QHY","Altair","Svbony","Atik","Moravian","FLI","Starlight Xpress","SBIG","QSI","Mallincam","Meade","Canon","Nikon","Sony","Fujifilm","Pentax"];
 const brandOf=n=>BRANDS.find(b=>n.toUpperCase().startsWith(b.toUpperCase()))||(/Sony/.test(n)?"Sony":"Your cameras");
 function groupedOptions(items,opt){const g={};items.forEach(it=>{const b=brandOf(it.name);(g[b]=g[b]||[]).push(it);});
   return [...BRANDS,"Your cameras"].filter(b=>g[b]).map(b=>`<optgroup label="${b}">${g[b].map(opt).join("")}</optgroup>`).join("");}
@@ -1357,7 +1368,7 @@ $("#gpsManual").onclick=()=>{$("#gpsBox").hidden=true;location.hash="settings";s
 $("#chartClose").onclick=closeChart;
 $("#howToBtn").onclick=()=>{const d=$("#howTo");d.open=!d.open;$("#howToBtn").setAttribute("aria-expanded",d.open);};
 $("#reset").onclick=()=>{if(!confirm("Reset everything to the defaults?\n\nThis deletes, on this device:\n• your location and all saved locations\n• your cameras, imaging trains and horizon\n• your sky (SQM) calibration and filters\n\nThe app will then ask for your location again (GPS or enter manually). This can't be undone."))return;
-  S=JSON.parse(JSON.stringify(DEFAULTS));S.cameras=JSON.parse(JSON.stringify(CAMERA_PRESETS));S.camName=CAMERA_PRESETS[0].name;S.addedCanon50=true;S.presetsV=4;S.myCams=[CAMERA_PRESETS[0].name];
+  S=JSON.parse(JSON.stringify(DEFAULTS));S.cameras=JSON.parse(JSON.stringify(CAMERA_PRESETS));S.camName=CAMERA_PRESETS[0].name;S.addedCanon50=true;S.presetsV=5;S.myCams=[CAMERA_PRESETS[0].name];
   $("#fSmall").value=15;$("#fMag").value=14;$("#fEast").value=1;fWest.checked=true;
   $("#qRig").value="";buildPackSel();
   ["#fSmall","#fMag","#fEast"].forEach(s=>$(s).dispatchEvent(new Event("input")));
