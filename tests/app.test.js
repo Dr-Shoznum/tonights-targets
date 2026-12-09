@@ -33,6 +33,11 @@ before(async () => {
 });
 after(async () => { await browser?.close(); server?.close(); });
 
+// Today's date in Sydney (YYYY-MM-DD), plus n days. The cloud tests use it:
+// the fake forecast below follows the real clock, so a fixed night stops
+// being covered a couple of days later and those tests go stale.
+function sydDate(n = 0) { return new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date(Date.now() + n * 86400000)); }
+
 // A fake hourly cloud forecast: clear (0%) on even hours, 100% on odd hours.
 function forecastFor(url) {
   const now = Math.floor(Date.now() / 3600000) * 3600, t = [], c = [];
@@ -501,7 +506,7 @@ test("Cloud bar: starts at sunset, labels sunset / session start / end, no strip
 });
 
 test("Cloud bar: each hour coloured clear / partly / cloudy, with a key", async () => {
-  const { page, ctx, errors } = await open({ date: "2026-12-06" });
+  const { page, ctx, errors } = await open({ date: sydDate() });
   await page.waitForSelector("#clouds .cloudBar i.cc", { timeout: 5000 });
   const c = await ev(page, () => ({
     cells: [...document.querySelectorAll("#clouds .cloudBar:not(.moonBar) i")].map(i => [+i.title.match(/: (\d+)%/)[1], i.className]),
@@ -795,7 +800,7 @@ test("A 'now' mark sits on both bars at the current time, tonight only", async (
   await ctx.route("**/*", r => { const u = r.request().url(); if (u.startsWith(base)) return r.continue();
     if (u.includes("open-meteo")) return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(forecastFor(u)) }); return r.abort(); });
   const page = await ctx.newPage(); const errors = []; page.on("pageerror", e => errors.push(e.message));
-  await page.clock.install({ time: new Date("2026-12-06T12:30:00Z") });   // 23:30 in Sydney
+  await page.clock.install({ time: new Date(sydDate() + "T12:30:00Z") });   // 23:30 tonight in Sydney
   await page.goto(base); await page.waitForFunction(() => typeof run === "function");
   await page.waitForSelector("#clouds .cloudBar", { timeout: 5000 });
   const m = await page.evaluate(() => { const i0 = N.ss < N.ds ? N.ss : N.ds, want = (Date.now() - N.t[i0]) / (N.t[N.de] - N.t[i0]) * 100;
@@ -803,7 +808,7 @@ test("A 'now' mark sits on both bars at the current time, tonight only", async (
   assert.equal(m.n, 2, "on the cloud bar and the Moon bar");
   assert.ok(m.lbl, "'now' on the time scale");
   for (const g of m.got) assert.ok(Math.abs(g - m.want) < 0.1);
-  await setDate(page, "2026-12-09");
+  await setDate(page, sydDate(3));
   assert.equal(await page.evaluate(() => document.querySelectorAll("#clouds .nowMk").length), 0, "not on another night");
   assert.deepEqual(errors, []);
   await ctx.close();

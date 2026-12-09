@@ -169,7 +169,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.18</small></h1>
+  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.19</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <button id="openSettings" class="icon" title="Settings" aria-label="Settings">⚙</button>
@@ -241,7 +241,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <p class="foot muted" style="font-size:12px;margin-top:4px">© 2026 Petar Milevski. All rights reserved. Free to use; not to be copied, modified or republished.</p>
 </div>
 <section id="settingsView" hidden>
-<div class="bar" style="margin-top:4px"><a id="donate" class="donate" href="#" target="_blank" rel="noopener" hidden>♥ Donate</a><button id="back" style="margin-left:auto">Back to targets →</button></div>
+<div class="bar" style="margin-top:4px"><a id="donate" class="donate" href="#" target="_blank" rel="noopener" title="Opens PayPal with A$5 filled in; you can change the amount there" hidden>☕ Buy me a coffee · $5</a><button id="back" style="margin-left:auto">Back to targets →</button></div>
 <h1>Settings</h1>
 <div class="grid">
   <fieldset><legend>Location</legend>
@@ -1352,7 +1352,7 @@ window.addEventListener("hashchange",()=>{showView();if(location.hash!=="#settin
 if(firstVisit)save();
 showView();
 // donate button: shown only once a PayPal link is set here
-const DONATE_URL="https://paypal.me/dpmilevski";
+const DONATE_URL="https://paypal.me/dpmilevski/5AUD";  // PayPal.me with the amount filled in (A$5)
 if(DONATE_URL){$("#donate").href=DONATE_URL;$("#donate").hidden=false;}
 // installable app: offline cache when served over http(s) (not when opened as a file)
 if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});

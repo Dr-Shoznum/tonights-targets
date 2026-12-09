@@ -73,4 +73,4 @@ GitHub runs them on every push (Actions → Tests).
 
 ## Support
 
-If you find it useful, the **♥ Donate** button at the top of the app's Settings goes to PayPal.
+If you find it useful, **☕ Buy me a coffee · $5** at the top of the app's Settings opens PayPal with A$5 filled in (you can change the amount there).
