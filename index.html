@@ -28,6 +28,8 @@ details{background:var(--panel);border:1px solid var(--line);border-radius:8px;p
 #settingsView .grid{grid-template-columns:1fr}
 #settingsView fieldset{background:var(--panel);padding:12px 16px;min-width:0;border:1.5px solid var(--good);border-radius:8px}
 #settingsView fieldset fieldset{border:1px solid var(--line)}
+#settingsView .help{display:none}#settingsView fieldset.showHelp .help{display:block}  /* help text behind each section's ⓘ */
+#settingsView legend .infoBtn{padding:2px 9px;margin-left:8px;font-weight:400;font-size:14px;vertical-align:middle}
 #settingsView label input[type=number],#settingsView label select{flex:0 0 auto}
 #settingsView select{max-width:100%;min-width:0;flex-shrink:1;text-overflow:ellipsis}  /* a long camera or filter name never pushes a dropdown out of its box */
 #settingsView legend{color:var(--text);font-weight:600}
@@ -181,7 +183,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.31</small></h1>
+  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.32</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <button id="openSettings" class="icon" title="Settings" aria-label="Settings">⚙</button>
@@ -258,22 +260,22 @@ html.phone #settingsView .grid button{min-height:36px}
 <h1>Settings</h1>
 <div class="grid">
   <fieldset><legend>Location</legend>
-    <p id="locFirst" hidden style="margin:0 0 8px;padding:8px;border:1px solid #f0b429;border-radius:6px">Paste or type your imaging site's <b>Coordinates</b> below, then type a <b>Name</b> to keep it.</p>
+    <p id="locFirst" hidden style="margin:0 0 8px;padding:8px;border:1px solid #f0b429;border-radius:6px">Paste or type your imaging site's <b>Coordinates</b> below, then type a <b>Name</b> to keep it. Tap <b>ⓘ</b> beside Location for how to copy them from Google Maps.</p>
     <div class="muted" id="locNow" style="margin:4px 0 8px"></div>
     <label>Location<select id="locEdit" style="max-width:62%"></select></label>
     <label id="locNameRow">Name<input type="text" id="locNameV" style="width:170px" maxlength="60" placeholder="Type a name to save it" enterkeyhint="done"></label>
     <label>Coordinates<input type="text" id="coordV" style="width:190px" placeholder="-34.5912, 150.6013" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"></label>
     <p class="muted" id="coordRead" style="font-size:12px;margin:2px 0 4px"></p>
     <p id="locErr" class="muted" hidden style="color:#ff6b6b;margin:2px 0 6px"></p>
-    <p class="muted" style="font-size:12px;margin:2px 0 6px">In Google Maps, long-press your site and copy the numbers it shows (e.g. <code>-34.5912, 150.6013</code>), then paste them here. <code>34.59 S 150.60 E</code>, degrees-minutes-seconds and a Google Maps link work too. A minus or S is south of the equator; a minus or W is west.</p>
+    <p class="muted help" style="font-size:12px;margin:2px 0 6px">In Google Maps, long-press your site and copy the numbers it shows (e.g. <code>-34.5912, 150.6013</code>), then paste them here. <code>34.59 S 150.60 E</code>, degrees-minutes-seconds and a Google Maps link work too. A minus or S is south of the equator; a minus or W is west.</p>
     <label>Time zone<input type="text" data-k="tz" style="width:170px"></label>
     <label title="Sky brightness in mag/arcsec² at the zenith on a moonless night. Calibrate it from a real sub below.">Sky SQM (moonless)<input type="number" step="0.05" data-k="sqm" style="width:64px"></label>
     <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin:8px 0 4px"><button id="locDel">Delete this location</button></div>
     <p class="muted" id="locHint" style="font-size:12px;margin:4px 0 0"></p>
-    <p class="muted" style="font-size:12px;margin:6px 0 0"><b>Privacy:</b> the app never asks for your phone's location; you type the coordinates of the places you image from. Locations and all settings are kept in this browser on this device only. The app has no server and never sends them to its website. The cloud forecast asks Open-Meteo for your coordinates rounded to about 1 km. <b>Measure with phone camera</b> uses the camera and motion sensors only while it is open, only to show the view and read which way the phone points: no picture is taken or sent. Nothing else leaves the device.</p>
+    <p class="muted help" style="font-size:12px;margin:6px 0 0"><b>Privacy:</b> the app never asks for your phone's location; you type the coordinates of the places you image from. Locations and all settings are kept in this browser on this device only. The app has no server and never sends them to its website. The cloud forecast asks Open-Meteo for your coordinates rounded to about 1 km. <b>Measure with phone camera</b> uses the camera and motion sensors only while it is open, only to show the view and read which way the phone points: no picture is taken or sent. Nothing else leaves the device.</p>
     <div style="margin-top:8px"><button id="exportS">Export settings</button> <button id="importS">Import settings</button><input type="file" id="importFile" accept=".json,application/json" hidden></div>
-    <p class="muted" style="font-size:12px;margin:4px 0 0">To use your locations and all settings on another phone or tablet, export a file here and import it there.</p>
-    <p class="muted" style="font-size:12px;margin:4px 0 0"><b>Keep an export as a backup.</b> If your browser clears site data when it closes, or you use private browsing, your settings are lost: allow this site in your browser's privacy settings (see <b>Troubleshooting</b> at the bottom of Settings).</p>
+    <p class="muted help" style="font-size:12px;margin:4px 0 0">To use your locations and all settings on another phone or tablet, export a file here and import it there.</p>
+    <p class="muted help" style="font-size:12px;margin:4px 0 0"><b>Keep an export as a backup.</b> If your browser clears site data when it closes, or you use private browsing, your settings are lost: allow this site in your browser's privacy settings (see <b>Troubleshooting</b> at the bottom of Settings).</p>
   </fieldset>
   <fieldset><legend>Target list</legend>
     <label style="margin:4px 0" title="Hide targets fainter than this magnitude. Leave empty for no limit. Objects with no listed magnitude (most nebulae) are always shown.">Brighter than mag <input type="number" id="fMag" step="0.5" min="0" placeholder="any" style="width:64px"></label>
@@ -282,16 +284,16 @@ html.phone #settingsView .grid button{min-height:36px}
   <fieldset><legend>Horizon (obstructed up to this altitude °)</legend>
     <div id="horizonInputs"></div>
     <div style="margin:8px 0 4px"><button id="hzOpen">📐 Measure with phone camera</button></div>
-    <p class="muted" style="font-size:12px;margin:2px 0 8px">Stand at your site, sweep the camera along the tops of trees and roofs all the way round, and the sliders are filled in. Rough only: check them and drag any slider to change it.</p>
+    <p class="muted help" style="font-size:12px;margin:2px 0 8px">Stand at your site, sweep the camera along the tops of trees and roofs all the way round, and the sliders are filled in. Rough only: check them and drag any slider to change it.</p>
     <label class="sl"><span class="lt">Minimum altitude anywhere (°)</span><input type="number" step="1" data-k="minAlt" style="width:64px"></label>
     <label>Dark when sun below (°)<select data-k="twilight"><option value="-18">-18 astronomical</option><option value="-15">-15</option><option value="-12">-12 nautical</option></select></label>
   </fieldset>
   <fieldset><legend>My scopes / lenses</legend>
-    <p class="muted" style="font-size:12px;margin:0 0 6px">Every scope or lens here is paired with every camera under My cameras. Each pairing is an imaging train, and each target shows the best one of yours. Enter the focal length as you image with it, including any flattener, reducer or Barlow (e.g. 600 mm with a 0.8× reducer = 480 mm). Add the same scope twice to compare with and without.</p>
+    <p class="muted help" style="font-size:12px;margin:0 0 6px">Every scope or lens here is paired with every camera under My cameras. Each pairing is an imaging train, and each target shows the best one of yours. Enter the focal length as you image with it, including any flattener, reducer or Barlow (e.g. 600 mm with a 0.8× reducer = 480 mm). Add the same scope twice to compare with and without.</p>
     <div id="trainInputs"></div>
   </fieldset>
   <fieldset><legend>My cameras</legend>
-    <p class="muted" style="font-size:12px;margin:0 0 6px">The cameras you own. All of them are paired with every scope / lens above, and each target gets the best pairing. Tap a camera to make it the one in use. A camera you enter yourself shows its size and noise fields in its box to fill in.</p>
+    <p class="muted help" style="font-size:12px;margin:0 0 6px">The cameras you own. All of them are paired with every scope / lens above, and each target gets the best pairing. Tap a camera to make it the one in use. A camera you enter yourself shows its size and noise fields in its box to fill in.</p>
     <label>Add a camera I own<select id="camAdd"></select></label>
     <div class="bar" style="margin:4px 0 8px"><button id="camOwn" type="button">＋ My camera isn't listed: enter my own</button></div>
     <div id="myCams"></div>
@@ -301,11 +303,11 @@ html.phone #settingsView .grid button{min-height:36px}
     <label>Pixel size (µm)<input type="number" step="0.01" data-k="px"></label>
     <label>Read noise at your gain (e⁻)<input type="number" step="0.05" data-k="rn"></label>
     <label>Conversion at your gain (e⁻/ADU)<input type="number" step="0.01" data-k="eadu"></label>
-    <p class="muted" style="font-size:12px;margin:4px 0">Listed values are typical, not measured: read noise at unity / HCG gain (ZWO, ToupTek), high-gain mode (QHY) or ISO 800 (Canon, Nikon), and conversion per ADU as saved in your files. Check your maker's chart and change them here if needed. Read noise sets the sub length; conversion is only used to calibrate from a real sub.</p>
+    <p class="muted help" style="font-size:12px;margin:4px 0">Listed values are typical, not measured: read noise at unity / HCG gain (ZWO, ToupTek), high-gain mode (QHY) or ISO 800 (Canon, Nikon), and conversion per ADU as saved in your files. Check your maker's chart and change them here if needed. Read noise sets the sub length; conversion is only used to calibrate from a real sub.</p>
     </div>
   </fieldset>
   <fieldset><legend>Smart telescopes</legend>
-    <p class="muted" style="font-size:12px;margin:0 0 6px">A smart telescope (Seestar, DWARF) uses only its own built-in camera, so it is never paired with your other scopes or cameras. Tick <b>EQ mode</b> if it sits on a wedge, polar aligned: subs can then be longer.</p>
+    <p class="muted help" style="font-size:12px;margin:0 0 6px">A smart telescope (Seestar, DWARF) uses only its own built-in camera, so it is never paired with your other scopes or cameras. Tick <b>EQ mode</b> if it sits on a wedge, polar aligned: subs can then be longer.</p>
     <label>Add a smart telescope<select id="smartAdd"></select></label>
     <div id="smartInputs"></div>
   </fieldset>
@@ -317,11 +319,11 @@ html.phone #settingsView .grid button{min-height:36px}
   <fieldset><legend>Filter</legend>
     <label>Filter type I'm using<select id="filterSel"></select></label>
     <label>Sky let through (× a colour camera, no filter)<input type="number" step="0.01" min="0.005" max="3" id="filterF" style="width:70px"></label>
-    <p class="muted" style="font-size:12px;margin:2px 0 10px">A filter that blocks more sky needs longer subs to swamp read noise, so the sub length is divided by this factor (0.07 → about 14× longer). Pick the filter's type and bandwidth; the factors are typical, so type your own to override. Narrowband subs run long, so raise <b>Longest sub</b> above if your mount guides that long.</p>
+    <p class="muted help" style="font-size:12px;margin:2px 0 10px">A filter that blocks more sky needs longer subs to swamp read noise, so the sub length is divided by this factor (0.07 → about 14× longer). Pick the filter's type and bandwidth; the factors are typical, so type your own to override. Narrowband subs run long, so raise <b>Longest sub</b> above if your mount guides that long.</p>
   </fieldset>
   <fieldset><legend>Calibrate sky from a real sub (moonless)</legend>
     <label>Scope + camera<select id="calTrain"></select></label>
-    <p class="muted" style="font-size:12px;margin:2px 0 8px">Use a sub taken through the filter set above. Enter the median of the whole raw sub; for a colour camera the sub length then allows for its dimmest colour, which gets about 0.75 of that.</p>
+    <p class="muted help" style="font-size:12px;margin:2px 0 8px">Use a sub taken through the filter set above. Enter the median of the whole raw sub; for a colour camera the sub length then allows for its dimmest colour, which gets about 0.75 of that.</p>
     <label>Exposure (s)<input type="number" id="calExp" value="120"></label>
     <label>Background median (ADU)<input type="number" id="calBg"></label>
     <label>Bias / dark median (ADU)<input type="number" id="calBias"></label>
@@ -1424,6 +1426,10 @@ $("#locDel").onclick=()=>{const l=curLoc();if(!l)return;
 // first-visit screen: straight to the Coordinates box (a saved location stays as it is; this starts a new one)
 $("#needManual").onclick=()=>{location.hash="settings";setTimeout(()=>{if(curLoc()){S.locName="New location";save();buildLocations();fillLatLon();}const v=$("#coordV");v.scrollIntoView({block:"center"});v.focus();},50);};
 $("#chartClose").onclick=closeChart;
+// Settings: each section's explanation sits behind an ⓘ beside its heading (hidden until tapped)
+document.querySelectorAll("#settingsView fieldset").forEach(f=>{if(!f.querySelector(".help"))return;const lg=f.querySelector("legend"),b=document.createElement("button");
+  b.type="button";b.className="infoBtn";b.textContent="ⓘ";b.title=`About ${lg.textContent.replace(/\s*\(.*$/,"")}`;b.setAttribute("aria-expanded","false");
+  b.onclick=()=>{const on=f.classList.toggle("showHelp");b.setAttribute("aria-expanded",on);};lg.appendChild(b);});
 $("#howToBtn").onclick=()=>{const d=$("#howTo");d.open=!d.open;$("#howToBtn").setAttribute("aria-expanded",d.open);};
 $("#reset").onclick=()=>{if(!confirm("Reset everything to the defaults?\n\nThis deletes, on this device:\n• your location and all saved locations\n• your cameras, imaging trains and horizon\n• your sky (SQM) calibration and filters\n\nThe app will then ask for your location again (GPS or enter manually). This can't be undone."))return;
   S=JSON.parse(JSON.stringify(DEFAULTS));S.cameras=JSON.parse(JSON.stringify(CAMERA_PRESETS));S.camName=CAMERA_PRESETS[0].name;S.addedCanon50=true;S.presetsV=5;S.myCams=[CAMERA_PRESETS[0].name];

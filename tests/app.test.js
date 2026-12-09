@@ -643,7 +643,7 @@ test("Smart telescopes: each pairs only with its own built-in main camera", asyn
     const all = rigs(), mine = all.filter(x => x.name === "Seestar S50"), t = mine[0];
     return { added: all.length - 0, mine: mine.map(x => x.cam), px: +pixScale(t).toFixed(2), fov: [+fov(t).w.toFixed(2), +fov(t).h.toFixed(2)],
       builtInElsewhere: all.some(x => x.name !== "Seestar S50" && /^Built-in/.test(x.cam)), rows: document.querySelectorAll("#smartInputs .trainRow").length,
-      rowText: [...document.querySelectorAll("#smartInputs .trainRow")].pop().textContent, inScopes: [...document.querySelectorAll("#trainInputs .trainRow")].some(r => /Smart telescope/.test(r.textContent)), section: document.querySelector("#smartInputs").closest("fieldset").previousElementSibling.querySelector("legend").textContent, sub: subFor(t, 20) };
+      rowText: [...document.querySelectorAll("#smartInputs .trainRow")].pop().textContent, inScopes: [...document.querySelectorAll("#trainInputs .trainRow")].some(r => /Smart telescope/.test(r.textContent)), section: document.querySelector("#smartInputs").closest("fieldset").previousElementSibling.querySelector("legend").firstChild.textContent.trim(), sub: subFor(t, 20) };
   });
   assert.equal(r.added, before + 1, "one new pairing, not one per camera");
   assert.deepEqual(r.mine, ["Built-in Sony IMX462"]);
@@ -958,6 +958,28 @@ test("Phone Settings: every section has a green border and nothing sticks out of
     assert.deepEqual(errors, []);
     await ctx.close();
   }
+});
+
+test("Settings: each section's help is hidden behind an ⓘ beside its heading, and tapping it shows and hides that section's help only", async () => {
+  const { page, ctx, errors } = await open({ viewport: { width: 390, height: 844 }, context: { isMobile: true, hasTouch: true } });
+  await openSettings(page);
+  const st = () => ev(page, () => [...document.querySelectorAll("#settingsView fieldset")].filter(f => f.querySelector(".help")).map(f => ({
+    name: f.querySelector("legend").firstChild.textContent.trim(), btn: !!f.querySelector("legend .infoBtn"),
+    shown: [...f.querySelectorAll(".help")].filter(h => h.getBoundingClientRect().height > 0).length, n: f.querySelectorAll(".help").length })));
+  let s = await st();
+  assert.ok(s.length >= 7, "sections with help");
+  for (const x of s) { assert.ok(x.btn, `${x.name} has an ⓘ`); assert.equal(x.shown, 0, `${x.name}: help hidden at first`); }
+  assert.ok(await page.isVisible("#coordRead") && await page.isVisible("#locNow"), "live status lines stay visible");
+  await page.click("#settingsView fieldset:has(#coordV) legend .infoBtn");
+  s = await st();
+  assert.equal(s[0].shown, s[0].n, "Location's help shown");
+  assert.ok(s.slice(1).every(x => x.shown === 0), "other sections stay folded");
+  assert.match(await page.textContent("#settingsView fieldset:has(#coordV)"), /long-press your site/);
+  assert.equal(await page.getAttribute("#settingsView fieldset:has(#coordV) legend .infoBtn", "aria-expanded"), "true");
+  await page.click("#settingsView fieldset:has(#coordV) legend .infoBtn");
+  assert.equal((await st())[0].shown, 0, "tapped again: hidden");
+  assert.deepEqual(errors, []);
+  await ctx.close();
 });
 
 test("Phone Settings: Buy me a coffee and Back to targets share one row, same height and width", async () => {
