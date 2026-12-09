@@ -174,21 +174,21 @@ test("My cameras: add, pick to edit, enter my own, remove", async () => {
   await openSettings(page);
   await page.selectOption("#camAdd", "ZWO ASI533MC Pro");
   assert.deepEqual(await ev(page, () => [S.myCams, S.camName, rigs().length]), [["ZWO ASI2600MC Duo / Pro", "ZWO ASI533MC Pro"], "ZWO ASI533MC Pro", 8]);
-  await page.click("#myCams label:nth-child(1)");
-  assert.equal(await ev(page, () => document.querySelector("#camDetailsH").textContent), "Details: ZWO ASI2600MC Duo / Pro");
-  await page.fill("[data-k=rn]", "1.2"); await page.dispatchEvent("[data-k=rn]", "change");
-  assert.equal(await ev(page, () => S.cameras.find(c => c.name === "ZWO ASI2600MC Duo / Pro").rn), 1.2, "details change the picked camera");
-  assert.equal(await ev(page, () => S.cameras.find(c => c.name === "ZWO ASI533MC Pro").rn), 1.5, "and no other");
+  await page.click("#myCams .camBox:nth-child(1) .camRow b");
+  assert.equal(await ev(page, () => S.camName), "ZWO ASI2600MC Duo / Pro");
   page.on("dialog", d => d.type() === "prompt" ? d.accept("My Astro Cam") : d.accept());
   await page.selectOption("#camAdd", "+new"); await page.waitForTimeout(300);
   assert.deepEqual(await ev(page, () => [S.myCams.length, S.camName, S.cameras.some(c => c.name === "My Astro Cam")]), [3, "My Astro Cam", true]);
+  await page.fill("[data-k=rn]", "1.2"); await page.dispatchEvent("[data-k=rn]", "change");
+  assert.equal(await ev(page, () => S.cameras.find(c => c.name === "My Astro Cam").rn), 1.2, "details change your own camera");
+  assert.equal(await ev(page, () => S.cameras.find(c => c.name === "ZWO ASI2600MC Duo / Pro").rn), 1.5, "and no other");
   page.removeAllListeners("dialog"); page.on("dialog", d => d.type() === "prompt" ? d.accept("Second Cam") : d.accept());
   const pos = await ev(page, () => ["#camAdd", "#camOwn", "#myCams"].map(q => document.querySelector(q).getBoundingClientRect().top));
   assert.ok(pos[0] < pos[2] && pos[1] < pos[2], "adding a camera is at the top of My cameras, above the list");
   await page.click("#camOwn"); await page.waitForTimeout(300);
   assert.deepEqual(await ev(page, () => [S.myCams.length, S.camName]), [4, "Second Cam"], "the visible button adds your own camera too");
-  await page.click("#myCams label:nth-child(4) button"); await page.waitForTimeout(200);
-  await page.click("#myCams label:nth-child(2) button"); await page.waitForTimeout(200);
+  await page.click("#myCams .camBox:nth-child(4) .camRow button"); await page.waitForTimeout(200);
+  await page.click("#myCams .camBox:nth-child(2) .camRow button"); await page.waitForTimeout(200);
   assert.deepEqual(await ev(page, () => S.myCams), ["ZWO ASI2600MC Duo / Pro", "My Astro Cam"]);
   assert.ok(await ev(page, () => S.cameras.some(c => c.name === "ZWO ASI533MC Pro")), "removed from mine, still in the list");
   assert.deepEqual(errors, []);
@@ -550,27 +550,47 @@ test("Each scope sits in a box outlined like the cameras", async () => {
   const b = await ev(page, () => {
     const s = document.querySelector("#settings") || document.querySelector("#trainInputs").closest("section"); s.hidden = false; s.style.display = "block"; buildSettings();
     const st = e => { const c = getComputedStyle(e); return [c.borderTopColor, c.borderTopWidth, c.borderRadius]; };
-    return { rows: [...document.querySelectorAll("#trainInputs .trainRow")].map(st), cam: st(document.querySelector("#myCams .camRow")) };
+    return { rows: [...document.querySelectorAll("#trainInputs .trainRow")].map(st), cam: st(document.querySelector("#myCams .camBox")) };
   });
   assert.ok(b.rows.length >= 1);
   for (const r of b.rows) assert.deepEqual(r, b.cam);
   await ctx.close();
 });
 
-test("My cameras: every camera looks the same (no dot, no highlight); tapping one shows its details", async () => {
+test("My cameras: every camera looks the same (no dot, no highlight); tapping one makes it the one in use", async () => {
   const { page, ctx } = await open({ settings: { ...SYD } });
   await ev(page, () => { const s = document.querySelector("#myCams").closest("section"); s.hidden = false; s.style.display = "block";
     S.myCams = [S.cameras[0].name, "ZWO ASI533MC Pro"]; buildSettings(); });
-  const look = () => ev(page, () => [...document.querySelectorAll("#myCams .camRow")].map(l => { const c = getComputedStyle(l); return [c.borderTopColor, c.backgroundColor, l.querySelector("input").getBoundingClientRect().width <= 1]; }));
+  const look = () => ev(page, () => [...document.querySelectorAll("#myCams .camBox")].map(l => { const c = getComputedStyle(l); return [c.borderTopColor, c.backgroundColor, l.querySelector("input").getBoundingClientRect().width <= 1]; }));
   const a = await look();
   assert.equal(a.length, 2);
   assert.deepEqual(a[0], a[1], "both rows look the same");
   assert.ok(a[0][2], "no radio dot");
-  await page.click("#myCams .camRow:nth-child(2) b");
+  await page.click("#myCams .camBox:nth-child(2) .camRow b");
   assert.equal(await ev(page, () => S.camName), "ZWO ASI533MC Pro");
-  assert.match(await ev(page, () => document.querySelector("#camDetailsH").textContent), /ZWO ASI533MC Pro/);
+  assert.equal(await ev(page, () => document.querySelector("#myCams #camDetails")), null, "a listed camera shows no details");
   const b = await look();
   assert.deepEqual(b[0], b[1], "still the same after tapping");
+  await ctx.close();
+});
+
+test("Camera details show only for a camera you entered yourself, open, inside its box", async () => {
+  const { page, ctx, errors } = await open({ settings: { ...SYD } });
+  await openSettings(page);
+  const where = () => ev(page, () => { const d = document.querySelector("#camDetails"); if (!d) return { inBox: null, shown: false }; const box = d.closest(".camBox");
+    return { inBox: box ? box.querySelector(".camRow b").textContent : null, shown: d.isConnected && d.getBoundingClientRect().height > 0 }; });
+  assert.deepEqual(await where(), { inBox: null, shown: false }, "a listed camera shows no details");
+  page.on("dialog", d => d.type() === "prompt" ? d.accept("Home Built Cam") : d.accept());
+  await page.click("#camOwn"); await page.waitForTimeout(300);
+  assert.deepEqual(await where(), { inBox: "Home Built Cam", shown: true }, "your own camera's details, open in its box");
+  await page.fill("[data-k=px]", "4.5"); await page.dispatchEvent("[data-k=px]", "change");
+  assert.equal(await ev(page, () => S.cameras.find(c => c.name === "Home Built Cam").px), 4.5);
+  await page.click("#myCams .camBox:nth-child(1) .camRow b");
+  assert.deepEqual(await where(), { inBox: null, shown: false }, "gone again for the listed camera");
+  await page.click("#myCams .camBox:nth-child(2) .camRow b");
+  assert.equal((await where()).inBox, "Home Built Cam");
+  assert.equal(await ev(page, () => document.querySelector("[data-k=px]").value), "4.5", "showing that camera's values");
+  assert.deepEqual(errors, []);
   await ctx.close();
 });
 

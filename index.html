@@ -132,7 +132,7 @@ html[data-red] .cc.good{background:#ff3030}html[data-red] .cc.warn{background:#8
 .nw{white-space:nowrap}.moonIcon{flex:0 0 auto}
 html[data-red] .moonIcon path{fill:#a02020}
 .trainRow{margin:8px 0;padding:8px;border:1px solid var(--accent);border-radius:8px}
-.trTop{display:flex;gap:6px;align-items:center}.camRow{border-color:var(--accent)}.camRow{position:relative}.camRow input[type=radio]{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}.trName{width:180px}
+.trTop{display:flex;gap:6px;align-items:center}.camBox{border:1px solid var(--accent);border-radius:8px;margin:6px 0}.camBox .camRow{border:0;margin:0}.camDet{padding:0 8px 8px;border:0;background:none;margin:0}.camDet #camDetailsH{display:none}.camDet>summary{cursor:pointer;color:var(--accent);font-size:13px;padding:2px 0}.camRow{position:relative}.camRow input[type=radio]{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}.trName{width:180px}
 .trNums{margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
 html.phone #settingsView .grid{display:block}
 html.phone #settingsView fieldset{width:100%;margin:0 0 12px;padding:10px 10px}
@@ -169,7 +169,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.24</small></h1>
+  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.25</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <button id="openSettings" class="icon" title="Settings" aria-label="Settings">⚙</button>
@@ -277,16 +277,18 @@ html.phone #settingsView .grid button{min-height:36px}
     <div id="trainInputs"></div>
   </fieldset>
   <fieldset><legend>My cameras</legend>
-    <p class="muted" style="font-size:12px;margin:0 0 6px">The cameras you own. All of them are paired with every scope / lens above, and each target gets the best pairing. Tap a camera to see or change its details below.</p>
+    <p class="muted" style="font-size:12px;margin:0 0 6px">The cameras you own. All of them are paired with every scope / lens above, and each target gets the best pairing. Tap a camera to make it the one in use. A camera you enter yourself shows its size and noise fields in its box to fill in.</p>
     <label>Add a camera I own<select id="camAdd"></select></label>
     <div class="bar" style="margin:4px 0 8px"><button id="camOwn" type="button">＋ My camera isn't listed: enter my own</button></div>
     <div id="myCams"></div>
-    <h3 id="camDetailsH" style="font-size:14px;margin:12px 0 4px"></h3>
+    <div id="camDetails">
+    <h3 id="camDetailsH" style="font-size:14px;margin:8px 0 4px"></h3>
     <label>Sensor width × height (mm)<span><input type="number" step="0.1" data-k="sensorW" style="width:64px"> × <input type="number" step="0.1" data-k="sensorH" style="width:64px"></span></label>
     <label>Pixel size (µm)<input type="number" step="0.01" data-k="px"></label>
     <label>Read noise at your gain (e⁻)<input type="number" step="0.05" data-k="rn"></label>
     <label>Conversion at your gain (e⁻/ADU)<input type="number" step="0.01" data-k="eadu"></label>
     <p class="muted" style="font-size:12px;margin:4px 0">Listed values are typical, not measured: read noise at unity / HCG gain (ZWO, ToupTek), high-gain mode (QHY) or ISO 800 (Canon, Nikon), and conversion per ADU as saved in your files. Check your maker's chart and change them here if needed. Read noise sets the sub length; conversion is only used to calibrate from a real sub.</p>
+    </div>
   </fieldset>
   <fieldset><legend>Subs</legend>
     <label>Sky ≥ this × read noise²<select data-k="swamp"><option value="10">10 (read noise adds ~5%)</option><option value="5">5 (~10%)</option><option value="20">20 (~2.5%)</option></select></label>
@@ -830,12 +832,13 @@ function settingSliders(){Object.entries(SET_SLIDERS).forEach(([k,[mn,mx,st]])=>
   let sl=inp.previousElementSibling;if(!(sl&&sl.type==="range")){sl=document.createElement("input");sl.type="range";sl.className="slide";sl.min=mn;sl.max=mx;sl.step=st;inp.before(sl);
     sl.oninput=()=>{inp.value=sl.value;};sl.onchange=()=>{inp.value=sl.value;inp.onchange();};inp.addEventListener("input",()=>{if(inp.value!=="")sl.value=inp.value;});}
   sl.value=S[k];});}
-function buildSettings(){fillLatLon();document.querySelectorAll("[data-k]").forEach(el=>{el.value=S[el.dataset.k];
+function buildSettings(){fillLatLon();buildMyCams();  // first, so your own camera's fields are in the page to be filled and wired
+  document.querySelectorAll("[data-k]").forEach(el=>{el.value=S[el.dataset.k];
   el.onchange=()=>{const k=el.dataset.k;if(k!=="tz"){const v=parseFloat(String(el.value).replace(",","."));if(!isFinite(v)){el.value=S[k];return;}S[k]=v;}else{const z=el.value.trim();if(!tzOK(z)){alert("Unknown time zone \""+z+"\". Use a name like Australia/Sydney.");el.value=S.tz;return;}S[k]=z;}
     const l=curLoc();if(l&&LOC_KEYS.includes(k))l[k]=JSON.parse(JSON.stringify(S[k]));
     const cm=S.cameras.find(x=>x.name===S.camName);if(cm&&CAM_KEYS.includes(k))cm[k]=S[k];
     save();if(CAM_KEYS.includes(k))refreshCamText();run();};});
-  settingSliders();  buildFilter();buildLocations();buildMyCams();
+  settingSliders();  buildFilter();buildLocations();
   const dirs=["N","NE","E","SE","S","SW","W","NW"];$("#horizonInputs").innerHTML="";
   dirs.forEach((d,i)=>{const l=document.createElement("label");l.style.margin="0";l.className="hz";l.innerHTML=`<span class="hzd">${d}</span><input type="range" class="slide" min="0" max="60" step="1" value="${S.horizon[i]}"><input type="number" inputmode="decimal" style="width:56px" value="${S.horizon[i]}">`;
     {const [rg,nb]=l.querySelectorAll("input");rg.oninput=()=>{nb.value=rg.value;};rg.onchange=()=>{nb.value=rg.value;nb.onchange({target:nb});};nb.addEventListener("input",()=>{if(nb.value!=="")rg.value=nb.value;});}
@@ -1301,15 +1304,21 @@ function ensureTrainCams(){if(S.myCams&&S.myCams.length&&!S.trains.some(t=>t.cam
 ensureTrainCams();
 // a camera from before "Save as camera" was required: keep it in the list so it can be picked again
 if(S.camName&&!S.cameras.some(c=>c.name===S.camName)){const c={name:S.camName};CAM_KEYS.forEach(k=>c[k]=S[k]);S.cameras.push(c);save();}
+const CAM_DET=document.getElementById("camDetails");let camDetOpen=false;
 function buildMyCams(){const own=ownedCams();
   if(!own.includes(S.camName))pickCam(own[0],true);
   const info=n=>{const c=n===S.camName?S:S.cameras.find(x=>x.name===n);return c?`${c.sensorW}×${c.sensorH} mm · ${c.px} µm`:"";};
-  $("#myCams").innerHTML=own.map((n,i)=>`<label class="pick camRow${n===S.camName?" on":""}"><input type="radio" name="camPick" value="${i}"${n===S.camName?" checked":""}><span style="flex:1"><b>${escH(n)}</b><br><span class="muted" style="font-size:12px">${info(n)}</span></span>${own.length>1?`<button type="button" data-i="${i}" title="Remove from My cameras">Remove</button>`:""}</label>`).join("");
+  CAM_DET.remove();
+  $("#myCams").innerHTML=own.map((n,i)=>`<div class="camBox"><label class="pick camRow${n===S.camName?" on":""}"><input type="radio" name="camPick" value="${i}"${n===S.camName?" checked":""}><span style="flex:1"><b>${escH(n)}</b><br><span class="muted" style="font-size:12px">${info(n)}</span></span>${own.length>1?`<button type="button" data-i="${i}" title="Remove from My cameras">Remove</button>`:""}</label></div>`).join("");
+  // details only for a camera you entered yourself (listed cameras come with them), inside its own box
+  const on=[...$("#myCams").querySelectorAll(".camBox")][own.indexOf(S.camName)];
+  if(on&&!CAMERA_PRESETS.some(p=>p.name===S.camName)){CAM_DET.querySelectorAll("[data-k]").forEach(el=>el.value=S[el.dataset.k]);const d=document.createElement("details");d.className="camDet";d.open=camDetOpen;d.innerHTML="<summary>Your camera's details</summary>";
+    d.ontoggle=()=>{camDetOpen=d.open;};d.appendChild(CAM_DET);on.appendChild(d);}
   $("#myCams").querySelectorAll("input").forEach(r=>r.onchange=()=>{pickCam(own[+r.value]);buildSettings();});
   $("#myCams").querySelectorAll("button").forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();const gone=own[+b.dataset.i];
     if(!confirm(`Remove "${gone}" from My cameras? (It stays in the camera list, so you can add it back.)`))return;
     S.myCams=own.filter(n=>n!==gone);if(S.camName===gone)pickCam(S.myCams[0],true);save();buildSettings();run();});
-  $("#camDetailsH").textContent=`Details: ${S.camName}`;
+  CAM_DET.querySelector("#camDetailsH").textContent=`Details: ${S.camName}`;
   const names=S.cameras.map(c=>c.name).filter(n=>!own.includes(n));
   $("#camAdd").innerHTML=`<option value="">Choose…</option><option value="+new" class="addOwn">+ Not listed: enter my own…</option>`+groupedOptions(names.map(n=>({name:n})),c=>`<option>${escH(c.name)}</option>`);}
 // after a camera value changes: update only the text that shows it, so a tap elsewhere isn't lost to a redraw
@@ -1321,8 +1330,8 @@ $("#camOwn").onclick=()=>{$("#camAdd").value="+new";$("#camAdd").onchange();};
 $("#camAdd").onchange=()=>{let n=$("#camAdd").value;if(!n)return;
   if(n==="+new"){n=(prompt("Name of your camera:","")||"").trim();if(!n){buildMyCams();return;}
     if(S.cameras.some(c=>c.name===n)){alert(`"${n}" is already in the list: pick it from Add a camera I own.`);buildMyCams();return;}
-    const c={name:n};CAM_KEYS.forEach(k=>c[k]=S[k]);S.cameras.push(c);
-    setTimeout(()=>alert(`"${n}" was added with the details of the camera you had selected. Change them below to match yours.`),50);}
+    const c={name:n};CAM_KEYS.forEach(k=>c[k]=S[k]);S.cameras.push(c);camDetOpen=true;
+    setTimeout(()=>alert(`"${n}" was added with the details of the camera you had selected. Change them in its box to match yours.`),50);}
   S.myCams=[...ownedCams(),n];pickCam(n);save();buildSettings();run();};
 function buildLocations(){const sel=$("#locSel");
   const co=(la,lo)=>`${Math.abs(la).toFixed(2)}${la<0?"S":"N"} ${Math.abs(lo).toFixed(2)}${lo<0?"W":"E"}`;
