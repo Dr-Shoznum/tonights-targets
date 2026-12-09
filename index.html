@@ -169,7 +169,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.23</small></h1>
+  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.24</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <button id="openSettings" class="icon" title="Settings" aria-label="Settings">⚙</button>
@@ -278,8 +278,9 @@ html.phone #settingsView .grid button{min-height:36px}
   </fieldset>
   <fieldset><legend>My cameras</legend>
     <p class="muted" style="font-size:12px;margin:0 0 6px">The cameras you own. All of them are paired with every scope / lens above, and each target gets the best pairing. Tap a camera to see or change its details below.</p>
-    <div id="myCams"></div>
     <label>Add a camera I own<select id="camAdd"></select></label>
+    <div class="bar" style="margin:4px 0 8px"><button id="camOwn" type="button">＋ My camera isn't listed: enter my own</button></div>
+    <div id="myCams"></div>
     <h3 id="camDetailsH" style="font-size:14px;margin:12px 0 4px"></h3>
     <label>Sensor width × height (mm)<span><input type="number" step="0.1" data-k="sensorW" style="width:64px"> × <input type="number" step="0.1" data-k="sensorH" style="width:64px"></span></label>
     <label>Pixel size (µm)<input type="number" step="0.01" data-k="px"></label>
@@ -1316,6 +1317,7 @@ function refreshCamText(){document.querySelectorAll("#trainInputs .trainRow").fo
   const r=document.querySelector("#myCams .camRow.on .muted");if(r)r.textContent=`${S.sensorW}×${S.sensorH} mm · ${S.px} µm`;buildFilters();}
 // the camera whose details the fields show and change
 function pickCam(n,quiet){const c=S.cameras.find(x=>x.name===n);if(!c)return;CAM_KEYS.forEach(k=>S[k]=c[k]);S.camName=c.name;if(!quiet)save();}
+$("#camOwn").onclick=()=>{$("#camAdd").value="+new";$("#camAdd").onchange();};
 $("#camAdd").onchange=()=>{let n=$("#camAdd").value;if(!n)return;
   if(n==="+new"){n=(prompt("Name of your camera:","")||"").trim();if(!n){buildMyCams();return;}
     if(S.cameras.some(c=>c.name===n)){alert(`"${n}" is already in the list: pick it from Add a camera I own.`);buildMyCams();return;}

@@ -182,6 +182,12 @@ test("My cameras: add, pick to edit, enter my own, remove", async () => {
   page.on("dialog", d => d.type() === "prompt" ? d.accept("My Astro Cam") : d.accept());
   await page.selectOption("#camAdd", "+new"); await page.waitForTimeout(300);
   assert.deepEqual(await ev(page, () => [S.myCams.length, S.camName, S.cameras.some(c => c.name === "My Astro Cam")]), [3, "My Astro Cam", true]);
+  page.removeAllListeners("dialog"); page.on("dialog", d => d.type() === "prompt" ? d.accept("Second Cam") : d.accept());
+  const pos = await ev(page, () => ["#camAdd", "#camOwn", "#myCams"].map(q => document.querySelector(q).getBoundingClientRect().top));
+  assert.ok(pos[0] < pos[2] && pos[1] < pos[2], "adding a camera is at the top of My cameras, above the list");
+  await page.click("#camOwn"); await page.waitForTimeout(300);
+  assert.deepEqual(await ev(page, () => [S.myCams.length, S.camName]), [4, "Second Cam"], "the visible button adds your own camera too");
+  await page.click("#myCams label:nth-child(4) button"); await page.waitForTimeout(200);
   await page.click("#myCams label:nth-child(2) button"); await page.waitForTimeout(200);
   assert.deepEqual(await ev(page, () => S.myCams), ["ZWO ASI2600MC Duo / Pro", "My Astro Cam"]);
   assert.ok(await ev(page, () => S.cameras.some(c => c.name === "ZWO ASI533MC Pro")), "removed from mine, still in the list");
