@@ -207,6 +207,12 @@ test("Camera presets: names unique, sane values, grouped by maker", async () => 
   assert.equal(new Set(p.list.map(c => c.name)).size, p.list.length, "unique names");
   for (const c of p.list) for (const k of ["sensorW", "sensorH", "px", "rn", "eadu"]) assert.ok(c[k] > 0 && c[k] < 100, `${c.name} ${k}`);
   for (const [i, c] of p.list.entries()) if (/^(ZWO|Player One|ToupTek|QHY|Altair|Svbony|Atik|Moravian|FLI|Starlight Xpress|SBIG|QSI|Mallincam|Meade|Canon|Nikon|Sony|Fujifilm|Pentax)/.test(c.name)) assert.ok(p.brands[i], `${c.name} has a maker group`);
+  const html = await ev(page, () => groupedOptions(CAMERA_PRESETS.concat([{ name: "My own cam" }]), c => `<option>${c.name}</option>`));
+  const groups = [...html.matchAll(/<optgroup label="([^"]+)">(.*?)<\/optgroup>/g)].map(m => [m[1], [...m[2].matchAll(/<option>([^<]*)</g)].map(o => o[1])]);
+  const az = a => [...a].sort((x, y) => x.localeCompare(y, undefined, { numeric: true, sensitivity: "base" }));
+  assert.deepEqual(groups.slice(0, -1).map(g => g[0]), az(groups.slice(0, -1).map(g => g[0])), "makers A-Z");
+  assert.equal(groups.at(-1)[0], "Your cameras", "your own cameras last");
+  for (const [b, names] of groups) assert.deepEqual(names, az(names), `${b} cameras A-Z`);
   assert.ok(p.list.some(c => c.name === "SBIG STF-8300M") && p.list.some(c => c.name === "SBIG STF-8300C"), "SBIG STF-8300 M and C");
   assert.ok(p.list.filter(c => c.name.startsWith("SBIG")).every((c, i) => p.brands[p.list.indexOf(c)] === "SBIG"), "SBIG group");
   await ctx.close();

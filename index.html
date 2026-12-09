@@ -169,7 +169,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.22</small></h1>
+  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.23</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <button id="openSettings" class="icon" title="Settings" aria-label="Settings">⚙</button>
@@ -1287,9 +1287,11 @@ if((S.presetsV||1)<2){CAMERA_PRESETS.forEach(p=>{if(!S.cameras.some(c=>c.name===
 // one-off for camera lists saved before the SBIG (3), other-maker (4) and QSI / Pentax / Meade / Mallincam (5) presets: add any preset not already in the list
 if(S.presetsV<5){CAMERA_PRESETS.forEach(p=>{if(!S.cameras.some(c=>c.name===p.name))S.cameras.push(JSON.parse(JSON.stringify(p)));});S.presetsV=5;save();}
 // group camera lists by maker; cameras you saved yourself come last
-const BRANDS=["ZWO","Player One","ToupTek","QHY","Altair","Svbony","Atik","Moravian","FLI","Starlight Xpress","SBIG","QSI","Mallincam","Meade","Canon","Nikon","Sony","Fujifilm","Pentax"];
+// makers A-Z, and cameras A-Z within each (numbers in names compared as numbers: 183 before 1600)
+const BRANDS=["Altair","Atik","Canon","FLI","Fujifilm","Mallincam","Meade","Moravian","Nikon","Pentax","Player One","QHY","QSI","SBIG","Sony","Starlight Xpress","Svbony","ToupTek","ZWO"];
 const brandOf=n=>BRANDS.find(b=>n.toUpperCase().startsWith(b.toUpperCase()))||(/Sony/.test(n)?"Sony":"Your cameras");
 function groupedOptions(items,opt){const g={};items.forEach(it=>{const b=brandOf(it.name);(g[b]=g[b]||[]).push(it);});
+  Object.values(g).forEach(l=>l.sort((x,y)=>x.name.localeCompare(y.name,undefined,{numeric:true,sensitivity:"base"})));
   return [...BRANDS,"Your cameras"].filter(b=>g[b]).map(b=>`<optgroup label="${b}">${g[b].map(opt).join("")}</optgroup>`).join("");}
 // settings from before "My cameras": own the cameras the scopes used (or the selected one); scopes carry no camera now
 function ensureTrainCams(){if(S.myCams&&S.myCams.length&&!S.trains.some(t=>t.cam))return;
