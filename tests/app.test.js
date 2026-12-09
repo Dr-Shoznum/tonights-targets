@@ -65,7 +65,9 @@ async function open({ settings = SYD, date = null, viewport = { width: 1280, hei
   return { page, ctx, errors, outside };
 }
 async function setDate(page, d) { await page.fill("#date", d); await page.dispatchEvent("#date", "change"); await page.waitForTimeout(150); }
-async function openSettings(page) { await page.click("#openSettings"); await page.waitForTimeout(150); }
+async function openSettings(page) { await page.click("#openSettings"); await page.waitForTimeout(150); await unfold(page); }
+// Settings sections are folded behind chevrons; tests that work inside them open them all at once
+const unfold = page => page.evaluate(() => document.querySelectorAll("#settingsView fieldset.fold").forEach(f => f.classList.add("open")));
 const ev = (page, fn, arg) => page.evaluate(fn, arg);
 
 // ---------------------------------------------------------------- astronomy
@@ -395,7 +397,7 @@ test("The page never asks for the phone's location, through a whole first visit"
     if (settings) { await setDate(page, "2026-12-07"); await openSettings(page); }
     else { await page.click("#needManual"); await page.waitForTimeout(200); }
     await page.fill("#coordV", "-34.59, 150.60"); await page.dispatchEvent("#coordV", "change"); await page.waitForTimeout(300);
-    for (const b of await page.$$("button")) if (await b.isVisible() && /location/i.test(await b.textContent())) assert.fail(`a button still offers the location: ${await b.textContent()}`);
+    for (const b of await page.$$("button")) if (await b.isVisible() && /(my|use|current|phone).{0,4}location|locate/i.test(await b.textContent())) assert.fail(`a button still offers the location: ${await b.textContent()}`);
     assert.equal(await page.evaluate(() => window.__geoCalls), 0, settings ? "with a location" : "first visit");
     assert.equal(await page.evaluate(() => document.documentElement.outerHTML.includes("geolocation")), false, "no location code in the page");
     await ctx.close();
@@ -568,7 +570,7 @@ test("Cloud bar: each hour coloured clear / partly / cloudy, with a key", async 
 test("Each scope sits in a box outlined like the cameras", async () => {
   const { page, ctx } = await open({});
   const b = await ev(page, () => {
-    const s = document.querySelector("#settings") || document.querySelector("#trainInputs").closest("section"); s.hidden = false; s.style.display = "block"; buildSettings();
+    const s = document.querySelector("#settings") || document.querySelector("#trainInputs").closest("section"); s.hidden = false; s.style.display = "block"; document.querySelectorAll("#settingsView fieldset.fold").forEach(f => f.classList.add("open")); buildSettings();
     const st = e => { const c = getComputedStyle(e); return [c.borderTopColor, c.borderTopWidth, c.borderRadius]; };
     return { rows: [...document.querySelectorAll("#trainInputs .trainRow, #smartInputs .trainRow")].map(st), cam: st(document.querySelector("#myCams .camBox")) };
   });
@@ -579,7 +581,7 @@ test("Each scope sits in a box outlined like the cameras", async () => {
 
 test("My cameras: every camera looks the same (no dot, no highlight); tapping one makes it the one in use", async () => {
   const { page, ctx } = await open({ settings: { ...SYD } });
-  await ev(page, () => { const s = document.querySelector("#myCams").closest("section"); s.hidden = false; s.style.display = "block";
+  await ev(page, () => { const s = document.querySelector("#myCams").closest("section"); s.hidden = false; s.style.display = "block"; document.querySelectorAll("#settingsView fieldset.fold").forEach(f => f.classList.add("open"));
     S.myCams = [S.cameras[0].name, "ZWO ASI533MC Pro"]; buildSettings(); });
   const look = () => ev(page, () => [...document.querySelectorAll("#myCams .camBox")].map(l => { const c = getComputedStyle(l); return [c.borderTopColor, c.backgroundColor, l.querySelector("input").getBoundingClientRect().width <= 1]; }));
   const a = await look();
@@ -635,7 +637,7 @@ test("Smart telescopes: each pairs only with its own built-in main camera", asyn
   const tbl = await ev(page, () => SMART.map(m => [m.name, m.fl, m.ap, !!SMART_CAMS[m.cam]]));
   assert.deepEqual(tbl, [["DWARF mini", 150, 30, true], ["DWARF Draco", 340, 90, true], ["Seestar S30", 150, 30, true],
     ["Seestar S30 Pro", 160, 30, true], ["Seestar S50", 250, 50, true], ["Seestar S50 Pro", 260, 50, true]]);
-  await ev(page, () => { const s = document.querySelector("#trainInputs").closest("section"); s.hidden = false; s.style.display = "block";
+  await ev(page, () => { const s = document.querySelector("#trainInputs").closest("section"); s.hidden = false; s.style.display = "block"; document.querySelectorAll("#settingsView fieldset.fold").forEach(f => f.classList.add("open"));
     S.myCams = [S.cameras[0].name, "ZWO ASI533MC Pro"]; buildSettings(); });
   const before = await ev(page, () => rigs().length);
   await page.selectOption("#smartAdd", "Seestar S50");
@@ -643,7 +645,7 @@ test("Smart telescopes: each pairs only with its own built-in main camera", asyn
     const all = rigs(), mine = all.filter(x => x.name === "Seestar S50"), t = mine[0];
     return { added: all.length - 0, mine: mine.map(x => x.cam), px: +pixScale(t).toFixed(2), fov: [+fov(t).w.toFixed(2), +fov(t).h.toFixed(2)],
       builtInElsewhere: all.some(x => x.name !== "Seestar S50" && /^Built-in/.test(x.cam)), rows: document.querySelectorAll("#smartInputs .trainRow").length,
-      rowText: [...document.querySelectorAll("#smartInputs .trainRow")].pop().textContent, inScopes: [...document.querySelectorAll("#trainInputs .trainRow")].some(r => /Smart telescope/.test(r.textContent)), section: document.querySelector("#smartInputs").closest("fieldset").previousElementSibling.querySelector("legend").firstChild.textContent.trim(), sub: subFor(t, 20) };
+      rowText: [...document.querySelectorAll("#smartInputs .trainRow")].pop().textContent, inScopes: [...document.querySelectorAll("#trainInputs .trainRow")].some(r => /Smart telescope/.test(r.textContent)), section: document.querySelector("#smartInputs").closest("fieldset").previousElementSibling.querySelector("legend .fT").textContent, sub: subFor(t, 20) };
   });
   assert.equal(r.added, before + 1, "one new pairing, not one per camera");
   assert.deepEqual(r.mine, ["Built-in Sony IMX462"]);
@@ -707,7 +709,7 @@ test("Smart telescopes: sub length never longer than the unit allows, in EQ or a
 test("Smart telescope EQ tick box: new ones start alt-az, ticking switches the limit; older ones keep EQ", async () => {
   const { page, ctx } = await open({ settings: { ...SYD, trains: [{ name: "Askar 200 f/4", fl: 200, ap: 50 }, { name: "DWARF mini", fl: 150, ap: 30, smart: "DWARF mini" }] } });
   assert.equal(await ev(page, () => S.trains.find(t => t.smart === "DWARF mini").eq), true, "added before the tick box: stays EQ");
-  await ev(page, () => { const s = document.querySelector("#trainInputs").closest("section"); s.hidden = false; s.style.display = "block"; buildSettings(); });
+  await ev(page, () => { const s = document.querySelector("#trainInputs").closest("section"); s.hidden = false; s.style.display = "block"; document.querySelectorAll("#settingsView fieldset.fold").forEach(f => f.classList.add("open")); buildSettings(); });
   await page.selectOption("#smartAdd", "Seestar S50");
   const row = () => ev(page, () => { const r = [...document.querySelectorAll("#smartInputs .trainRow")].pop(); return { eq: r.querySelector(".eqMode").checked, text: r.textContent.replace(/\s+/g, " "), max: rigs().find(t => t.name === "Seestar S50").maxExp }; });
   let r = await row();
@@ -826,7 +828,7 @@ test("Pack up time saved off the half-hour grid is kept as a choice", async () =
 
 test("Settings has a Troubleshooting section with the Firefox keep-data steps", async () => {
   const { page, ctx, errors } = await open({});
-  const t = await ev(page, () => { const f = document.querySelector("#trouble"); return f && { legend: f.querySelector("legend").textContent, n: f.querySelectorAll("details").length, text: f.textContent.replace(/\s+/g, " ") }; });
+  const t = await ev(page, () => { const f = document.querySelector("#trouble"); return f && { legend: f.querySelector("legend .fT").textContent, n: f.querySelectorAll("details").length, text: f.textContent.replace(/\s+/g, " ") }; });
   assert.ok(t, "Troubleshooting fieldset exists");
   assert.equal(t.legend, "Troubleshooting");
   assert.equal(t.n, 3);   // the "Use my location is blocked" entry went with GPS
@@ -960,26 +962,63 @@ test("Phone Settings: every section has a green border and nothing sticks out of
   }
 });
 
-test("Settings: each section's help is hidden behind an ⓘ beside its heading, and tapping it shows and hides that section's help only", async () => {
+test("Settings: each section's help is hidden behind an ⓘ inside the section, and tapping it shows and hides that section's help only", async () => {
   const { page, ctx, errors } = await open({ viewport: { width: 390, height: 844 }, context: { isMobile: true, hasTouch: true } });
   await openSettings(page);
   const st = () => ev(page, () => [...document.querySelectorAll("#settingsView fieldset")].filter(f => f.querySelector(".help")).map(f => ({
-    name: f.querySelector("legend").firstChild.textContent.trim(), btn: !!f.querySelector("legend .infoBtn"),
+    name: f.querySelector("legend .fT").textContent, btn: !!f.querySelector(":scope > .helpBar .infoBtn") && !f.querySelector("legend .infoBtn"),
     shown: [...f.querySelectorAll(".help")].filter(h => h.getBoundingClientRect().height > 0).length, n: f.querySelectorAll(".help").length })));
   let s = await st();
   assert.ok(s.length >= 7, "sections with help");
   for (const x of s) { assert.ok(x.btn, `${x.name} has an ⓘ`); assert.equal(x.shown, 0, `${x.name}: help hidden at first`); }
   assert.ok(await page.isVisible("#coordRead") && await page.isVisible("#locNow"), "live status lines stay visible");
-  await page.click("#settingsView fieldset:has(#coordV) legend .infoBtn");
+  await page.click("#settingsView fieldset:has(#coordV) .helpBar .infoBtn");
   s = await st();
   assert.equal(s[0].shown, s[0].n, "Location's help shown");
   assert.ok(s.slice(1).every(x => x.shown === 0), "other sections stay folded");
   assert.match(await page.textContent("#settingsView fieldset:has(#coordV)"), /long-press your site/);
-  assert.equal(await page.getAttribute("#settingsView fieldset:has(#coordV) legend .infoBtn", "aria-expanded"), "true");
-  await page.click("#settingsView fieldset:has(#coordV) legend .infoBtn");
+  assert.equal(await page.getAttribute("#settingsView fieldset:has(#coordV) .helpBar .infoBtn", "aria-expanded"), "true");
+  await page.click("#settingsView fieldset:has(#coordV) .helpBar .infoBtn");
   assert.equal((await st())[0].shown, 0, "tapped again: hidden");
   assert.deepEqual(errors, []);
   await ctx.close();
+});
+
+test("Settings sections fold behind chevrons: all closed on opening, one open at a time, a summary when closed, Location open on a first visit", async () => {
+  const locs = [{ name: "Robertson", lat: -34.5912, lon: 150.6013, tz: "Australia/Sydney", sqm: 21.3, horizon: [10, 15, 25, 5, 0, 0, 8, 12] }];
+  const { page, ctx, errors } = await open({ viewport: { width: 390, height: 844 }, context: { isMobile: true, hasTouch: true },
+    settings: { ...SYD, lat: -34.5912, lon: 150.6013, locName: "Robertson", locations: locs, horizon: [10, 15, 25, 5, 0, 0, 8, 12] } });
+  await page.click("#openSettings"); await page.waitForTimeout(200);    // the real button, not the test helper that unfolds
+  const st = () => ev(page, () => [...document.querySelectorAll("#settingsView fieldset.fold")].map(f => ({ name: f.querySelector(".fT").textContent, open: f.classList.contains("open"),
+    sum: f.querySelector(".fS").textContent, visible: [...f.querySelectorAll("input,select,button")].filter(e => !e.closest("legend") && e.getBoundingClientRect().height > 0).length })));
+  let s = await st();
+  assert.ok(s.length >= 10, "every section folds");
+  for (const x of s) { assert.equal(x.open, false, `${x.name} closed`); assert.equal(x.visible, 0, `${x.name}: nothing to touch while closed`); assert.ok(x.sum.length > 0, `${x.name} has a summary`); }
+  const sum = n => s.find(x => x.name.startsWith(n)).sum;
+  assert.equal(sum("Location"), "Robertson · 34.5912° S, 150.6013° E");
+  assert.equal(sum("Horizon"), "highest 25° (E) · minimum 20°");
+  // open Horizon: its sliders appear; then My cameras: Horizon closes again
+  await page.click("fieldset:has(#horizonInputs) .foldBtn");
+  s = await st(); assert.deepEqual(s.filter(x => x.open).map(x => x.name), ["Horizon (obstructed up to this altitude °)"]);
+  assert.ok(s.find(x => x.open).visible >= 16, "sliders and boxes shown");
+  await page.click("fieldset:has(#myCams) .foldBtn");
+  s = await st(); assert.deepEqual(s.filter(x => x.open).map(x => x.name), ["My cameras"], "one open at a time");
+  // a change shows in the summary as soon as it is saved
+  await page.click("fieldset:has(#horizonInputs) .foldBtn");
+  await page.fill("#horizonInputs label:nth-child(4) input[type=number]", "30"); await page.dispatchEvent("#horizonInputs label:nth-child(4) input[type=number]", "change");
+  await page.click("fieldset:has(#horizonInputs) .foldBtn");
+  s = await st(); assert.equal(sum("Horizon"), "highest 30° (SE) · minimum 20°"); assert.equal(s.filter(x => x.open).length, 0, "tapping the heading again closes it");
+  // leaving and coming back: everything closed again
+  await page.click("fieldset:has(#myCams) .foldBtn"); await page.click("#back"); await page.waitForTimeout(150); await page.click("#openSettings"); await page.waitForTimeout(150);
+  assert.equal((await st()).filter(x => x.open).length, 0);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+  // first visit: Location is open, and Enter coordinates lands in its box
+  const b = await open({ settings: null, viewport: { width: 390, height: 844 } });
+  await b.page.click("#needManual"); await b.page.waitForTimeout(300);
+  assert.deepEqual(await ev(b.page, () => [...document.querySelectorAll("#settingsView fieldset.open .fT")].map(x => x.textContent)), ["Location"]);
+  assert.equal(await ev(b.page, () => document.activeElement.id), "coordV");
+  await b.ctx.close();
 });
 
 test("Phone Settings: Buy me a coffee and Back to targets share one row, same height and width", async () => {

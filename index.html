@@ -29,7 +29,19 @@ details{background:var(--panel);border:1px solid var(--line);border-radius:8px;p
 #settingsView fieldset{background:var(--panel);padding:12px 16px;min-width:0;border:1.5px solid var(--good);border-radius:8px}
 #settingsView fieldset fieldset{border:1px solid var(--line)}
 #settingsView .help{display:none}#settingsView fieldset.showHelp .help{display:block}  /* help text behind each section's ⓘ */
-#settingsView legend .infoBtn{padding:2px 9px;margin-left:8px;font-weight:400;font-size:14px;vertical-align:middle}
+#settingsView .helpBar{display:flex;justify-content:flex-end;margin:-4px 0 0}#settingsView .helpBar .infoBtn{padding:2px 9px;font-size:14px}
+/* every Settings section folds behind a chevron: closed, only its heading and a one-line summary show, so nothing in it can be moved by accident */
+#settingsView fieldset.fold>legend{float:left;width:100%;display:flex;align-items:center;gap:6px;padding:0;margin:0}
+#settingsView fieldset.fold>:not(legend){clear:both}
+#settingsView fieldset.fold:not(.open)>:not(legend){display:none!important}
+#settingsView fieldset.fold:not(.open){padding-top:4px;padding-bottom:4px}
+#settingsView fieldset.fold.open>legend{margin-bottom:6px}
+.foldBtn{flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-items:center;text-align:left;background:none;border:0;border-radius:0;padding:6px 0;margin:0;color:var(--text);font:inherit;cursor:pointer;min-height:44px}
+.foldBtn .chev{grid-row:1/3;color:var(--good);font-size:13px;display:inline-block;transition:transform .15s}
+#settingsView fieldset.open .foldBtn .chev{transform:rotate(90deg)}
+.foldBtn .fT{font-weight:600}
+.foldBtn .fS{grid-column:2;color:var(--muted);font-size:12px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#settingsView fieldset.open .foldBtn .fS{display:none}
 #settingsView label input[type=number],#settingsView label select{flex:0 0 auto}
 #settingsView select{max-width:100%;min-width:0;flex-shrink:1;text-overflow:ellipsis}  /* a long camera or filter name never pushes a dropdown out of its box */
 #settingsView legend{color:var(--text);font-weight:600}
@@ -183,7 +195,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.32</small></h1>
+  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.33</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <button id="openSettings" class="icon" title="Settings" aria-label="Settings">⚙</button>
@@ -626,7 +638,7 @@ S.trains.forEach(t=>{if(t.smart&&t.eq===undefined)t.eq=true;}); // added before 
 if(S.smartOnly){if(!S.rigPick)S.rigPick="smart";delete S.smartOnly;} // the old "Smart telescope only" tick box is now a dropdown choice
 // one-off: add the Canon 50 mm wide-field train to settings saved before it existed
 if(!S.addedCanon50){if(!S.trains.some(t=>t.fl===50))S.trains.unshift({name:"Canon 50 f/4",fl:50,ap:12.5});S.addedCanon50=true;save();}
-function save(){try{localStorage.setItem(STORE,JSON.stringify(S));}catch(e){}keepData();}
+function save(){try{localStorage.setItem(STORE,JSON.stringify(S));}catch(e){}keepData();refreshFolds();}
 // ask the browser not to delete our settings to free space. Phones and Chrome decide silently;
 // Firefox would show a pop-up for it, so it isn't asked there.
 var keepAsked; // no initial value: save() can run before this line
@@ -873,7 +885,7 @@ function settingSliders(){Object.entries(SET_SLIDERS).forEach(([k,[mn,mx,st]])=>
   let sl=inp.previousElementSibling;if(!(sl&&sl.type==="range")){sl=document.createElement("input");sl.type="range";sl.className="slide";sl.min=mn;sl.max=mx;sl.step=st;inp.before(sl);
     sl.oninput=()=>{inp.value=sl.value;};sl.onchange=()=>{inp.value=sl.value;inp.onchange();};inp.addEventListener("input",()=>{if(inp.value!=="")sl.value=inp.value;});}
   sl.value=S[k];});}
-function buildSettings(){fillLatLon();buildMyCams();  // first, so your own camera's fields are in the page to be filled and wired
+function buildSettings(){setTimeout(refreshFolds);fillLatLon();buildMyCams();  // first, so your own camera's fields are in the page to be filled and wired
   document.querySelectorAll("[data-k]").forEach(el=>{el.value=S[el.dataset.k];
   el.onchange=()=>{const k=el.dataset.k;if(k!=="tz"){const v=parseFloat(String(el.value).replace(",","."));if(!isFinite(v)){el.value=S[k];return;}S[k]=v;}else{const z=el.value.trim();if(!tzOK(z)){alert("Unknown time zone \""+z+"\". Use a name like Australia/Sydney.");el.value=S.tz;return;}S[k]=z;}
     const l=curLoc();if(l&&LOC_KEYS.includes(k))l[k]=JSON.parse(JSON.stringify(S[k]));
@@ -1424,12 +1436,39 @@ $("#locDel").onclick=()=>{const l=curLoc();if(!l)return;
   if(n){useLoc(n);return;}S.locName="Custom";save();buildSettings();buildLocations();run();};
 
 // first-visit screen: straight to the Coordinates box (a saved location stays as it is; this starts a new one)
-$("#needManual").onclick=()=>{location.hash="settings";setTimeout(()=>{if(curLoc()){S.locName="New location";save();buildLocations();fillLatLon();}const v=$("#coordV");v.scrollIntoView({block:"center"});v.focus();},50);};
+$("#needManual").onclick=()=>{location.hash="settings";setTimeout(()=>{if(curLoc()){S.locName="New location";save();buildLocations();fillLatLon();}setFold(FOLDS.find(f=>f.dataset.fold==="Location"),true);const v=$("#coordV");v.scrollIntoView({block:"center"});v.focus();},50);};
 $("#chartClose").onclick=closeChart;
 // Settings: each section's explanation sits behind an ⓘ beside its heading (hidden until tapped)
 document.querySelectorAll("#settingsView fieldset").forEach(f=>{if(!f.querySelector(".help"))return;const lg=f.querySelector("legend"),b=document.createElement("button");
   b.type="button";b.className="infoBtn";b.textContent="ⓘ";b.title=`About ${lg.textContent.replace(/\s*\(.*$/,"")}`;b.setAttribute("aria-expanded","false");
-  b.onclick=()=>{const on=f.classList.toggle("showHelp");b.setAttribute("aria-expanded",on);};lg.appendChild(b);});
+  b.onclick=()=>{const on=f.classList.toggle("showHelp");b.setAttribute("aria-expanded",on);};
+  const bar=document.createElement("div");bar.className="helpBar";bar.appendChild(b);lg.after(bar);});  // inside the section, shown once it is opened
+// Settings: every section folds behind a chevron. All are closed whenever Settings opens (Location stays open until
+// there is a location), one opens at a time, and a closed one shows a one-line summary of what is set in it.
+const FOLD_SUM={
+  "Location":()=>hasLoc()?`${S.locName||"Not saved"} · ${coordWords(S.lat,S.lon)}`:"No location set yet",
+  "Target list":()=>{const m=$("#fMag").value,e=$("#fEast").value;return `${m!==""?`brighter than mag ${m}`:"any brightness"} · east of the meridian ≥ ${e||0} h`;},
+  "Horizon":()=>{const h=S.horizon.map(Number),mx=Math.max(...h);return `${mx>0?`highest ${mx}° (${["N","NE","E","SE","S","SW","W","NW"][h.indexOf(mx)]})`:"clear all round"} · minimum ${S.minAlt}°`;},
+  "My scopes / lenses":()=>S.trains.filter(t=>!smartOf(t)).map(t=>t.name).join(", ")||"none",
+  "My cameras":()=>ownedCams().map(n=>n===S.camName&&ownedCams().length>1?`${camShort(n)} (in use)`:camShort(n)).join(", "),
+  "Smart telescopes":()=>S.trains.filter(t=>smartOf(t)).map(t=>t.name+(t.eq?" (EQ)":"")).join(", ")||"none",
+  "Subs":()=>`${S.minSub}–${S.maxSub} s · gap ${S.gapSub} s`,
+  "Filter":()=>{const o=$("#filterSel").selectedOptions[0];return o?o.textContent:"";},
+  "Calibrate sky":()=>`sky SQM ${S.sqm}${S.locName?` at ${S.locName}`:""}`,
+  "Troubleshooting":()=>"mobile data, lost settings, updates"};
+var FOLDS=[...document.querySelectorAll("#settingsView fieldset")].filter(f=>!f.parentElement.closest("fieldset"));
+FOLDS.forEach(f=>{const lg=f.querySelector("legend"),t=lg.firstChild,title=t.textContent.trim(),b=document.createElement("button");
+  b.type="button";b.className="foldBtn";b.setAttribute("aria-expanded","false");
+  b.innerHTML=`<span class="chev" aria-hidden="true">▸</span><span class="fT"></span><span class="fS"></span>`;b.querySelector(".fT").textContent=title;
+  t.replaceWith(b);f.classList.add("fold");f.dataset.fold=Object.keys(FOLD_SUM).find(k=>title.startsWith(k))||"";
+  b.onclick=()=>setFold(f,!f.classList.contains("open"));});
+function setFold(f,open){FOLDS.forEach(g=>{const on=g===f?open:open?false:g.classList.contains("open");
+  g.classList.toggle("open",on);if(!on)g.classList.remove("showHelp");g.querySelector(".foldBtn").setAttribute("aria-expanded",on);});
+  if(open){const y=f.getBoundingClientRect().top;if(y<0||y>innerHeight*0.6)f.scrollIntoView({block:"start",behavior:"smooth"});}}
+function closeFolds(){FOLDS.forEach(f=>{f.classList.remove("open","showHelp");f.querySelector(".foldBtn").setAttribute("aria-expanded","false");});
+  if(!hasLoc())setFold(FOLDS.find(f=>f.dataset.fold==="Location"),true);refreshFolds();}
+function refreshFolds(){if(!FOLDS)return;FOLDS.forEach(f=>{const fn=FOLD_SUM[f.dataset.fold];let t="";try{t=fn?fn():"";}catch(e){}
+  f.querySelector(".fS").textContent=t;});}
 $("#howToBtn").onclick=()=>{const d=$("#howTo");d.open=!d.open;$("#howToBtn").setAttribute("aria-expanded",d.open);};
 $("#reset").onclick=()=>{if(!confirm("Reset everything to the defaults?\n\nThis deletes, on this device:\n• your location and all saved locations\n• your cameras, imaging trains and horizon\n• your sky (SQM) calibration and filters\n\nThe app will then ask for your location again (GPS or enter manually). This can't be undone."))return;
   S=JSON.parse(JSON.stringify(DEFAULTS));S.cameras=JSON.parse(JSON.stringify(CAMERA_PRESETS));S.camName=CAMERA_PRESETS[0].name;S.addedCanon50=true;S.presetsV=5;S.myCams=[CAMERA_PRESETS[0].name];
@@ -1472,7 +1511,7 @@ if(S.red)document.documentElement.setAttribute("data-red","");
   inp.parentNode.insertBefore(sl,inp);sl.oninput=()=>{inp.value=sl.value;inp.dispatchEvent(new Event("input"));};
   inp.addEventListener("input",()=>{if(inp.value!=="")sl.value=inp.value;});});
 // settings as its own page (#settings), so the browser's Back button also returns to the targets
-function showView(){const set=location.hash==="#settings";$("#settingsView").hidden=!set;$("#mainView").hidden=set;window.scrollTo(0,0);}
+function showView(){const set=location.hash==="#settings";$("#settingsView").hidden=!set;$("#mainView").hidden=set;if(set)closeFolds();window.scrollTo(0,0);}
 $("#openSettings").onclick=()=>{location.hash="settings";};
 $("#back").onclick=()=>{history.replaceState(null,"",location.pathname+location.search);showView();run();};
 window.addEventListener("hashchange",()=>{showView();if(location.hash!=="#settings")run();});
