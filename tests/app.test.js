@@ -553,18 +553,43 @@ test("Cloud bar: starts at sunset, labels sunset / session start / end, no strip
   await ctx.close();
 });
 
-test("Cloud bar: each hour coloured clear / partly / cloudy, with a key", async () => {
+test("Cloud bar: each hour coloured clear / partly / cloudy, explained behind ⓘ; hour marks on both bars", async () => {
   const { page, ctx, errors } = await open({ date: sydDate() });
   await page.waitForSelector("#clouds .cloudBar i.cc", { timeout: 5000 });
   const c = await ev(page, () => ({
     cells: [...document.querySelectorAll("#clouds .cloudBar:not(.moonBar) i")].map(i => [+i.title.match(/: (\d+)%/)[1], i.className]),
-    key: document.querySelector("#clouds .ccKey").textContent.replace(/\s+/g, " ").trim(),
-    cols: ["good", "warn", "bad"].map(k => getComputedStyle(document.querySelector("#clouds .ccKey .cc." + k)).backgroundColor)
+    key: !!document.querySelector("#clouds .ccKey"),
+    cols: ["good", "warn", "bad"].map(k => getComputedStyle(document.querySelector("#clouds .cloudBar i.cc." + k) || document.body).backgroundColor),
+    ticks: [...document.querySelectorAll("#clouds .cloudBar")].map(b => [...b.querySelectorAll(".hrTick")].map(s => s.style.left)),
+    hours: [...document.querySelectorAll("#clouds .cloudScale span:not(.keep)")].map(s => s.style.left)
   }));
   assert.ok(c.cells.length > 0);
   for (const [v, cls] of c.cells) assert.equal(cls, "cc " + (v < 20 ? "good" : v < 50 ? "warn" : "bad"), `${v}% coloured ${cls}`);
-  assert.equal(c.key, "clear partly cloudy");
-  assert.equal(new Set(c.cols).size, 3, "three different colours");
+  assert.equal(c.key, false, "no key beside the line");
+  assert.match(await page.textContent("#cloudNote"), /green clear \(under 20%\), amber partly \(20–49%\), red cloudy \(50% or more\)/);
+  assert.equal(c.ticks.length, 2, "cloud bar and moon bar");
+  assert.ok(c.ticks[0].length > 3, "an hour mark per whole hour");
+  assert.deepEqual(c.ticks[0], c.ticks[1], "the marks line up on both bars");
+  assert.deepEqual(c.ticks[0], c.hours, "and with the hour labels");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("Cloud line: the clear spells in the dark and how many whole dark hours they cover", async () => {
+  // the stub forecast alternates 0% and 100% hour by hour, so the dark has several one-hour clear spells
+  const { page, ctx, errors } = await open({ date: sydDate() });
+  await page.waitForSelector("#cloudLine", { timeout: 5000 });
+  const t = await page.textContent("#cloudLine");
+  assert.match(t, /^☁ Clear (\d\d:\d\d–\d\d:\d\d)(, \d\d:\d\d–\d\d:\d\d)+ · \d+ of \d+ dark hours$/);
+  assert.doesNotMatch(t, /average|\d\.\d|now/, "no average, no decimals, no 'now'");
+  const want = await ev(page, () => [Math.round((N.t[N.de] - N.t[N.ds]) / 3600000)]);
+  assert.match(t, new RegExp(` of ${want[0]} dark hours$`));
+  // a fully cloudy night says so
+  await ev(page, () => { CL.c = CL.c.map(() => 90); renderClouds(); });
+  assert.equal(await page.textContent("#cloudLine"), "☁ No clear hour in the dark");
+  // one clear spell across midnight joins into one
+  await ev(page, () => { CL.c = CL.t.map(s => { const h = +fmtTime(s * 1000).slice(0, 2); return h === 23 || h === 0 || h === 1 ? 5 : 90; }); renderClouds(); });
+  assert.match(await page.textContent("#cloudLine"), /^☁ Clear 22:30–01:30 · 3 of \d+ dark hours$/);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
