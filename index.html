@@ -200,7 +200,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle"><span class="ttl">Tonight's Targets <button id="aboutBtn" type="button" title="About this app: forecast credit and copyright" aria-expanded="false" aria-controls="about">?</button></span> <small class="byline" id="appVer">v1.0.38</small></h1>
+  <h1 id="appTitle"><span class="ttl">Tonight's Targets <button id="aboutBtn" type="button" title="About this app: forecast credit and copyright" aria-expanded="false" aria-controls="about">?</button></span> <small class="byline" id="appVer">v1.0.39</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <button id="openSettings" title="Your location, scopes, cameras, horizon and more">Settings</button>
@@ -1028,9 +1028,9 @@ function cloudScale(i0){const t0=N.t[i0],len=Math.max(1,N.t[N.de]-t0),pos=i=>(N.
   // whole local hours by the clock (the 5-minute night steps start at local noon, so they rarely land on :00);
   // a 15-minute grid also finds the hours in half- and quarter-hour time zones
   const tEnd=N.t[N.de];
-  // a phone shows just the hour (22, 23, 0, 1…), a computer the full time
+  // a phone drops the hour's leading zero (23:00, 0:00, 1:00…) to save room, a computer shows the full time
   const ph=document.documentElement.classList.contains("phone");
-  wholeHours(t0,tEnd,len).forEach(([p,t])=>marks.push([p,`<span style="left:${p.toFixed(2)}%">${ph?String(+t.slice(0,2)):t}</span>`]));
+  wholeHours(t0,tEnd,len).forEach(([p,t])=>marks.push([p,`<span style="left:${p.toFixed(2)}%">${ph?String(+t.slice(0,2))+":00":t}</span>`]));
   if(twi)marks.push([pos(N.ds),`<span class="cs2 keep" style="left:${pos(N.ds).toFixed(2)}%">${fmtMin(N.dsT)}<small>session start</small></span>`]);
   const np=nowPos(t0,tEnd);if(np!=null)marks.push([np,`<span class="csNow keep" style="left:${np.toFixed(2)}%">now</span>`]);
   marks.sort((a,b)=>a[0]-b[0]);

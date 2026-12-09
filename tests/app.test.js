@@ -1428,7 +1428,7 @@ for (const width of [390, 1280]) test(`${width} px: List options is folded on lo
   assert.equal(await ev(page, () => !!document.querySelector(".ccKey .mDown")), false);
   const hrs = await ev(page, () => [...document.querySelectorAll(".cloudScale span:not(.keep)")].filter(s => s.style.visibility !== "hidden").map(s => s.textContent));
   assert.ok(hrs.length >= 3, `hour labels shown: ${hrs}`);
-  for (const h of hrs) assert.match(h, width < 500 ? /^\d{1,2}$/ : /^\d\d:00$/, `hour label '${h}'`);
+  for (const h of hrs) assert.match(h, width < 500 ? /^([1-9]|1\d|2[0-3]|0):00$/ : /^\d\d:00$/, `hour label '${h}'`);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
