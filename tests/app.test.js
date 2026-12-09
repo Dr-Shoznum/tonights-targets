@@ -206,18 +206,18 @@ test("Camera presets: names unique, sane values, grouped by maker", async () => 
   const p = await ev(page, () => ({ list: CAMERA_PRESETS, brands: CAMERA_PRESETS.map(c => brandOf(c.name)) }));
   assert.equal(new Set(p.list.map(c => c.name)).size, p.list.length, "unique names");
   for (const c of p.list) for (const k of ["sensorW", "sensorH", "px", "rn", "eadu"]) assert.ok(c[k] > 0 && c[k] < 100, `${c.name} ${k}`);
-  for (const [i, c] of p.list.entries()) if (/^(ZWO|ToupTek|QHY|SBIG|Canon|Nikon)/.test(c.name)) assert.ok(p.brands[i], `${c.name} has a maker group`);
+  for (const [i, c] of p.list.entries()) if (/^(ZWO|Player One|ToupTek|QHY|Altair|Svbony|Atik|Moravian|FLI|Starlight Xpress|SBIG|Canon|Nikon|Sony|Fujifilm)/.test(c.name)) assert.ok(p.brands[i], `${c.name} has a maker group`);
   assert.ok(p.list.some(c => c.name === "SBIG STF-8300M") && p.list.some(c => c.name === "SBIG STF-8300C"), "SBIG STF-8300 M and C");
   assert.ok(p.list.filter(c => c.name.startsWith("SBIG")).every((c, i) => p.brands[p.list.indexOf(c)] === "SBIG"), "SBIG group");
   await ctx.close();
 });
 
-test("A camera list saved before the SBIG presets gets them added, keeping the user's own edits", async () => {
+test("A camera list saved before the SBIG and other-maker presets gets them added, keeping the user's own edits", async () => {
   const old = { ...SYD, presetsV: 2, cameras: [{ name: "ZWO ASI2600MC Duo / Pro", sensorW: 23.5, sensorH: 15.7, px: 3.76, rn: 9.9, eadu: 0.25 }] };
   const { page, ctx } = await open({ settings: old });
   const r = await ev(page, () => ({ v: S.presetsV, names: S.cameras.map(c => c.name), rn: S.cameras[0].rn }));
-  assert.equal(r.v, 3);
-  assert.ok(r.names.includes("SBIG STF-8300M"));
+  assert.equal(r.v, 4);
+  assert.ok(r.names.includes("SBIG STF-8300M") && r.names.includes("Player One Poseidon-C Pro (IMX571)"));
   assert.equal(r.rn, 9.9, "an edited camera keeps its values");
   await ctx.close();
 });
