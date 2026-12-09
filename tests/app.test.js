@@ -971,11 +971,12 @@ test("Phone Settings: every section has a green border and nothing sticks out of
       const top = [...document.querySelectorAll("#settingsView fieldset")].filter(f => !f.parentElement.closest("fieldset")), out = [];
       for (const f of top) { const fr = f.getBoundingClientRect(), cs = getComputedStyle(f), inner = fr.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight);
         for (const e of f.querySelectorAll("input,select,button,textarea,label")) if (e.offsetParent && e.getBoundingClientRect().right > inner + 0.5) out.push(`${f.querySelector("legend").textContent}: ${e.id || e.tagName}`); }
-      return { n: top.length, green, borders: top.map(f => getComputedStyle(f).borderTopColor), out, page: document.documentElement.scrollWidth, sel: ["#camAdd", "#filterSel"].map(s => document.querySelector(s).options.length) };
+      return { n: top.length, green, borders: top.map(f => getComputedStyle(f).borderTopColor), widths: top.map(f => getComputedStyle(f).borderTopWidth), out, page: document.documentElement.scrollWidth, sel: ["#camAdd", "#filterSel"].map(s => document.querySelector(s).options.length) };
     });
     assert.ok(r.n >= 8, "every settings section");
     assert.ok(r.sel.every(k => k > 5), "the long camera and filter lists are filled");
     r.borders.forEach(b => assert.equal(b, r.green, `${width}px: green border`));
+    r.widths.forEach(w => assert.equal(w, "1px", `${width}px: a thin 1 px border`));
     assert.deepEqual(r.out, [], `${width}px: nothing wider than its section`);
     assert.ok(r.page <= width, `${width}px: page ${r.page}`);
     // Night mode: the same borders go red with everything else
