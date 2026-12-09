@@ -46,7 +46,7 @@ function forecastFor(url) {
 }
 
 // Opens the page. settings: what is in localStorage first (null = a first visit).
-async function open({ settings = SYD, date = null, viewport = { width: 1280, height: 900 }, context = {} } = {}) {
+async function open({ settings = SYD, date = null, viewport = { width: 1280, height: 900 }, context = {}, listOpen = true } = {}) {
   const ctx = await browser.newContext({ viewport, acceptDownloads: true, serviceWorkers: "block", ...context });
   const page = await ctx.newPage();
   const errors = [], outside = [];
@@ -59,6 +59,8 @@ async function open({ settings = SYD, date = null, viewport = { width: 1280, hei
     return route.abort();
   });
   if (settings) await ctx.addInitScript(s => { if (!localStorage.getItem("astroTargets.v1")) localStorage.setItem("astroTargets.v1", s); }, JSON.stringify(settings));
+  // List options is folded on load; most tests work inside it, so it is opened for them, reloads included (listOpen: false keeps it as a user finds it)
+  if (listOpen) await ctx.addInitScript(() => document.addEventListener("DOMContentLoaded", () => document.querySelector("#listOpts")?.classList.add("open")));
   await page.goto(base);
   await page.waitForFunction(() => typeof run === "function");
   if (date) await setDate(page, date);
@@ -616,14 +618,15 @@ test("Camera details show only for a camera you entered yourself, open, inside i
   await ctx.close();
 });
 
-test("The list explanation opens from an ⓘ button beside '% of frame'", async () => {
-  const { page, ctx } = await open({ settings: { ...SYD } });
+test("The list explanation opens from the ⓘ on the List options heading, even while it is folded", async () => {
+  const { page, ctx } = await open({ settings: { ...SYD }, listOpen: false });
   const st = () => ev(page, () => { const d = document.querySelector("#howTo"), b = document.querySelector("#howToBtn");
-    return { open: d.open, shown: d.getBoundingClientRect().height > 0, nextToFrame: b.previousElementSibling && /% of frame/.test(b.previousElementSibling.textContent) || /% of frame/.test(b.parentElement.textContent),
+    return { open: d.open, shown: d.getBoundingClientRect().height > 0, nextToFrame: b.parentElement.id === "loHead" && b.getBoundingClientRect().height > 0,
       text: d.textContent, legendsOutside: [...document.querySelectorAll(".legend")].filter(l => !d.contains(l)).length }; });
   const a = await st();
   assert.equal(a.open, false); assert.equal(a.shown, false, "hidden until asked");
-  assert.ok(a.nextToFrame, "button sits by '% of frame'");
+  assert.ok(a.nextToFrame, "the ⓘ is on the List options heading, and visible while folded");
+  assert.match(a.text, /Moon: \d+% lit · (first quarter|full moon|last quarter|new moon)/, "the Moon's next phases are in the help");
   assert.match(a.text, /frames it largest/); assert.equal(a.legendsOutside, 0);
   await page.click("#howToBtn");
   const b = await st(); assert.equal(b.open, true); assert.equal(b.shown, true);
@@ -849,15 +852,11 @@ test("Moon bar: white exactly while the Moon is up, one short line above it", as
     return { want: upMs / len * 100, got: segs, lbl: document.querySelector("#clouds .barLbl").textContent.trim(), moonRow: !!document.querySelector(".moonRow") };
   });
   assert.ok(Math.abs(m.want - m.got) < 2, `moon up ${m.want.toFixed(1)}% of the bar, drawn ${m.got.toFixed(1)}%`);
-  assert.match(m.lbl, /^Moon \d+% · (first quarter|full moon|last quarter|new moon) (tonight|tomorrow|in \d+ days)/);
+  assert.match(m.lbl, /^Moon \d+%$/, "just the Moon's percentage; its phases are behind ⓘ");
   assert.equal(m.moonRow, false, "the old moon block is gone");
-  const key = await ev(page, () => {
-    const k = document.querySelector("#clouds .barLbl .ccKey"), bg = q => getComputedStyle(document.querySelector(q)).backgroundColor;
-    return { text: k.textContent.replace(/\s+/g, " ").trim(), down: bg("#clouds .ccKey .mDown"), barDown: bg("#clouds .moonBar"), up: bg("#clouds .ccKey .mUp"), barUp: bg("#clouds .moonBar b") };
-  });
-  assert.equal(key.text, "down up", "Moon key");
-  assert.equal(key.down, key.barDown, "key 'down' matches the bar");
-  assert.equal(key.up, key.barUp, "key 'up' matches the bar");
+  // no down/up key beside it: the ⓘ text says what the bar's colours mean
+  assert.equal(await ev(page, () => !!document.querySelector("#clouds .ccKey .mDown")), false, "no Moon key");
+  assert.match(await page.textContent("#moonNote"), /light while the Moon is up, grey while it is down/);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -1382,6 +1381,33 @@ test("Title shows the version, the same one as the service worker cache; ? besid
   await ctx.close();
 });
 
+for (const width of [390, 1280]) test(`${width} px: List options is folded on load with a summary of what is set; the type buttons stay in view`, async () => {
+  const { page, ctx, errors } = await open({ viewport: { width, height: 844 }, listOpen: false, context: width < 500 ? { isMobile: true, hasTouch: true } : {} });
+  const vis = s => page.isVisible(s);
+  assert.equal(await vis("#qRig"), false); assert.equal(await vis("#qFilter"), false); assert.equal(await vis("#fWest"), false);
+  assert.ok(await vis(".chips button"), "type buttons stay visible");
+  assert.equal(await ev(page, () => !!document.querySelector("#listOpts .chips")), false, "the type buttons are not inside List options");
+  assert.match(await page.textContent("#loSum"), /^Best scope · Colour · all night · ≥ 15% · west too$/);
+  assert.ok(await vis("#loSum"));
+  await page.click("#loBtn");
+  assert.ok(await vis("#qRig")); assert.ok(await vis("#qFilter"));
+  assert.equal(await page.getAttribute("#loBtn", "aria-expanded"), "true");
+  // the summary follows the settings
+  await page.click("#fWest"); await page.fill("#fSmall", "30"); await page.dispatchEvent("#fSmall", "input"); await page.waitForTimeout(150);
+  await page.click("#loBtn");
+  assert.equal(await vis("#qRig"), false, "folds again");
+  assert.match(await page.textContent("#loSum"), /≥ 30% · east only/);
+  // the version is in the ? box, not on the title line
+  assert.equal(await vis("#appVer"), false);
+  await page.click("#aboutBtn"); assert.ok(await vis("#appVer"));
+  // the night box: no down/up key, and on a phone only sunset, session start and end under the bar
+  assert.equal(await ev(page, () => !!document.querySelector(".ccKey .mDown")), false);
+  const labels = await ev(page, () => [...document.querySelectorAll(".cloudScale span")].filter(s => getComputedStyle(s).display !== "none").length);
+  if (width < 500) assert.ok(labels <= 4, `${labels} time labels on a phone`); else assert.ok(labels > 4, "hours stay on a computer");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 for (const [width, h] of [[390, 36], [360, 36], [1280, 34]]) test(`${width} px: the Settings button says Settings, and Night, Settings and the Location box are the same height`, async () => {
   const { page, ctx } = await open({ viewport: { width, height: 844 }, context: width < 500 ? { isMobile: true, hasTouch: true } : {} });
   const r = await ev(page, () => ["#red", "#openSettings", "#locSel"].map(s => { const b = document.querySelector(s).getBoundingClientRect(); return { h: +b.height.toFixed(1), w: +b.width.toFixed(1), t: b.top }; }));
@@ -1393,11 +1419,11 @@ for (const [width, h] of [[390, 36], [360, 36], [1280, 34]]) test(`${width} px: 
   await ctx.close();
 });
 
-for (const width of [393, 340]) test(`Phone ${width} px: the filter bar's controls line up, end at the cards' right edge, and the slider gets a full-width row`, async () => {
+for (const width of [393, 340]) test(`Phone ${width} px: the List options controls line up, end at the box's inner right edge, and the slider gets a full-width row`, async () => {
   const { page, ctx } = await open({ settings: { ...SYD, packOn: true, packAt: "23:30" }, viewport: { width, height: 851 } });
   const m = await ev(page, () => {
     const r = s => document.querySelector(s).getBoundingClientRect();
-    const card = [...document.querySelectorAll("#summary, #summary *")].map(e => e.getBoundingClientRect()).find(b => b.width > 100);
+    const card = r("#filterBar"); // inside the List options box, the controls fill its inner width
     return { phone: document.documentElement.classList.contains("phone"), over: document.documentElement.scrollWidth - innerWidth, card: card.right,
       rights: ["#qRig", "#qFilter", "#packSel", "#howToBtn", "#filterBar .slide"].map(s => r(s).right), slide: r("#filterBar .slide"), cardL: card.left, lefts: ["#qRig", "#qFilter", "#packSel", "#packN"].map(s => r(s).left) };
   });
@@ -1422,15 +1448,14 @@ test("Phone: the type buttons fill the width, three to a row, equal widths", asy
   }
 });
 
-test("Phone: title and version on the top line; Night and Settings below, equal widths; Donate is in Settings", async () => {
+test("Phone: title on the top line; Night and Settings below, equal widths; Donate is in Settings", async () => {
   const { page, ctx } = await open({ viewport: { width: 393, height: 851 } });
-  const b = await ev(page, () => Object.fromEntries(["#appTitle", "#appVer", "#red", "#openSettings", "#today", "#locSel"].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [s, { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width }]; })));
+  const b = await ev(page, () => Object.fromEntries(["#appTitle", "#red", "#openSettings", "#today", "#locSel"].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [s, { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width }]; })));
   const noBtn = !(await page.$("#locHere"));
   const donate = await ev(page, () => [!!document.querySelector("#settingsView #donate"), !document.querySelector("#mainView #donate")]);
   await ctx.close();
   const btn = ["#red", "#openSettings"].map(s => b[s]);
   for (const x of btn) { assert.ok(x.t >= b["#appTitle"].b - 1, "buttons below the title"); assert.ok(Math.abs(x.w - btn[0].w) <= 1, "equal widths"); assert.ok(Math.abs(x.t - btn[0].t) <= 1, "one row"); }
-  assert.ok(Math.abs(b["#appVer"].r - b["#openSettings"].r) <= 1, "version at the right edge");
   assert.ok(Math.abs(btn[0].l - b["#appTitle"].l) <= 1, "row starts at the left edge");
   assert.deepEqual(donate, [true, true], "Donate is in Settings, not on the main page");
   assert.ok(noBtn, "no Location button on the main page (coordinates are entered in Settings)");

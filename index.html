@@ -40,6 +40,9 @@ details{background:var(--panel);border:1px solid var(--line);border-radius:8px;p
 .foldBtn .chev{grid-row:1/3;color:var(--good);font-size:13px;display:inline-block;transition:transform .15s}
 #settingsView fieldset.open .foldBtn .chev{transform:rotate(90deg)}
 .foldBtn .fT{font-weight:600}
+#listOpts{padding:2px 10px;margin:8px 0}#loHead{display:flex;align-items:center;gap:8px}#loHead #howToBtn{padding:2px 9px;flex:none}
+#listOpts.open .foldBtn .chev{transform:rotate(90deg)}#listOpts.open .foldBtn .fS{display:none}
+#listOpts:not(.open) #filterBar{display:none!important}#listOpts.open #filterBar{margin:2px 0 8px}
 .foldBtn .fS{grid-column:2;color:var(--muted);font-size:12px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #settingsView fieldset.open .foldBtn .fS{display:none}
 #settingsView label input[type=number],#settingsView label select{flex:0 0 auto}
@@ -131,7 +134,7 @@ html.phone #navBar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;ga
 html.phone #navBar #date{min-width:0;width:100%}
 html.phone #navBar #next{min-width:56px}
 #needLoc{display:none}html.noloc #needLoc{display:block}
-html.noloc #summary,html.noloc #navBar,html.noloc #filterBar,html.noloc .chips,html.noloc #chartBox,html.noloc .legend,html.noloc #cards,html.noloc .tablewrap,html.noloc #count{display:none!important}
+html.noloc #summary,html.noloc #navBar,html.noloc #listOpts,html.noloc .chips,html.noloc #chartBox,html.noloc .legend,html.noloc #cards,html.noloc .tablewrap,html.noloc #count{display:none!important}
 #cards{display:none}
 html.phone #cards{display:grid;gap:8px}
 html.phone .tablewrap,html.phone .tableOnly{display:none}
@@ -171,6 +174,7 @@ html.phone #settingsView .grid button{min-height:36px}
 /* phone layout: switched on by fitLayout() from the width the page really has, in units of its rendered text */
   html.phone main{padding:8px 10px 32px}
   html.phone #filterBar{gap:4px 8px}
+  html.phone .cloudScale span:not(.keep){display:none}
   html.phone #filterBar #q{width:100%!important}
   /* each control on its own row, names in one column, controls ending at the cards' right edge */
   html.phone #filterBar>label:not(.sl):not(.chk){display:grid;grid-template-columns:5.2em minmax(0,1fr);width:100%;gap:8px}
@@ -178,10 +182,9 @@ html.phone #settingsView .grid button{min-height:36px}
   html.phone #filterBar>#packNL{grid-template-columns:5.2em 64px 1fr}
   html.phone #filterBar>label[hidden]{display:none!important}
   /* Hide targets smaller than (% of frame): name, number and the info button on one line, the slider underneath at full width */
-  html.phone #filterBar>label.sl{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"lt num info" "sl sl sl";width:100%;gap:6px 8px;align-items:center}
+  html.phone #filterBar>label.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"lt num" "sl sl";width:100%;gap:6px 8px;align-items:center}
   html.phone #filterBar>label.sl .lt{grid-area:lt}
   html.phone #filterBar>label.sl #fSmall{grid-area:num}
-  html.phone #filterBar>label.sl #howToBtn{grid-area:info}
   html.phone #filterBar>label.sl .slide{grid-area:sl;width:100%;min-width:0;margin:0}
   html.phone label.sl{flex-wrap:wrap;width:100%;gap:2px 8px}
   html.phone label.sl .lt{flex-basis:100%}
@@ -197,7 +200,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle"><span class="ttl">Tonight's Targets <button id="aboutBtn" type="button" title="About this app: forecast credit and copyright" aria-expanded="false" aria-controls="about">?</button></span> <small class="byline" id="appVer">v1.0.34</small></h1>
+  <h1 id="appTitle"><span class="ttl">Tonight's Targets <button id="aboutBtn" type="button" title="About this app: forecast credit and copyright" aria-expanded="false" aria-controls="about">?</button></span></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <button id="openSettings" title="Your location, scopes, cameras, horizon and more">Settings</button>
@@ -205,6 +208,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <div id="about" class="summary" hidden>
   <p class="foot muted" style="margin:0">Cloud forecast: <a href="https://open-meteo.com/" target="_blank" rel="noopener" style="color:inherit">Weather data by Open-Meteo.com</a> (CC BY 4.0).</p>
   <p class="foot muted" style="margin:6px 0 0">© 2026 Petar Milevski. All rights reserved. Free to use; not to be copied, modified or republished.</p>
+  <p class="foot muted" style="margin:6px 0 0">Version <span id="appVer">v1.0.35</span></p>
 </div>
 <div class="bar" id="locBar">
   <select id="locSel" title="Saved locations"></select>
@@ -222,6 +226,8 @@ html.phone #settingsView .grid button{min-height:36px}
 <div class="summary" id="summary"></div>
 
 
+<div class="summary" id="listOpts">
+<div id="loHead"><button id="loBtn" class="foldBtn" type="button" aria-expanded="false" aria-controls="filterBar" title="Scope + camera, filter, pack up, size and west of meridian"><span class="chev" aria-hidden="true">▸</span><span class="fT">List options</span><span class="fS" id="loSum"></span></button><button id="howToBtn" type="button" title="How to read this list" aria-expanded="false">ⓘ</button></div>
 <div class="bar" id="filterBar">
   <select id="fType" hidden autocomplete="off">
     <option value="">All types</option><option value="neb">Nebulae (emission, reflection, dark, SNR)</option><option value="pn">Planetary nebulae</option><option value="gx">Galaxies</option><option value="cl">Star clusters</option><option value="field">Wide fields / star clouds</option>
@@ -231,8 +237,9 @@ html.phone #settingsView .grid button{min-height:36px}
   <label style="margin:0" title="The filter you're imaging through tonight. Sub lengths scale with how much sky it lets through. Set your own factor in Settings → Filter.">Filter <select id="qFilter" style="max-width:220px"></select></label>
   <label style="margin:0" title="Image from dark until you pack up. Only targets that reach at least the chosen number of subs on their scope + camera before then are listed.">Pack up <select id="packSel"></select></label>
   <label id="packNL" style="margin:0" hidden>at least <input type="number" id="packN" min="1" step="1" value="30" style="width:64px"> subs</label>
-  <label style="margin:0" title="Hides targets that would look small in your pictures: a target is listed only if it spans at least this much of the frame's width on one of your scope + camera pairings. Lower it to see small targets; 0 shows everything.">Hide targets smaller than (% of frame) <input type="number" id="fSmall" min="0" max="90" step="5" style="width:60px"> <button id="howToBtn" type="button" title="How to read this list" aria-expanded="false" style="padding:2px 9px">ⓘ</button></label>
+  <label style="margin:0" title="Hides targets that would look small in your pictures: a target is listed only if it spans at least this much of the frame's width on one of your scope + camera pairings. Lower it to see small targets; 0 shows everything.">Hide targets smaller than (% of frame) <input type="number" id="fSmall" min="0" max="90" step="5" style="width:60px"></label>
   <label class="chk" style="margin:0" title="Also list targets already west of the meridian (past their highest point), as long as they stay up long enough. Untick to see only targets still rising in the east."><input type="checkbox" id="fWest" style="width:18px;height:18px;margin:0"> West of meridian too</label>
+</div>
 </div>
 
 <div id="chartBox">
@@ -258,6 +265,7 @@ html.phone #settingsView .grid button{min-height:36px}
 </div>
 
 <details id="howTo" class="muted" style="margin:6px 0"><summary>How to read this list</summary>
+<p class="legend muted" id="moonNote" style="margin:4px 0 0"></p>
 <p class="legend muted" style="margin:4px 0 0"><b>Hide targets smaller than (% of frame)</b>: how big a target must look in your picture to be listed. At 35%, a target must span at least 35% of the frame's width with one of your scope + camera pairings (on a frame 2° wide, at least 0.7° across); anything smaller is hidden. Lower it to see small targets such as planetary nebulae and small galaxies; 0 shows everything.</p>
 <p class="legend muted tableOnly" style="margin:4px 0 0">Beside each target: the <b>best of your scope + camera pairings</b>, the one that frames it largest while it still fits whole. Sub is the exposure for that pairing, ×count how many fit in the time it is up, allowing the gap between subs set in Settings (east h, or total h when past-meridian targets are included). Transit is when the target crosses the meridian, which is when an equatorial mount flips.</p>
 <p class="legend muted cardsOnly" style="margin:4px 0 0"><span class="badge">scope</span> your best scope and camera (frames it largest while it fits) · <span style="display:inline-block;width:22px;height:4px;background:var(--accent);border-radius:2px;vertical-align:middle"></span> when it's up in the east, across tonight's dark <span id="darkSpan"></span>. Subs: how many fit in the time it is up. Flip: when it crosses the meridian. Tap a target to see its framing.</p>
@@ -1031,14 +1039,15 @@ function fitCloudScale(){
 addEventListener("resize",fitCloudScale);
 function renderClouds(){const el=$("#clouds");if(!el||!N)return;
   const ill=(1+cos(N.mPhase[144]))/2,waxing=(1+cos(N.mPhase[150]))/2>ill;
-  const moonLbl=`<div class="barLbl">${moonSVG(ill,waxing,S.lat<0)} Moon ${(ill*100).toFixed(0)}% · ${moonPhaseLine().replace(/^Next: /,"")}</div>`;
+  const moonLbl=`<div class="barLbl">${moonSVG(ill,waxing,S.lat<0)} Moon ${(ill*100).toFixed(0)}%</div>`;
+  {const m=$("#moonNote");if(m)m.innerHTML=`<b>Moon</b>: ${(ill*100).toFixed(0)}% lit · ${moonPhaseLine().replace(/^Next: /,"")}. Its bar is light while the Moon is up, grey while it is down.`;}
   if(N.ds<0){el.innerHTML=moonLbl;return;}
   // both bars run from sunset to the end of the dark, so the twilight (setting-up time) shows too
   const i0=N.ss>=0&&N.ss<N.ds?N.ss:N.ds,tS=N.t[i0],tD=N.t[N.ds],tE=N.t[N.de],len=Math.max(1,tE-tS),H=3600000;
   // the Moon: grey while it's down, white while it's up
   const ups=[];let st=-1;for(let i=i0;i<=N.de+1;i++){const up=i<=N.de&&N.mAlt[i]>0;if(up&&st<0)st=i;if(!up&&st>=0){ups.push([st,Math.min(i,N.de)]);st=-1;}}
   const moonBar=`<div class="cloudBar moonBar">${nowMark(tS,tE)}${ups.map(([a,b])=>`<b title="Moon up ${fmtTime(N.t[a])}–${fmtTime(N.t[b])}" style="left:${((N.t[a]-tS)/len*100).toFixed(2)}%;width:${Math.max(0.6,(N.t[b]-N.t[a])/len*100).toFixed(2)}%"></b>`).join("")}</div>`;
-  const tail=`${moonLbl.replace(/<\/div>$/,`<span class="ccKey"><i class="cc mDown"></i>down <i class="cc mUp"></i>up</span></div>`)}${moonBar}${cloudScale(i0)}`;
+  const tail=`${moonLbl}${moonBar}${cloudScale(i0)}`;
   const msg=t=>{el.innerHTML=`<div class="cloudRow"><span class="muted">☁ ${t}</span>${tail}</div>`;fitCloudScale();};
   if(CL.key!==cloudKey()||Date.now()-CL.at>(CL.err?2:30)*60000){if(!CL.busy){msg("Loading cloud forecast…");loadClouds();}return;}
   if(CL.err){msg(CL.err);return;}
@@ -1059,7 +1068,7 @@ setInterval(()=>{if(N&&!document.hidden&&nowPos(N.t[0],N.t[NS-1])!=null)renderCl
 
 
 
-function render(){if(!N)return;
+function render(){try{listSum()}catch(e){}if(!N)return;
   const cols=[...COLS.slice(0,4),trainCol(),...COLS.slice(4)];
   if(!cols.some(c=>c.k===sortKey)){sortKey="eStart";sortAsc=true;}
   $("#head").innerHTML=cols.map(c=>`<th data-k="${c.k}" class="${c.k===sortKey?"sorted"+(sortAsc?" asc":""):""}">${c.h}</th>`).join("");
@@ -1474,6 +1483,12 @@ function closeFolds(){FOLDS.forEach(f=>{f.classList.remove("open","showHelp");f.
 function refreshFolds(){if(!FOLDS)return;FOLDS.forEach(f=>{const fn=FOLD_SUM[f.dataset.fold];let t="";try{t=fn?fn():"";}catch(e){}
   f.querySelector(".fS").textContent=t;});}
 $("#aboutBtn").onclick=()=>{const a=$("#about");a.hidden=!a.hidden;$("#aboutBtn").setAttribute("aria-expanded",!a.hidden);};
+$("#loBtn").onclick=()=>{const o=$("#listOpts").classList.toggle("open");$("#loBtn").setAttribute("aria-expanded",o);};
+// the folded List options' one-line summary of what is set
+function listSum(){const t=s=>{const e=$(s);return e&&e.selectedIndex>=0?e.options[e.selectedIndex].text:""};
+  const rig=$("#qRig").value===""||/^best/i.test(t("#qRig"))?"Best scope":t("#qRig"),f=t("#qFilter").split(" · ")[0],
+    pk=$("#packSel").value?"pack up "+t("#packSel").replace(/^pack up (at )?/i,""):"all night";
+  $("#loSum").textContent=[rig,f,pk,"≥ "+($("#fSmall").value||0)+"%",$("#fWest").checked?"west too":"east only",!$("#smartEqL").hidden&&$("#smartEq").checked?"EQ":""].filter(Boolean).join(" · ");}
 $("#howToBtn").onclick=()=>{const d=$("#howTo");d.open=!d.open;$("#howToBtn").setAttribute("aria-expanded",d.open);};
 $("#reset").onclick=()=>{if(!confirm("Reset everything to the defaults?\n\nThis deletes, on this device:\n• your location and all saved locations\n• your cameras, imaging trains and horizon\n• your sky (SQM) calibration and filters\n\nThe app will then ask for your location again (GPS or enter manually). This can't be undone."))return;
   S=JSON.parse(JSON.stringify(DEFAULTS));S.cameras=JSON.parse(JSON.stringify(CAMERA_PRESETS));S.camName=CAMERA_PRESETS[0].name;S.addedCanon50=true;S.presetsV=5;S.myCams=[CAMERA_PRESETS[0].name];
@@ -1508,7 +1523,7 @@ if(S.red)document.documentElement.setAttribute("data-red","");
   [...sel.options].forEach(o=>{const b=document.createElement("button");b.type="button";b.textContent=short[o.value]??o.textContent;b.title=o.textContent;b.dataset.v=o.value;
     b.onclick=()=>{sel.value=o.value;row.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.dataset.v===sel.value));render();};row.appendChild(b);});
   row.querySelector('button[data-v=""]').classList.add("on");
-  sel.closest(".bar").before(row);}
+  $("#listOpts").before(row);}  // above List options, so the types stay in view when it is folded
 // sliders for the number filters, each kept in step with its number box
 [["#fSmall",0,90,5],["#fMag",4,15,0.5],["#fEast",0,6,0.5]].forEach(([id,mn,mx,st])=>{const inp=$(id),sl=document.createElement("input");
   {const lb=inp.closest("label");if(lb){lb.classList.add("sl");const t=lb.firstChild;if(t&&t.nodeType===3){const sp=document.createElement("span");sp.className="lt";sp.textContent=t.textContent.trim();lb.replaceChild(sp,t);}}}
