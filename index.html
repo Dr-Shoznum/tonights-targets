@@ -96,6 +96,9 @@ button.danger{background:var(--bad);border-color:var(--bad);color:#fff;font-weig
 #topLine{display:flex;align-items:center;gap:8px;margin:4px 0 6px}
 #topLine #appTitle{margin:0;flex:1;min-width:0;font-size:20px}
 .byline{font-size:12px;font-weight:400;color:var(--muted);white-space:nowrap}
+html.phone #setTop{flex-wrap:nowrap;align-items:stretch}
+html.phone #setTop > *{flex:1 1 0;min-width:0;min-height:36px;box-sizing:border-box;justify-content:center;text-align:center;font-size:14px;margin-left:0!important;padding:5px 6px;line-height:1.2}
+@media (max-width:379px){html.phone #setTop > *{font-size:13.5px}}
 #topLine #red,#topLine .donate{width:84px;justify-content:center;text-align:center;padding-left:4px;padding-right:4px;font-size:13.5px}
 #openSettings.icon{font-size:20px;line-height:1;padding:4px 9px;min-height:34px}
 #locBar{margin:6px 0}#locBar #locSel{flex:1;min-width:0;max-width:520px}
@@ -176,7 +179,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.27</small></h1>
+  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.28</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <button id="openSettings" class="icon" title="Settings" aria-label="Settings">⚙</button>
@@ -191,8 +194,8 @@ html.phone #settingsView .grid button{min-height:36px}
 </div>
 
 <div class="summary" id="needLoc"><b>Where are you imaging from?</b>
-  <p style="margin:6px 0">Tap <b>Use my location</b> at your site, or enter its coordinates by hand.</p>
-  <div class="bar"><button id="needGps" class="primary">Use my location</button><button id="needManual">Enter manually</button></div>
+  <p style="margin:6px 0">Tap <b>Use my location</b> at your site, or enter its coordinates by hand. Settings gone? <b>Load settings file</b> brings back everything from an export.</p>
+  <div class="bar"><button id="needGps" class="primary">Use my location</button><button id="needManual">Enter manually</button><button id="needImport">Load settings file</button></div>
   <p class="muted" style="font-size:12px;margin:6px 0 0">Your location stays on this device only. Nothing is sent to the app's website.</p></div>
 <div class="summary" id="summary"></div>
 
@@ -249,7 +252,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <p class="foot muted" style="font-size:12px;margin-top:4px">© 2026 Petar Milevski. All rights reserved. Free to use; not to be copied, modified or republished.</p>
 </div>
 <section id="settingsView" hidden>
-<div class="bar" style="margin-top:4px"><a id="donate" class="donate" href="#" target="_blank" rel="noopener" title="Opens PayPal with A$5 filled in; you can change the amount there" hidden>☕ Buy me a coffee · $5</a><button id="back" style="margin-left:auto">Back to targets →</button></div>
+<div class="bar" id="setTop" style="margin-top:4px"><a id="donate" class="donate" href="#" target="_blank" rel="noopener" title="Opens PayPal with A$5 filled in; you can change the amount there" hidden>☕ Buy me a coffee · $5</a><button id="back" style="margin-left:auto">Back to targets →</button></div>
 <h1>Settings</h1>
 <div class="grid">
   <fieldset><legend>Location</legend>
@@ -1196,11 +1199,12 @@ $("#exportS").onclick=()=>{const blob=new Blob([JSON.stringify({app:"tonights-ta
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="tonights-targets-settings.json";document.body.appendChild(a);a.click();
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);};
 $("#importS").onclick=()=>$("#importFile").click();
+$("#needImport").onclick=()=>$("#importFile").click();  // first-visit screen: restore after the browser has wiped the settings
 $("#importFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
   let d;try{d=JSON.parse(await f.text());}catch(_){alert("That file isn't a settings file from this app.");return;}
   const x=d&&d.app==="tonights-targets"?d.settings:null;
   if(!x||typeof x!=="object"||!Array.isArray(x.trains)||!x.trains.every(t=>t&&+t.fl>0&&+t.ap>0)){alert("That file isn't a settings file from this app.");return;}
-  if(!confirm("Replace all settings on this device (location, scopes, cameras, filter, horizon) with the ones in this file?"))return;
+  if(hasLoc()&&!confirm("Replace all settings on this device (location, scopes, cameras, filter, horizon) with the ones in this file?"))return;
   if(typeof x.tz!=="string"||!tzOK(x.tz))x.tz=DEVICE_TZ;if(Array.isArray(x.locations))x.locations.forEach(l=>{if(l&&(typeof l.tz!=="string"||!tzOK(l.tz)))l.tz=x.tz;});
   try{localStorage.setItem(STORE,JSON.stringify(x));}catch(_){alert("Couldn't save the settings on this device.");return;}
   location.reload();};

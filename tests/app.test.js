@@ -888,6 +888,44 @@ test("Export then Import on a fresh device restores everything", async () => {
   await b.ctx.close();
 });
 
+test("First visit: Load settings file restores an export in one tap, with no question", async () => {
+  const a = await open();
+  await a.page.evaluate(() => { S.locations = [{ name: "Robertson", lat: -34.59, lon: 150.6, tz: "Australia/Sydney", sqm: 21.3, horizon: [5, 6, 7, 8, 9, 10, 11, 12] }]; S.locName = "Robertson"; S.lat = -34.59; S.lon = 150.6; S.horizon = [5, 6, 7, 8, 9, 10, 11, 12]; save(); });
+  await openSettings(a.page);
+  const [dl] = await Promise.all([a.page.waitForEvent("download"), a.page.click("#exportS")]);
+  const file = path.join(require("node:os").tmpdir(), `tt-first-${process.pid}.json`);
+  await dl.saveAs(file);
+  const want = await ev(a.page, () => JSON.stringify(S));
+  await a.ctx.close();
+
+  const b = await open({ settings: null });
+  const asked = []; b.page.on("dialog", d => { asked.push(d.message()); d.accept(); });
+  assert.ok(await b.page.isVisible("#needImport"), "the button is on the first-visit screen");
+  const [fc] = await Promise.all([b.page.waitForEvent("filechooser"), b.page.click("#needImport")]);
+  await fc.setFiles(file);
+  await b.page.waitForFunction(() => S.locName === "Robertson", null, { timeout: 5000 });
+  assert.deepEqual(JSON.parse(await ev(b.page, () => JSON.stringify(S))), JSON.parse(want));
+  assert.ok(!(await b.page.isVisible("#needLoc")), "the first-visit screen is gone");
+  assert.deepEqual(asked, [], "nothing to replace, so no question");
+  assert.deepEqual(b.errors, []);
+  fs.unlinkSync(file);
+  await b.ctx.close();
+});
+
+test("Phone Settings: Buy me a coffee and Back to targets share one row, same height and width", async () => {
+  for (const width of [360, 390, 430]) {
+    const { page, ctx, errors } = await open({ viewport: { width, height: 844 }, context: { isMobile: true, hasTouch: true } });
+    await openSettings(page);
+    const r = await ev(page, () => ["#donate", "#back"].map(s => { const b = document.querySelector(s).getBoundingClientRect(); return { top: b.top, h: b.height, w: b.width, hidden: document.querySelector(s).hidden }; }));
+    if (r[0].hidden) { await ctx.close(); continue; }
+    assert.ok(Math.abs(r[0].top - r[1].top) < 1, `${width}px: one row (${r[0].top} vs ${r[1].top})`);
+    assert.ok(Math.abs(r[0].h - r[1].h) < 1, `${width}px: same height`);
+    assert.ok(Math.abs(r[0].w - r[1].w) < 1, `${width}px: same width`);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
+
 test("Import refuses a file that isn't ours, and fixes a bad time zone", async () => {
   const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "tt-"));
   const junk = path.join(dir, "junk.json"), badTz = path.join(dir, "tz.json");
