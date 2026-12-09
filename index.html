@@ -181,7 +181,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.30</small></h1>
+  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.31</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <button id="openSettings" class="icon" title="Settings" aria-label="Settings">⚙</button>
@@ -287,7 +287,7 @@ html.phone #settingsView .grid button{min-height:36px}
     <label>Dark when sun below (°)<select data-k="twilight"><option value="-18">-18 astronomical</option><option value="-15">-15</option><option value="-12">-12 nautical</option></select></label>
   </fieldset>
   <fieldset><legend>My scopes / lenses</legend>
-    <p class="muted" style="font-size:12px;margin:0 0 6px">Every scope or lens here is paired with every camera under My cameras; a smart telescope uses only its own built-in camera. Each pairing is an imaging train, and each target shows the best one of yours. Enter the focal length as you image with it, including any flattener, reducer or Barlow (e.g. 600 mm with a 0.8× reducer = 480 mm). Add the same scope twice to compare with and without.</p>
+    <p class="muted" style="font-size:12px;margin:0 0 6px">Every scope or lens here is paired with every camera under My cameras. Each pairing is an imaging train, and each target shows the best one of yours. Enter the focal length as you image with it, including any flattener, reducer or Barlow (e.g. 600 mm with a 0.8× reducer = 480 mm). Add the same scope twice to compare with and without.</p>
     <div id="trainInputs"></div>
   </fieldset>
   <fieldset><legend>My cameras</legend>
@@ -303,6 +303,11 @@ html.phone #settingsView .grid button{min-height:36px}
     <label>Conversion at your gain (e⁻/ADU)<input type="number" step="0.01" data-k="eadu"></label>
     <p class="muted" style="font-size:12px;margin:4px 0">Listed values are typical, not measured: read noise at unity / HCG gain (ZWO, ToupTek), high-gain mode (QHY) or ISO 800 (Canon, Nikon), and conversion per ADU as saved in your files. Check your maker's chart and change them here if needed. Read noise sets the sub length; conversion is only used to calibrate from a real sub.</p>
     </div>
+  </fieldset>
+  <fieldset><legend>Smart telescopes</legend>
+    <p class="muted" style="font-size:12px;margin:0 0 6px">A smart telescope (Seestar, DWARF) uses only its own built-in camera, so it is never paired with your other scopes or cameras. Tick <b>EQ mode</b> if it sits on a wedge, polar aligned: subs can then be longer.</p>
+    <label>Add a smart telescope<select id="smartAdd"></select></label>
+    <div id="smartInputs"></div>
   </fieldset>
   <fieldset><legend>Subs</legend>
     <label>Sky ≥ this × read noise²<select data-k="swamp"><option value="10">10 (read noise adds ~5%)</option><option value="5">5 (~10%)</option><option value="20">20 (~2.5%)</option></select></label>
@@ -878,7 +883,7 @@ function buildSettings(){fillLatLon();buildMyCams();  // first, so your own came
     {const [rg,nb]=l.querySelectorAll("input");rg.oninput=()=>{nb.value=rg.value;};rg.onchange=()=>{nb.value=rg.value;nb.onchange({target:nb});};nb.addEventListener("input",()=>{if(nb.value!=="")rg.value=nb.value;});}
     l.querySelector("input[type=number]").onchange=e=>{S.horizon[i]=parseFloat(e.target.value)||0;
       const lo=S.locations.find(x=>x.name===S.locName);if(lo)lo.horizon=[...S.horizon];save();run();};$("#horizonInputs").appendChild(l);});
-  $("#trainInputs").innerHTML="";
+  $("#trainInputs").innerHTML="";$("#smartInputs").innerHTML="";
   S.trains.forEach((t,i)=>{const d=document.createElement("div");d.style.margin="6px 0";
     d.className="trainRow";const m=smartOf(t);
     if(m){const c=camOf({cam:m.cam}),rg={fl:m.fl,ap:m.ap,cam:m.cam},f=fov(rg);
@@ -889,7 +894,7 @@ function buildSettings(){fillLatLon();buildMyCams();  // first, so your own came
       d.querySelector(".eqMode").onchange=e=>{t.eq=e.target.checked;save();buildSettings();run();};
       const nm=d.querySelector("input");nm.onchange=()=>{t.name=nm.value.trim()||m.name;save();buildFilters();run();};
       d.querySelector("button").onclick=()=>{if(S.trains.length<2||!confirm(`Remove ${t.name}?`))return;S.trains.splice(i,1);save();buildSettings();run();};
-      $("#trainInputs").appendChild(d);return;}
+      $("#smartInputs").appendChild(d);return;}
     d.innerHTML=`<div class="trTop"><input type="text" class="trName" value="${escH(t.name)}"> <button title="Remove this scope / lens">✕</button></div>
       <div class="trNums">FL <input type="number" style="width:70px" value="${t.fl}"> mm &nbsp; aperture <input type="number" style="width:70px" step="0.5" value="${t.ap}"> mm</div>
       <div class="muted" style="font-size:12px"></div>`;
@@ -902,11 +907,10 @@ function buildSettings(){fillLatLon();buildMyCams();  // first, so your own came
     $("#trainInputs").appendChild(d);});
   const add=document.createElement("button");add.textContent="+ Add scope / lens";
   add.onclick=()=>{S.trains.push({name:"New scope",fl:300,ap:60});save();buildSettings();run();};$("#trainInputs").appendChild(add);
-  const sm=document.createElement("label");sm.style.marginTop="8px";
-  sm.innerHTML=`Add a smart telescope<select id="smartAdd"><option value="">Choose…</option>${SMART.map(m=>`<option>${escH(m.name)}</option>`).join("")}</select>`;
-  sm.querySelector("select").onchange=e=>{const m=SMART.find(x=>x.name===e.target.value);if(!m)return;
+  // Smart telescopes: their own section under My cameras (they are still in S.trains, as before)
+  const sm=$("#smartAdd");sm.innerHTML=`<option value="">Choose…</option>${SMART.map(m=>`<option>${escH(m.name)}</option>`).join("")}`;
+  sm.onchange=e=>{const m=SMART.find(x=>x.name===e.target.value);if(!m)return;
     S.trains.push({name:m.name,fl:m.fl,ap:m.ap,smart:m.name,eq:false});save();buildSettings();run();};
-  $("#trainInputs").appendChild(sm);
   buildFilters();}
 function buildFilters(){$("#calTrain").innerHTML=rigs().map((t,i)=>`<option value="${i}">${escH(t.name)} + ${escH(camShort(t.cam))}</option>`).join("");fillCal();}
 // the calibration boxes keep what was last typed for each location (saved, and in the export)

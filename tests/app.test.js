@@ -570,7 +570,7 @@ test("Each scope sits in a box outlined like the cameras", async () => {
   const b = await ev(page, () => {
     const s = document.querySelector("#settings") || document.querySelector("#trainInputs").closest("section"); s.hidden = false; s.style.display = "block"; buildSettings();
     const st = e => { const c = getComputedStyle(e); return [c.borderTopColor, c.borderTopWidth, c.borderRadius]; };
-    return { rows: [...document.querySelectorAll("#trainInputs .trainRow")].map(st), cam: st(document.querySelector("#myCams .camBox")) };
+    return { rows: [...document.querySelectorAll("#trainInputs .trainRow, #smartInputs .trainRow")].map(st), cam: st(document.querySelector("#myCams .camBox")) };
   });
   assert.ok(b.rows.length >= 1);
   for (const r of b.rows) assert.deepEqual(r, b.cam);
@@ -642,14 +642,16 @@ test("Smart telescopes: each pairs only with its own built-in main camera", asyn
   const r = await ev(page, () => {
     const all = rigs(), mine = all.filter(x => x.name === "Seestar S50"), t = mine[0];
     return { added: all.length - 0, mine: mine.map(x => x.cam), px: +pixScale(t).toFixed(2), fov: [+fov(t).w.toFixed(2), +fov(t).h.toFixed(2)],
-      builtInElsewhere: all.some(x => x.name !== "Seestar S50" && /^Built-in/.test(x.cam)), rows: document.querySelectorAll("#trainInputs .trainRow").length,
-      rowText: [...document.querySelectorAll("#trainInputs .trainRow")].pop().textContent, sub: subFor(t, 20) };
+      builtInElsewhere: all.some(x => x.name !== "Seestar S50" && /^Built-in/.test(x.cam)), rows: document.querySelectorAll("#smartInputs .trainRow").length,
+      rowText: [...document.querySelectorAll("#smartInputs .trainRow")].pop().textContent, inScopes: [...document.querySelectorAll("#trainInputs .trainRow")].some(r => /Smart telescope/.test(r.textContent)), section: document.querySelector("#smartInputs").closest("fieldset").previousElementSibling.querySelector("legend").textContent, sub: subFor(t, 20) };
   });
   assert.equal(r.added, before + 1, "one new pairing, not one per camera");
   assert.deepEqual(r.mine, ["Built-in Sony IMX462"]);
   assert.equal(r.px, 2.39); assert.deepEqual(r.fov, [1.28, 0.72]);
   assert.equal(r.builtInElsewhere, false, "the built-in camera is never paired with other scopes");
   assert.match(r.rowText, /Smart telescope: 250 mm, 50 mm aperture, f\/5\.0/);
+  assert.equal(r.inScopes, false, "not listed under My scopes / lenses");
+  assert.equal(r.section, "My cameras", "its own section, right under My cameras");
   assert.ok(r.sub > 0);
   await page.reload(); await page.waitForFunction(() => typeof run === "function");
   assert.deepEqual(await ev(page, () => S.trains.filter(t => t.smart).map(t => t.smart)), ["Seestar S50"], "kept after reload");
@@ -707,10 +709,10 @@ test("Smart telescope EQ tick box: new ones start alt-az, ticking switches the l
   assert.equal(await ev(page, () => S.trains.find(t => t.smart === "DWARF mini").eq), true, "added before the tick box: stays EQ");
   await ev(page, () => { const s = document.querySelector("#trainInputs").closest("section"); s.hidden = false; s.style.display = "block"; buildSettings(); });
   await page.selectOption("#smartAdd", "Seestar S50");
-  const row = () => ev(page, () => { const r = [...document.querySelectorAll("#trainInputs .trainRow")].pop(); return { eq: r.querySelector(".eqMode").checked, text: r.textContent.replace(/\s+/g, " "), max: rigs().find(t => t.name === "Seestar S50").maxExp }; });
+  const row = () => ev(page, () => { const r = [...document.querySelectorAll("#smartInputs .trainRow")].pop(); return { eq: r.querySelector(".eqMode").checked, text: r.textContent.replace(/\s+/g, " "), max: rigs().find(t => t.name === "Seestar S50").maxExp }; });
   let r = await row();
   assert.equal(r.eq, false); assert.equal(r.max, 10); assert.match(r.text, /Longest sub: 10 s in alt-az mode/);
-  await page.check("#trainInputs .trainRow:last-of-type .eqMode");
+  await page.check("#smartInputs .trainRow:last-of-type .eqMode");
   r = await row();
   assert.equal(r.eq, true); assert.equal(r.max, 60); assert.match(r.text, /Longest sub: 60 s in EQ mode/);
   await page.reload(); await page.waitForFunction(() => typeof run === "function");
