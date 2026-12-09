@@ -83,6 +83,7 @@ canvas{width:100%;height:220px;display:block}
 .step input{text-align:center;-moz-appearance:textfield;appearance:textfield}
 .step input::-webkit-inner-spin-button,.step input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .foot{font-size:12px;color:var(--muted);margin-top:16px}
+#aboutBtn{padding:0;width:26px;height:26px;border-radius:50%;font-size:14px;font-weight:700;line-height:1;vertical-align:middle;margin-left:4px}#about{margin:0 0 8px}
 #hzm{position:fixed;inset:0;background:#000;z-index:60;display:flex;flex-direction:column;justify-content:space-between;color:#fff}
 #hzm[hidden]{display:none}
 #hzVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -115,15 +116,16 @@ button.danger{background:var(--bad);border-color:var(--bad);color:#fff;font-weig
 html.phone #setTop{flex-wrap:nowrap;align-items:stretch}
 html.phone #setTop > *{flex:1 1 0;min-width:0;min-height:36px;box-sizing:border-box;justify-content:center;text-align:center;font-size:14px;margin-left:0!important;padding:5px 6px;line-height:1.2}
 @media (max-width:379px){html.phone #setTop > *{font-size:13.5px}}
-#topLine #red,#topLine .donate{width:84px;justify-content:center;text-align:center;padding-left:4px;padding-right:4px;font-size:13.5px}
-#openSettings.icon{font-size:20px;line-height:1;padding:4px 9px;min-height:34px}
+#topLine #red,#topLine #openSettings,#topLine .donate{width:84px;justify-content:center;text-align:center;padding-left:4px;padding-right:4px;font-size:13.5px}
 #locBar{margin:6px 0}#locBar #locSel{flex:1;min-width:0;max-width:520px}
+#topLine>#red,#topLine>#openSettings,#locBar #locSel{height:34px;box-sizing:border-box}
 #today{width:92px;padding-left:4px;padding-right:4px;text-align:center}
 #navBar{margin:6px 0}
 html.phone #topLine{flex-wrap:wrap;gap:8px}html.phone #topLine #appTitle{flex-basis:100%;display:flex;justify-content:space-between;align-items:baseline;font-size:20px}html.phone #topLine #red,html.phone #topLine #openSettings{flex:1 1 0;width:auto;min-height:36px;font-size:inherit;line-height:normal;padding:5px 4px;align-self:stretch}html.phone #topLine #openSettings{font-size:1.25em;line-height:1}
-html.phone #topLine>button,html.phone #topLine>.donate,html.phone #locBar>*,html.phone #navBar>*{min-height:36px;box-sizing:border-box}
+html.phone #topLine #red,html.phone #topLine #openSettings{font-size:14px}
+html.phone #topLine>button,html.phone #topLine>.donate,html.phone #locBar>*,html.phone #navBar>*{min-height:36px;height:36px;box-sizing:border-box}  /* a fixed height: a browser's dropdown grows with the phone's text size, buttons don't */
 html.phone .chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}html.phone .chips button{padding:4px 6px;min-width:0}
-html.phone #topLine .long,html.phone #navBar .long{display:none}
+#topLine .long,html.phone #navBar .long{display:none}  /* "Night", the same size as Settings beside it */
 html.phone #locBar #locSel{max-width:none;font-size:13px;padding:5px 4px}
 html.phone #navBar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
 html.phone #navBar #date{min-width:0;width:100%}
@@ -133,7 +135,7 @@ html.noloc #summary,html.noloc #navBar,html.noloc #filterBar,html.noloc .chips,h
 #cards{display:none}
 html.phone #cards{display:grid;gap:8px}
 html.phone .tablewrap,html.phone .tableOnly{display:none}
-.cardsOnly{display:none}.legend.cardsOnly span{margin-right:0}.legend.cardsOnly .badge{margin-right:4px}html.phone .cardsOnly{display:block}
+.cardsOnly{display:none}.legend.cardsOnly span,#subLenNote span{margin-right:0}.legend.cardsOnly .badge{margin-right:4px}html.phone .cardsOnly{display:block}
 .tcard{border:1px solid var(--line);border-radius:10px;padding:9px 11px;cursor:pointer;background:var(--bg)}
 .tcard.sel{border-color:var(--accent);background:var(--hl)}
 .tc1{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.tc1 .tn{min-width:0}
@@ -195,10 +197,14 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.33</small></h1>
+  <h1 id="appTitle"><span class="ttl">Tonight's Targets <button id="aboutBtn" type="button" title="About this app: forecast credit and copyright" aria-expanded="false" aria-controls="about">?</button></span> <small class="byline" id="appVer">v1.0.34</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
-  <button id="openSettings" class="icon" title="Settings" aria-label="Settings">⚙</button>
+  <button id="openSettings" title="Your location, scopes, cameras, horizon and more">Settings</button>
+</div>
+<div id="about" class="summary" hidden>
+  <p class="foot muted" style="margin:0">Cloud forecast: <a href="https://open-meteo.com/" target="_blank" rel="noopener" style="color:inherit">Weather data by Open-Meteo.com</a> (CC BY 4.0).</p>
+  <p class="foot muted" style="margin:6px 0 0">© 2026 Petar Milevski. All rights reserved. Free to use; not to be copied, modified or republished.</p>
 </div>
 <div class="bar" id="locBar">
   <select id="locSel" title="Saved locations"></select>
@@ -255,6 +261,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <p class="legend muted" style="margin:4px 0 0"><b>Hide targets smaller than (% of frame)</b>: how big a target must look in your picture to be listed. At 35%, a target must span at least 35% of the frame's width with one of your scope + camera pairings (on a frame 2° wide, at least 0.7° across); anything smaller is hidden. Lower it to see small targets such as planetary nebulae and small galaxies; 0 shows everything.</p>
 <p class="legend muted tableOnly" style="margin:4px 0 0">Beside each target: the <b>best of your scope + camera pairings</b>, the one that frames it largest while it still fits whole. Sub is the exposure for that pairing, ×count how many fit in the time it is up, allowing the gap between subs set in Settings (east h, or total h when past-meridian targets are included). Transit is when the target crosses the meridian, which is when an equatorial mount flips.</p>
 <p class="legend muted cardsOnly" style="margin:4px 0 0"><span class="badge">scope</span> your best scope and camera (frames it largest while it fits) · <span style="display:inline-block;width:22px;height:4px;background:var(--accent);border-radius:2px;vertical-align:middle"></span> when it's up in the east, across tonight's dark <span id="darkSpan"></span>. Subs: how many fit in the time it is up. Flip: when it crosses the meridian. Tap a target to see its framing.</p>
+<p class="legend muted" id="subLenNote" style="margin:4px 0 0"><b>Sub length</b>: the shortest exposure where sky noise swamps read noise<span id="filterNote"></span>, in a colour camera's dimmest colour, under the darkest sky in the target's window (Sky column), rounded up; calibrate it from a real sub in Settings.</p>
 </details>
 <div id="cards"></div>
 <div class="tablewrap"><table>
@@ -263,9 +270,6 @@ html.phone #settingsView .grid button{min-height:36px}
 </table></div>
 <p class="muted" id="count"></p>
 
-<p class="foot muted" style="font-size:12px;margin-top:16px">Sub length: the shortest exposure where sky noise swamps read noise<span id="filterNote"></span>, in a colour camera's dimmest colour, under the darkest sky in the target's window (Sky column), rounded up; calibrate it from a real sub in Settings.</p>
-<p class="foot muted" style="font-size:12px;margin-top:4px">Cloud forecast: <a href="https://open-meteo.com/" target="_blank" rel="noopener" style="color:inherit">Weather data by Open-Meteo.com</a> (CC BY 4.0).</p>
-<p class="foot muted" style="font-size:12px;margin-top:4px">© 2026 Petar Milevski. All rights reserved. Free to use; not to be copied, modified or republished.</p>
 </div>
 <section id="settingsView" hidden>
 <div class="bar" id="setTop" style="margin-top:4px"><a id="donate" class="donate" href="#" target="_blank" rel="noopener" title="Opens PayPal with A$5 filled in; you can change the amount there" hidden>☕ Buy me a coffee · $5</a><button id="back" style="margin-left:auto">Back to targets →</button></div>
@@ -1469,6 +1473,7 @@ function closeFolds(){FOLDS.forEach(f=>{f.classList.remove("open","showHelp");f.
   if(!hasLoc())setFold(FOLDS.find(f=>f.dataset.fold==="Location"),true);refreshFolds();}
 function refreshFolds(){if(!FOLDS)return;FOLDS.forEach(f=>{const fn=FOLD_SUM[f.dataset.fold];let t="";try{t=fn?fn():"";}catch(e){}
   f.querySelector(".fS").textContent=t;});}
+$("#aboutBtn").onclick=()=>{const a=$("#about");a.hidden=!a.hidden;$("#aboutBtn").setAttribute("aria-expanded",!a.hidden);};
 $("#howToBtn").onclick=()=>{const d=$("#howTo");d.open=!d.open;$("#howToBtn").setAttribute("aria-expanded",d.open);};
 $("#reset").onclick=()=>{if(!confirm("Reset everything to the defaults?\n\nThis deletes, on this device:\n• your location and all saved locations\n• your cameras, imaging trains and horizon\n• your sky (SQM) calibration and filters\n\nThe app will then ask for your location again (GPS or enter manually). This can't be undone."))return;
   S=JSON.parse(JSON.stringify(DEFAULTS));S.cameras=JSON.parse(JSON.stringify(CAMERA_PRESETS));S.camName=CAMERA_PRESETS[0].name;S.addedCanon50=true;S.presetsV=5;S.myCams=[CAMERA_PRESETS[0].name];

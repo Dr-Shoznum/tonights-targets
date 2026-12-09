@@ -1358,13 +1358,39 @@ test("My scopes says the focal length includes any flattener or reducer", async 
   assert.match(t, /including any flattener, reducer or Barlow/);
 });
 
-test("Title shows the version, the same one as the service worker cache; the name is in the footer", async () => {
-  const { page, ctx } = await open();
-  const [ver, foot] = await ev(page, () => [document.querySelector("#appVer").textContent, [...document.querySelectorAll(".foot")].map(e => e.textContent).join(" ")]);
-  await ctx.close();
+test("Title shows the version, the same one as the service worker cache; ? beside it opens the forecast credit and copyright", async () => {
+  const { page, ctx, errors } = await open();
+  const ver = await ev(page, () => document.querySelector("#appVer").textContent);
   const sw = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8").match(/tonights-targets-(v[\d.]+)"/)[1];
   assert.equal(ver, sw);
-  assert.match(foot, /© 2026 Petar Milevski/);
+  assert.equal(await page.isVisible("#about"), false, "closed at first");
+  assert.equal(await ev(page, () => [...document.querySelectorAll("#mainView > .foot, #mainView > p.foot")].length), 0, "nothing left at the bottom of the list");
+  await page.click("#aboutBtn");
+  assert.ok(await page.isVisible("#about"));
+  const txt = await page.textContent("#about");
+  assert.match(txt, /© 2026 Petar Milevski/);
+  assert.match(txt, /Weather data by Open-Meteo\.com \(CC BY 4\.0\)/);
+  assert.equal(await page.getAttribute("#about a", "href"), "https://open-meteo.com/");
+  assert.equal(await page.getAttribute("#aboutBtn", "aria-expanded"), "true");
+  await page.click("#aboutBtn");
+  assert.equal(await page.isVisible("#about"), false, "tapped again: closed");
+  // the sub-length explanation is behind the list's ⓘ, with its filter note
+  assert.equal(await page.isVisible("#subLenNote"), false);
+  await page.click("#howToBtn");
+  assert.match(await page.textContent("#subLenNote"), /Sub length: the shortest exposure where sky noise swamps read noise/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+for (const [width, h] of [[390, 36], [360, 36], [1280, 34]]) test(`${width} px: the Settings button says Settings, and Night, Settings and the Location box are the same height`, async () => {
+  const { page, ctx } = await open({ viewport: { width, height: 844 }, context: width < 500 ? { isMobile: true, hasTouch: true } : {} });
+  const r = await ev(page, () => ["#red", "#openSettings", "#locSel"].map(s => { const b = document.querySelector(s).getBoundingClientRect(); return { h: +b.height.toFixed(1), w: +b.width.toFixed(1), t: b.top }; }));
+  assert.equal(await page.textContent("#openSettings"), "Settings");
+  assert.ok(await page.isVisible("#openSettings"));
+  r.forEach((x, i) => assert.equal(x.h, h, `${["Night", "Settings", "Location"][i]} ${x.h} px`));
+  assert.equal(r[0].w, r[1].w, "Night and Settings the same width");
+  assert.equal(r[0].t, r[1].t, "on one row");
+  await ctx.close();
 });
 
 for (const width of [393, 340]) test(`Phone ${width} px: the filter bar's controls line up, end at the cards' right edge, and the slider gets a full-width row`, async () => {
