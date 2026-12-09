@@ -46,6 +46,13 @@ canvas{width:100%;height:220px;display:block}
 .detail{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);gap:14px;margin-top:6px;align-items:start}
 @media (max-width:800px){.detail{grid-template-columns:1fr}}
 #altBox canvas{width:100%;height:240px;display:block;border-radius:6px}
+#altBox{min-width:0}
+#lookBox{margin-top:10px;min-width:0}
+#lookRow{display:flex;gap:4px;overflow-x:auto;padding-bottom:4px}
+.lk{flex:0 0 auto;min-width:58px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:4px 6px;font-size:12px;display:flex;flex-direction:column;gap:1px}
+.lk b{font-size:15px}
+.lk.off{opacity:.4}
+.lkF{color:var(--muted);font-size:11px}
 .legend span{margin-right:14px}
 .donate{display:inline-flex;align-items:center;padding:5px 8px;border:1px solid #ffc439;line-height:1.4;border-radius:6px;background:#ffc439;color:#111;font-weight:600;text-decoration:none}
 .donate[hidden]{display:none}
@@ -169,7 +176,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.25</small></h1>
+  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.26</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <button id="openSettings" class="icon" title="Settings" aria-label="Settings">⚙</button>
@@ -220,6 +227,7 @@ html.phone #settingsView .grid button{min-height:36px}
     <div id="altBox">
       <canvas id="chart" aria-label="Altitude through the night"></canvas>
       <div class="muted" id="altCap" style="font-size:12px;margin-top:4px"></div>
+      <div id="lookBox"></div>
     </div>
   </div>
 </div>
@@ -1091,9 +1099,31 @@ function drawAlt(r){const cv=$("#chart");if(!cv||!N)return;const{pts}=track(r.o)
     tag(r.transit,`flip ${fmtTime(N.t[r.transit])}`,C.text,T-4);}
   if(up>=0){g.fillStyle=C.good;g.beginPath();g.arc(x(up),y(pts[up].alt),3.5,0,7);g.fill();tag(up,`rises ${fmtTime(N.t[up])}`,C.good,Math.max(T+10,y(pts[up].alt)-8));}
   if(down>=0){g.fillStyle=C.west;g.beginPath();g.arc(x(down),y(pts[down].alt),3.5,0,7);g.fill();tag(down,`sets ${fmtTime(N.t[down])}`,C.west,Math.max(T+10,y(pts[down].alt)-8));}
+  // which way to face, on the curve at each hour (clear of the rises / sets / flip labels)
+  g.font="10px system-ui";g.fillStyle=C.text;lastX=-99;
+  for(let i=a;i<=b;i++){if(!fmtTime(N.t[i]).endsWith(":00")||x(i)-lastX<34)continue;lastX=x(i);const p=pts[i];
+    if(p.alt<3||[up,down,r.transit].some(k=>k>=0&&Math.abs(x(k)-x(i))<40))continue;
+    const s=dir16(p.az),w=g.measureText(s).width;g.fillText(s,Math.min(Math.max(x(i)-w/2,L),W-Rm-w),Math.max(T+9,y(p.alt)-6));}
   const peak=pts.slice(a,b+1).reduce((m,p)=>Math.max(m,p.alt),-90);
   $("#altCap").innerHTML=`Altitude tonight: <span class="good">before the flip</span>, <span style="color:var(--west)">after</span>, grey when it isn't dark or is behind your horizon (shaded). Dashed: the Moon. Highest ${peak.toFixed(0)}°.`+
-    (up>=0||down>=0?` ${up>=0?`Rises above your horizon ${fmtTime(N.t[up])}`:"Already up at sunset"}${down>=0?`, sets below it ${fmtTime(N.t[down])}`:", still up at dawn"}.`:"");}
+    (up>=0||down>=0?` ${up>=0?`Rises above your horizon ${fmtTime(N.t[up])}`:"Already up at sunset"}${down>=0?`, sets below it ${fmtTime(N.t[down])}`:", still up at dawn"}.`:"");
+  whereLook(r);}
+
+// where to look: the compass direction and height above the horizon on every half hour of darkness
+// (a fist held at arm's length covers about 10°), worked out at that exact minute, not the nearest 5-minute step
+const DIR16=["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"],dir16=az=>DIR16[Math.round(n360(az)/22.5)%16];
+function fists(alt){const f=Math.round(alt/5)/2;return alt<2.5?"on the horizon":`${f>=1?Math.floor(f):""}${f%1?"½":""} fist${f>1?"s":""}`;}
+function lookTimes(){const from=N.dsT??N.ssT,to=N.deT??N.t[NS-1];if(from==null)return[];
+  const m=+fmtTime(from).split(":")[1],out=[];
+  for(let ms=from-from%60000+((30-m%30)%30)*60000;ms<=to&&out.length<48;ms+=1800000)out.push(ms);return out;}
+function whereLook(r){const box=$("#lookBox"),{p}=track(r.o),C={good:cssVar("--good"),west:cssVar("--west")};
+  const cells=lookTimes().map(ms=>{const lst=n360(gmst(jdOf(ms))+S.lon),ha=n180(lst-p.ra),{alt,az}=altAz(ha,p.dec,S.lat);
+    const hz=Math.max(horizonAt(az),S.minAlt),late=PACK>=0&&PACK<NS&&ms>=N.t[PACK];
+    if(alt<0)return `<div class="lk off" data-alt="${alt.toFixed(1)}"><span>${fmtTime(ms)}</span><b>—</b><span>below</span><span class="lkF">not up</span></div>`;
+    const why=alt<hz?"behind your horizon":late?"after pack-up":"";
+    return `<div class="lk${why?" off":""}" data-alt="${alt.toFixed(1)}" data-az="${az.toFixed(1)}"${why?` title="${why}"`:""}><span>${fmtTime(ms)}</span>`+
+      `<b style="color:${ha<0?C.good:C.west}">${dir16(az)}</b><span>${alt.toFixed(0)}°</span><span class="lkF">${fists(alt)}</span></div>`;});
+  box.innerHTML=cells.length?`<div class="muted" style="font-size:12px;margin-bottom:4px">Where to look, every half hour: which way to face (true north, not your phone's magnetic compass) and how high (a fist held at arm's length is about 10°). Faded: below or behind your horizon, or after pack-up.</div><div id="lookRow">${cells.join("")}</div>`:"";}
 
 $("#calGo").onclick=()=>{const t=rigs()[+$("#calTrain").value],exp=+$("#calExp").value,bg=+$("#calBg").value,bias=+$("#calBias").value,alt=+$("#calAlt").value;
   if(!(exp>0&&bg>bias&&alt>5)){$("#calOut").textContent="Need exposure, a background above the bias, and an altitude.";return;}

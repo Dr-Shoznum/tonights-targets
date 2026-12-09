@@ -13,7 +13,7 @@ For a chosen night and location it lists the deep-sky targets that are east of t
 - **Cloud bar**: the forecast hour by hour from sunset to the end of the dark, green clear, amber partly, red cloudy (now, the dark-hours average and clear hours above it), from Open-Meteo, up to 16 days ahead.
 - **Moon bar** on the same time scale: grey while the Moon is down, white while it is up, with its phase and the next quarter. A mark on both bars shows the time now.
 
-Click a target to see a sky-survey picture of exactly what each train frames.
+Click a target to see a sky-survey picture of exactly what each train frames. Below it, its altitude through the night, and **Where to look**: on every half hour of darkness, which way to face (16 compass points, true north) and how high it is, in degrees and in fists held at arm's length (one fist is about 10°). The compass direction is also written on the altitude curve at each hour.
 
 ## Using it
 

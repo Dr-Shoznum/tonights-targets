@@ -1131,6 +1131,42 @@ test("Tapping a target shows its altitude chart with rise / flip / set", async (
   await ctx.close();
 });
 
+test("Where to look: every half hour of darkness, direction and height agree with the chart's track", async () => {
+  const { page, ctx, errors } = await open({ date: "2026-12-06" });
+  await page.click('#rows tr[data-id="M42"]'); await page.waitForTimeout(300);
+  const r = await ev(page, () => {
+    const o = CAT.find(c => c[0] === "M42"), { pts } = track(o);
+    const cells = [...document.querySelectorAll("#lookRow .lk")].map(c => ({ t: c.children[0].textContent, dir: c.children[1].textContent, alt: +c.dataset.alt, az: c.dataset.az == null ? null : +c.dataset.az, fist: c.children[3].textContent, off: c.classList.contains("off") }));
+    const times = lookTimes();
+    // the 5-minute track interpolated to each half hour
+    const ref = times.map(ms => { const i = N.t.findIndex(t => t > ms), f = (ms - N.t[i - 1]) / (N.t[i] - N.t[i - 1]); return pts[i - 1].alt * (1 - f) + pts[i].alt * f; });
+    return { cells, times, ref, ds: N.dsT, de: N.deT, dir: cells.map(c => c.az == null ? null : dir16(c.az)) };
+  });
+  assert.ok(r.cells.length >= 10, `a strip through the night (${r.cells.length})`);
+  r.cells.forEach(c => assert.match(c.t, /^\d\d:(00|30)$/, "on the half hour"));
+  r.times.forEach((t, i) => { if (i) assert.equal(t - r.times[i - 1], 1800000); });
+  assert.ok(r.times[0] >= r.ds - 60000 && r.times[0] - r.ds < 1800000, "starts at the first half hour of darkness");
+  assert.ok(r.times.at(-1) <= r.de && r.de - r.times.at(-1) < 1800000, "ends at the last half hour of darkness");
+  r.cells.forEach((c, i) => assert.ok(Math.abs(c.alt - r.ref[i]) < 0.3, `${c.t}: ${c.alt} vs track ${r.ref[i].toFixed(2)}`));
+  r.cells.forEach((c, i) => { if (c.az != null) assert.equal(c.dir, r.dir[i]); });
+  // Sydney: Orion's Nebula (dec -5.4°) rises in the east and crosses due north at 90 - |-33.87 + 5.39| = 61.5°
+  const top = r.cells.reduce((m, c) => c.alt > m.alt ? c : m);
+  assert.ok(Math.abs(top.alt - 61.5) < 1.5, `highest ${top.alt}`);
+  assert.match(top.dir, /^(N|NNE|NNW)$/);
+  assert.match(r.cells.find(c => c.alt > 0).dir, /^(E|ENE|ESE)$/);
+  assert.match(top.fist, /^6(½)? fists$/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+  // on a phone the strip scrolls sideways inside the chart box; it never widens the page
+  const ph = await open({ date: "2026-12-06", viewport: { width: 390, height: 844 } });
+  await ph.page.click('#cards .tcard[data-id="M42"]'); await ph.page.waitForTimeout(300);
+  const w = await ev(ph.page, () => ({ page: document.documentElement.scrollWidth, box: document.querySelector("#altBox").getBoundingClientRect().right, row: document.querySelector("#lookRow").scrollWidth }));
+  assert.ok(w.row > 390, "the strip is wider than the phone (so it must scroll)");
+  assert.ok(w.page <= 390 && w.box <= 390, `page ${w.page}, chart box right edge ${w.box}`);
+  assert.deepEqual(ph.errors, []);
+  await ph.ctx.close();
+});
+
 test("A polar night with no darkness does not break the page", async () => {
   const { page, ctx, errors } = await open({ settings: { lat: 69.65, lon: 18.96, tz: "Europe/Oslo" }, date: "2026-06-21" });
   assert.equal(await ev(page, () => N.ds), -1);
