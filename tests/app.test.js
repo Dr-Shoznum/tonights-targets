@@ -1422,9 +1422,8 @@ for (const width of [390, 1280]) test(`${width} px: List options is folded on lo
   await page.click("#loBtn");
   assert.equal(await vis("#qRig"), false, "folds again");
   assert.match(await page.textContent("#loSum"), /≥ 30% · east only/);
-  // the version is in the ? box, not on the title line
-  assert.equal(await vis("#appVer"), false);
-  await page.click("#aboutBtn"); assert.ok(await vis("#appVer"));
+  // the version stays on the title line
+  assert.ok(await vis("#appVer"));
   // the night box: no down/up key, and on a phone only sunset, session start and end under the bar
   assert.equal(await ev(page, () => !!document.querySelector(".ccKey .mDown")), false);
   const labels = await ev(page, () => [...document.querySelectorAll(".cloudScale span")].filter(s => getComputedStyle(s).display !== "none").length);
@@ -1473,14 +1472,15 @@ test("Phone: the type buttons fill the width, three to a row, equal widths", asy
   }
 });
 
-test("Phone: title on the top line; Night and Settings below, equal widths; Donate is in Settings", async () => {
+test("Phone: title and version on the top line; Night and Settings below, equal widths; Donate is in Settings", async () => {
   const { page, ctx } = await open({ viewport: { width: 393, height: 851 } });
-  const b = await ev(page, () => Object.fromEntries(["#appTitle", "#red", "#openSettings", "#today", "#locSel"].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [s, { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width }]; })));
+  const b = await ev(page, () => Object.fromEntries(["#appTitle", "#appVer", "#red", "#openSettings", "#today", "#locSel"].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [s, { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width }]; })));
   const noBtn = !(await page.$("#locHere"));
   const donate = await ev(page, () => [!!document.querySelector("#settingsView #donate"), !document.querySelector("#mainView #donate")]);
   await ctx.close();
   const btn = ["#red", "#openSettings"].map(s => b[s]);
   for (const x of btn) { assert.ok(x.t >= b["#appTitle"].b - 1, "buttons below the title"); assert.ok(Math.abs(x.w - btn[0].w) <= 1, "equal widths"); assert.ok(Math.abs(x.t - btn[0].t) <= 1, "one row"); }
+  assert.ok(Math.abs(b["#appVer"].r - b["#openSettings"].r) <= 1, "version at the right edge");
   assert.ok(Math.abs(btn[0].l - b["#appTitle"].l) <= 1, "row starts at the left edge");
   assert.deepEqual(donate, [true, true], "Donate is in Settings, not on the main page");
   assert.ok(noBtn, "no Location button on the main page (coordinates are entered in Settings)");
