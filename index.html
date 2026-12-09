@@ -176,7 +176,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.26</small></h1>
+  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.27</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <button id="openSettings" class="icon" title="Settings" aria-label="Settings">⚙</button>
@@ -275,7 +275,7 @@ html.phone #settingsView .grid button{min-height:36px}
   </fieldset>
   <fieldset><legend>Horizon (obstructed up to this altitude °)</legend>
     <div id="horizonInputs"></div>
-    <div style="margin:8px 0 4px"><button id="hzOpen">📐 Measure with phone camera <span class="muted" style="font-weight:400">(experimental)</span></button></div>
+    <div style="margin:8px 0 4px"><button id="hzOpen">📐 Measure with phone camera</button></div>
     <p class="muted" style="font-size:12px;margin:2px 0 8px">Stand at your site, sweep the camera along the tops of trees and roofs all the way round, and the sliders are filled in. Rough only: check them and drag any slider to change it.</p>
     <label class="sl"><span class="lt">Minimum altitude anywhere (°)</span><input type="number" step="1" data-k="minAlt" style="width:64px"></label>
     <label>Dark when sun below (°)<select data-k="twilight"><option value="-18">-18 astronomical</option><option value="-15">-15</option><option value="-12">-12 nautical</option></select></label>
@@ -1141,7 +1141,7 @@ $("#filterSel").onchange=()=>pickFilter(+$("#filterSel").value);
 $("#qFilter").onchange=()=>pickFilter(+$("#qFilter").value);
 $("#filterF").onchange=()=>{const v=parseFloat(String($("#filterF").value).replace(",","."));if(!(v>=0.005&&v<=3)){alert("Use a factor between 0.005 and 3.");$("#filterF").value=filterF();return;}
   S.filterF=v;const p=FILTERS.find(x=>x[0]===S.filter);if(!p||p[1]!==v)S.filter="Other";save();buildFilter();run();};
-// ---------- measure the horizon with the phone (experimental) ----------
+// ---------- measure the horizon with the phone ----------
 // Direction the back camera points, from the device-orientation angles (W3C: alpha about z, beta about x, gamma about y;
 // with an absolute alpha the earth frame is x east, y north, z up). The camera looks along the device's -z axis.
 function camAim(a,b,g){const vx=-(cos(a)*sin(g)+sin(a)*sin(b)*cos(g)),vy=-(sin(a)*sin(g)-cos(a)*sin(b)*cos(g)),vz=-cos(b)*cos(g);

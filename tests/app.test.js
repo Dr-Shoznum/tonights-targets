@@ -947,7 +947,7 @@ test("Asks the browser to keep its data, once there is a location (never before)
   }
 });
 
-// ---------------------------------------------------------------- horizon measuring (experimental)
+// ---------------------------------------------------------------- horizon measuring
 
 test("Camera aim from device orientation: level north/east/west, tilted up", async () => {
   const { page, ctx } = await open();
