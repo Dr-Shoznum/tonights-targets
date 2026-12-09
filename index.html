@@ -169,7 +169,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.19</small></h1>
+  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.20</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <button id="openSettings" class="icon" title="Settings" aria-label="Settings">⚙</button>
@@ -1201,6 +1201,24 @@ const CAMERA_PRESETS=[
   {name:"QHY294C Pro",sensorW:19.1,sensorH:13.0,px:4.63,rn:1.4,eadu:0.25},
   {name:"QHY183C",sensorW:13.2,sensorH:8.8,px:2.4,rn:1.6,eadu:0.0625},
   {name:"QHY163M",sensorW:17.7,sensorH:13.4,px:3.8,rn:1.7,eadu:0.0625},
+  {name:"SBIG STF-8300M",sensorW:17.96,sensorH:13.52,px:5.4,rn:9.3,eadu:0.37},
+  {name:"SBIG STF-8300C",sensorW:17.96,sensorH:13.52,px:5.4,rn:9.3,eadu:0.37},
+  {name:"SBIG STT-8300M",sensorW:17.96,sensorH:13.52,px:5.4,rn:9.3,eadu:0.37},
+  {name:"SBIG STT-8300C",sensorW:17.96,sensorH:13.52,px:5.4,rn:9.3,eadu:0.37},
+  {name:"SBIG Aluma 8300",sensorW:17.96,sensorH:13.52,px:5.4,rn:9.3,eadu:0.37},
+  {name:"SBIG STF-8050M",sensorW:18.1,sensorH:13.6,px:5.5,rn:8.0,eadu:0.4},
+  {name:"SBIG STF-4070M",sensorW:15.2,sensorH:15.2,px:7.4,rn:9.0,eadu:0.5},
+  {name:"SBIG STF-3200ME",sensorW:14.9,sensorH:10.0,px:6.8,rn:10.0,eadu:0.7},
+  {name:"SBIG STF-1603ME",sensorW:13.8,sensorH:9.2,px:9.0,rn:15.0,eadu:1.6},
+  {name:"SBIG Aluma 694",sensorW:12.5,sensorH:10.0,px:4.54,rn:5.0,eadu:0.3},
+  {name:"SBIG Aluma 814",sensorW:12.5,sensorH:10.0,px:3.69,rn:3.5,eadu:0.3},
+  {name:"SBIG STXL-6303E",sensorW:27.6,sensorH:18.4,px:9.0,rn:15.0,eadu:1.4},
+  {name:"SBIG STXL-11002M (full frame)",sensorW:36.0,sensorH:24.0,px:9.0,rn:11.0,eadu:0.8},
+  {name:"SBIG STXL-16200",sensorW:27.0,sensorH:21.6,px:6.0,rn:9.0,eadu:0.6},
+  {name:"SBIG STX-16803",sensorW:36.8,sensorH:36.8,px:9.0,rn:9.0,eadu:1.27},
+  {name:"SBIG STC-7 / STC-428 (IMX428)",sensorW:14.5,sensorH:9.9,px:4.5,rn:2.5,eadu:0.3},
+  {name:"SBIG Aluma AC4040",sensorW:36.9,sensorH:36.9,px:9.0,rn:3.7,eadu:1.0},
+  {name:"SBIG Aluma AC455 (full frame)",sensorW:36.0,sensorH:24.0,px:3.76,rn:1.5,eadu:0.25},
   {name:"Canon APS-C DSLR (e.g. 600D)",sensorW:22.3,sensorH:14.9,px:4.3,rn:3.0,eadu:0.5},
   {name:"Canon EOS 2000D / Rebel T7",sensorW:22.3,sensorH:14.9,px:3.72,rn:3.0,eadu:0.4},
   {name:"Canon EOS 250D / Rebel SL3",sensorW:22.3,sensorH:14.9,px:3.72,rn:2.5,eadu:0.4},
@@ -1223,8 +1241,10 @@ if((S.presetsV||1)<2){CAMERA_PRESETS.forEach(p=>{if(!S.cameras.some(c=>c.name===
   const fix={"ZWO ASI294MC Pro":0.25,"ZWO ASI183MC Pro":0.0625};
   S.cameras.forEach(c=>{if(fix[c.name]&&c.eadu===1.0)c.eadu=fix[c.name];});if(fix[S.camName]&&S.eadu===1.0)S.eadu=fix[S.camName];
   S.presetsV=2;save();}
+// one-off for camera lists saved before the SBIG presets: add any preset not already in the list
+if(S.presetsV<3){CAMERA_PRESETS.forEach(p=>{if(!S.cameras.some(c=>c.name===p.name))S.cameras.push(JSON.parse(JSON.stringify(p)));});S.presetsV=3;save();}
 // group camera lists by maker; cameras you saved yourself come last
-const BRANDS=["ZWO","ToupTek","QHY","Canon","Nikon","Sony"];
+const BRANDS=["ZWO","ToupTek","QHY","SBIG","Canon","Nikon","Sony"];
 const brandOf=n=>BRANDS.find(b=>n.toUpperCase().startsWith(b.toUpperCase()))||(/Sony/.test(n)?"Sony":"Your cameras");
 function groupedOptions(items,opt){const g={};items.forEach(it=>{const b=brandOf(it.name);(g[b]=g[b]||[]).push(it);});
   return [...BRANDS,"Your cameras"].filter(b=>g[b]).map(b=>`<optgroup label="${b}">${g[b].map(opt).join("")}</optgroup>`).join("");}
@@ -1305,7 +1325,7 @@ $("#gpsManual").onclick=()=>{$("#gpsBox").hidden=true;location.hash="settings";s
 $("#chartClose").onclick=closeChart;
 $("#howToBtn").onclick=()=>{const d=$("#howTo");d.open=!d.open;$("#howToBtn").setAttribute("aria-expanded",d.open);};
 $("#reset").onclick=()=>{if(!confirm("Reset everything to the defaults?\n\nThis deletes, on this device:\n• your location and all saved locations\n• your cameras, imaging trains and horizon\n• your sky (SQM) calibration and filters\n\nThe app will then ask for your location again (GPS or enter manually). This can't be undone."))return;
-  S=JSON.parse(JSON.stringify(DEFAULTS));S.cameras=JSON.parse(JSON.stringify(CAMERA_PRESETS));S.camName=CAMERA_PRESETS[0].name;S.addedCanon50=true;S.presetsV=2;S.myCams=[CAMERA_PRESETS[0].name];
+  S=JSON.parse(JSON.stringify(DEFAULTS));S.cameras=JSON.parse(JSON.stringify(CAMERA_PRESETS));S.camName=CAMERA_PRESETS[0].name;S.addedCanon50=true;S.presetsV=3;S.myCams=[CAMERA_PRESETS[0].name];
   $("#fSmall").value=15;$("#fMag").value=14;$("#fEast").value=1;fWest.checked=true;
   $("#qRig").value="";buildPackSel();
   ["#fSmall","#fMag","#fEast"].forEach(s=>$(s).dispatchEvent(new Event("input")));
