@@ -383,7 +383,7 @@ test("No location: the app asks, shows no targets, and makes no outside request"
   await ctx.close();
 });
 
-test("The page never asks for GPS by itself, only when a location button is tapped", async () => {
+test("The page never asks for the phone's location, through a whole first visit", async () => {
   for (const settings of [SYD, null]) {
     const ctx = await browser.newContext({ serviceWorkers: "block" });
     await ctx.addInitScript(() => { window.__geoCalls = 0; const g = navigator.geolocation;
@@ -392,44 +392,64 @@ test("The page never asks for GPS by itself, only when a location button is tapp
     if (settings) await ctx.addInitScript(s => localStorage.setItem("astroTargets.v1", s), JSON.stringify(settings));
     const page = await ctx.newPage();
     await page.goto(base); await page.waitForFunction(() => typeof run === "function"); await page.waitForTimeout(800);
-    if (settings) await setDate(page, "2026-12-07");
-    await openSettings(page); await page.waitForTimeout(300);
+    if (settings) { await setDate(page, "2026-12-07"); await openSettings(page); }
+    else { await page.click("#needManual"); await page.waitForTimeout(200); }
+    await page.fill("#coordV", "-34.59, 150.60"); await page.dispatchEvent("#coordV", "change"); await page.waitForTimeout(300);
+    for (const b of await page.$$("button")) if (await b.isVisible() && /location/i.test(await b.textContent())) assert.fail(`a button still offers the location: ${await b.textContent()}`);
     assert.equal(await page.evaluate(() => window.__geoCalls), 0, settings ? "with a location" : "first visit");
+    assert.equal(await page.evaluate(() => document.documentElement.outerHTML.includes("geolocation")), false, "no location code in the page");
     await ctx.close();
   }
 });
 
-test("GPS: position rounded to 0.01°, saved on the device only", async () => {
-  const { page, ctx } = await open({ settings: null, context: { geolocation: { latitude: -33.87654, longitude: 151.20987 }, permissions: ["geolocation"] } });
-  await page.click("#needGps");
-  await page.waitForFunction(() => S.lat != null);
-  const s = await ev(page, () => [S.lat, S.lon, JSON.parse(localStorage.getItem("astroTargets.v1")).lat]);
-  assert.deepEqual(s, [-33.88, 151.21, -33.88]);
+test("Coordinates: every common way of writing them is read right, and bad ones are refused", async () => {
+  const { page, ctx, errors } = await open({ settings: null });
+  const ok = {
+    "-34.5912, 150.6013": [-34.5912, 150.6013], "-34.5912,150.6013": [-34.5912, 150.6013], "−34.5912, 150.6013": [-34.5912, 150.6013],
+    "34.59 S 150.60 E": [-34.59, 150.6], "34.59S, 150.60E": [-34.59, 150.6], "S 34.59 E 150.60": [-34.59, 150.6], "150.60 E, 34.59 S": [-34.59, 150.6],
+    "34°35'28.3\"S 150°36'04.7\"E": [-34.5912, 150.6013], "34° 35.47' S, 150° 36.08' E": [-34.5912, 150.6013],
+    "-34,5912; 150,6013": [-34.5912, 150.6013], "-34,5912 150,6013": [-34.5912, 150.6013],
+    "https://www.google.com/maps/@-34.5912,150.6013,15z": [-34.5912, 150.6013], "https://maps.google.com/?q=-34.5912,150.6013": [-34.5912, 150.6013],
+    "Lat: -34.5912 Long: 150.6013": [-34.5912, 150.6013], "40.7128, -74.0060": [40.7128, -74.006], "51.5 N 0.12 W": [51.5, -0.12],
+    "34.59, 150.60": [34.59, 150.6],   // no sign, no letter: north, and the screen says so (below)
+  };
+  const bad = { "34.59": "count", "95, 10": "lat", "10, 200": "lon", "34.59 S 150.60 S": "letters", "abc": "junk", "-34.5912, 150.6013, 12": "count", "34°75'S 150°E": "minutes", "": "empty" };
+  const got = await ev(page, cs => Object.fromEntries(cs.map(c => [c, parseCoords(c)])), [...Object.keys(ok), ...Object.keys(bad)]);
+  for (const [c, [la, lo]] of Object.entries(ok)) assert.deepEqual(got[c], { lat: la, lon: lo }, c);
+  for (const [c, e] of Object.entries(bad)) assert.deepEqual(got[c], { err: e }, c);
+  // typed into the box: it says how it read them before anything is saved, and a refusal names the problem and changes nothing
+  await page.click("#needManual"); await page.waitForTimeout(200);
+  assert.equal(await ev(page, () => document.activeElement.id), "coordV", "Enter coordinates puts the cursor in the box");
+  await page.fill("#coordV", "34.59, 150.60");
+  assert.equal(await page.textContent("#coordRead"), "Read as 34.59° N, 150.6° E.");
+  await page.fill("#coordV", "95, 10"); await page.dispatchEvent("#coordV", "change");
+  assert.match(await page.textContent("#locErr"), /Latitude must be between -90 and 90/);
+  assert.equal(await ev(page, () => S.lat), null, "nothing saved");
+  assert.deepEqual(errors, []);
   await ctx.close();
 });
 
-test("GPS then typing a Name keeps it under that name, with no pop-up", async () => {
-  const { page, ctx } = await open({ context: { geolocation: { latitude: -35.2809, longitude: 149.13 }, permissions: ["geolocation"] } });
+test("Typed coordinates then a Name keeps it under that name, with no pop-up", async () => {
+  const { page, ctx } = await open();
   await openSettings(page);
-  await page.click("#locHere2");
-  await page.waitForFunction(() => S.locName === "My location");
+  await page.selectOption("#locEdit", "new");
+  await page.fill("#coordV", "-35.2809, 149.13"); await page.press("#coordV", "Enter");
   assert.match(await ev(page, () => document.querySelector("#locHint").textContent), /Not saved/);
   const dialogs = []; page.on("dialog", d => { dialogs.push(d.type()); d.dismiss(); });
   assert.equal(await page.isVisible("#locNameV"), true, "the Name box is there for an unsaved location");
   await page.fill("#locNameV", "Canberra"); await page.press("#locNameV", "Enter");
   assert.deepEqual(dialogs, [], "no pop-up");
-  assert.equal(await page.$("#locSave"), null, "no Save as new location button");
-  assert.deepEqual(await ev(page, () => [S.locName, S.locations.map(l => [l.name, l.lat, l.lon])]), ["Canberra", [["Canberra", -35.28, 149.13]]]);
+  assert.deepEqual(await ev(page, () => [S.locName, S.locations.map(l => [l.name, l.lat, l.lon])]), ["Canberra", [["Canberra", -35.2809, 149.13]]]);
+  assert.match(await page.textContent("#locNow"), /Canberra · 35\.2809° S, 149\.13° E/);
   await ctx.close();
 });
 
-test("Manual entry sets the location", async () => {
+test("Manual entry sets the location (first visit: Enter coordinates, paste)", async () => {
   const { page, ctx } = await open({ settings: null });
   await page.click("#needManual"); await page.waitForTimeout(200);
-  await page.fill("#latV", "33.87"); await page.selectOption("#latH", "S");
-  await page.fill("#lonV", "151.21"); await page.selectOption("#lonH", "E");
-  await page.dispatchEvent("#lonV", "change");
+  await page.fill("#coordV", "-33.87, 151.21"); await page.dispatchEvent("#coordV", "change");
   assert.deepEqual(await ev(page, () => [S.lat, S.lon]), [-33.87, 151.21]);
+  assert.equal(await page.inputValue("#coordV"), "-33.87, 151.21");
   await ctx.close();
 });
 
@@ -441,7 +461,7 @@ test("Locations: edit a saved one in place, add a new one, delete", async () => 
   await openSettings(page);
   await page.selectOption("#locEdit", "1");
   assert.deepEqual(await ev(page, () => [S.locName, S.sqm]), ["Dark site", 21.5]);
-  await page.fill("#latV", "34.10"); await page.dispatchEvent("#latV", "change");
+  await page.fill("#coordV", "-34.10, 150"); await page.dispatchEvent("#coordV", "change");
   await page.fill("[data-k=sqm]", "21.8"); await page.dispatchEvent("[data-k=sqm]", "change");
   await page.fill("#locNameV", "Dark site 2"); await page.dispatchEvent("#locNameV", "change");
   assert.deepEqual(await ev(page, () => S.locations.map(l => [l.name, l.lat, l.sqm])), [["Sydney", -33.87, 19], ["Dark site 2", -34.1, 21.8]]);
@@ -449,7 +469,7 @@ test("Locations: edit a saved one in place, add a new one, delete", async () => 
   assert.equal(await ev(page, () => S.locName), "Dark site 2", "a duplicate name is refused");
   await page.selectOption("#locEdit", "new");
   assert.deepEqual(await ev(page, () => [document.activeElement.id, document.querySelector("#locNameV").value]), ["locNameV", ""], "+ New location puts the cursor in an empty Name box");
-  await page.fill("#latV", "35.5"); await page.dispatchEvent("#latV", "change");
+  await page.fill("#coordV", "-35.5, 150"); await page.dispatchEvent("#coordV", "change");
   assert.deepEqual(await ev(page, () => [S.lat, S.locations.length, S.locations[1].lat]), [-35.5, 2, -34.1], "a new location leaves the saved ones alone");
   await page.fill("#locNameV", "Sydney"); await page.dispatchEvent("#locNameV", "change");
   assert.equal(await ev(page, () => S.locations.length), 2, "a taken name does not save it");
@@ -807,7 +827,7 @@ test("Settings has a Troubleshooting section with the Firefox keep-data steps", 
   const t = await ev(page, () => { const f = document.querySelector("#trouble"); return f && { legend: f.querySelector("legend").textContent, n: f.querySelectorAll("details").length, text: f.textContent.replace(/\s+/g, " ") }; });
   assert.ok(t, "Troubleshooting fieldset exists");
   assert.equal(t.legend, "Troubleshooting");
-  assert.equal(t.n, 4);
+  assert.equal(t.n, 3);   // the "Use my location is blocked" entry went with GPS
   assert.match(t.text, /This app uses your mobile data/);
   assert.match(t.text, /History → Choose what you want Firefox to remember → Manage Exceptions/);
   assert.match(t.text, /https:\/\/dr-shoznum\.github\.io/);
@@ -1298,7 +1318,7 @@ test("Phone: title and version on the top line; Night and Settings below, equal 
   assert.ok(Math.abs(b["#appVer"].r - b["#openSettings"].r) <= 1, "version at the right edge");
   assert.ok(Math.abs(btn[0].l - b["#appTitle"].l) <= 1, "row starts at the left edge");
   assert.deepEqual(donate, [true, true], "Donate is in Settings, not on the main page");
-  assert.ok(noBtn, "no Location button on the main page (Use my location is in Settings)");
+  assert.ok(noBtn, "no Location button on the main page (coordinates are entered in Settings)");
   assert.ok(Math.abs(b["#locSel"].l - btn[0].l) <= 1 && Math.abs(b["#locSel"].r - b["#today"].r) <= 1, "the location list spans the row");
   for (const x of btn) assert.ok(Math.abs(x.b - x.t - (b["#today"].b - b["#today"].t)) <= 1, "Night / Settings as tall as the other buttons");
 });

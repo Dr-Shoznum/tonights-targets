@@ -179,7 +179,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.28</small></h1>
+  <h1 id="appTitle">Tonight's Targets <small class="byline" id="appVer">v1.0.29</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <button id="openSettings" class="icon" title="Settings" aria-label="Settings">⚙</button>
@@ -194,9 +194,9 @@ html.phone #settingsView .grid button{min-height:36px}
 </div>
 
 <div class="summary" id="needLoc"><b>Where are you imaging from?</b>
-  <p style="margin:6px 0">Tap <b>Use my location</b> at your site, or enter its coordinates by hand. Settings gone? <b>Load settings file</b> brings back everything from an export.</p>
-  <div class="bar"><button id="needGps" class="primary">Use my location</button><button id="needManual">Enter manually</button><button id="needImport">Load settings file</button></div>
-  <p class="muted" style="font-size:12px;margin:6px 0 0">Your location stays on this device only. Nothing is sent to the app's website.</p></div>
+  <p style="margin:6px 0">Enter your site's coordinates: in Google Maps, long-press the spot and copy the numbers it shows. Settings gone? <b>Load settings file</b> brings back everything from an export.</p>
+  <div class="bar"><button id="needManual" class="primary">Enter coordinates</button><button id="needImport">Load settings file</button></div>
+  <p class="muted" style="font-size:12px;margin:6px 0 0">The app never asks for your phone's location: you type where you image from. Those coordinates stay on this device only, and nothing is sent to the app's website.</p></div>
 <div class="summary" id="summary"></div>
 
 
@@ -256,18 +256,19 @@ html.phone #settingsView .grid button{min-height:36px}
 <h1>Settings</h1>
 <div class="grid">
   <fieldset><legend>Location</legend>
-    <p id="locFirst" hidden style="margin:0 0 8px;padding:8px;border:1px solid #f0b429;border-radius:6px">Stand at your imaging site and tap <b>Use my location</b>, or type its coordinates below. Then type a <b>Name</b> for it to keep it with a name.</p>
-    <div class="bar" style="margin:4px 0 8px"><button id="locHere2" class="primary">Use my location</button> <span class="muted" id="locNow"></span></div>
+    <p id="locFirst" hidden style="margin:0 0 8px;padding:8px;border:1px solid #f0b429;border-radius:6px">Paste or type your imaging site's <b>Coordinates</b> below, then type a <b>Name</b> to keep it.</p>
+    <div class="muted" id="locNow" style="margin:4px 0 8px"></div>
     <label>Location<select id="locEdit" style="max-width:62%"></select></label>
     <label id="locNameRow">Name<input type="text" id="locNameV" style="width:170px" maxlength="60" placeholder="Type a name to save it" enterkeyhint="done"></label>
-    <label>Latitude (°)<span><input type="text" inputmode="decimal" id="latV" style="width:90px" placeholder="33.87"> <select id="latH"><option value="S">S</option><option value="N">N</option></select></span></label>
-    <label>Longitude (°)<span><input type="text" inputmode="decimal" id="lonV" style="width:90px" placeholder="151.21"> <select id="lonH"><option value="E">E</option><option value="W">W</option></select></span></label>
+    <label>Coordinates<input type="text" id="coordV" style="width:190px" placeholder="-34.5912, 150.6013" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"></label>
+    <p class="muted" id="coordRead" style="font-size:12px;margin:2px 0 4px"></p>
     <p id="locErr" class="muted" hidden style="color:#ff6b6b;margin:2px 0 6px"></p>
+    <p class="muted" style="font-size:12px;margin:2px 0 6px">In Google Maps, long-press your site and copy the numbers it shows (e.g. <code>-34.5912, 150.6013</code>), then paste them here. <code>34.59 S 150.60 E</code>, degrees-minutes-seconds and a Google Maps link work too. A minus or S is south of the equator; a minus or W is west.</p>
     <label>Time zone<input type="text" data-k="tz" style="width:170px"></label>
     <label title="Sky brightness in mag/arcsec² at the zenith on a moonless night. Calibrate it from a real sub below.">Sky SQM (moonless)<input type="number" step="0.05" data-k="sqm" style="width:64px"></label>
     <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin:8px 0 4px"><button id="locDel">Delete this location</button></div>
     <p class="muted" id="locHint" style="font-size:12px;margin:4px 0 0"></p>
-    <p class="muted" style="font-size:12px;margin:6px 0 0"><b>Privacy:</b> locations and all settings are kept in this browser on this device only. The app has no server and never sends them to its website. The cloud forecast asks Open-Meteo for your coordinates rounded to about 1 km; nothing else leaves the device.</p>
+    <p class="muted" style="font-size:12px;margin:6px 0 0"><b>Privacy:</b> the app never asks for your phone's location; you type the coordinates of the places you image from. Locations and all settings are kept in this browser on this device only. The app has no server and never sends them to its website. The cloud forecast asks Open-Meteo for your coordinates rounded to about 1 km. <b>Measure with phone camera</b> uses the camera and motion sensors only while it is open, only to show the view and read which way the phone points: no picture is taken or sent. Nothing else leaves the device.</p>
     <div style="margin-top:8px"><button id="exportS">Export settings</button> <button id="importS">Import settings</button><input type="file" id="importFile" accept=".json,application/json" hidden></div>
     <p class="muted" style="font-size:12px;margin:4px 0 0">To use your locations and all settings on another phone or tablet, export a file here and import it there.</p>
     <p class="muted" style="font-size:12px;margin:4px 0 0"><b>Keep an export as a backup.</b> If your browser clears site data when it closes, or you use private browsing, your settings are lost: allow this site in your browser's privacy settings (see <b>Troubleshooting</b> at the bottom of Settings).</p>
@@ -340,9 +341,6 @@ html.phone #settingsView .grid button{min-height:36px}
         <li><b>Private browsing</b> always forgets everything when you close it.</li>
       </ul>
     </details>
-    <details><summary>"Use my location" is blocked</summary>
-      <p>Tap the <b>shield / lock</b> left of the address bar → <b>Permissions</b> (or Site settings) → <b>Location</b> → <b>Allow</b>, then tap <b>Use my location</b> again. Still blocked on a phone? Phone Settings → Apps → your browser → Permissions → Location. You can always enter the coordinates by hand instead.</p>
-    </details>
     <details><summary>The page looks out of date after an update</summary>
       <p>Close it and open it again with signal (or reload it). The new version is fetched whenever the site can be reached.</p>
     </details>
@@ -356,10 +354,6 @@ html.phone #settingsView .grid button{min-height:36px}
   <div class="hzX"></div>
   <div class="hzP"><div id="hzCells"></div><div class="bar"><button id="hzCancel">Cancel</button><button id="hzGo" class="primary">Start</button></div></div>
 </div>
-<div id="gpsBox" class="modal" hidden><div class="modalCard">
-  <h2 style="margin:0 0 8px;font-size:17px">Location</h2><div id="gpsMsg"></div>
-  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap"><button id="gpsOk">OK</button><button id="gpsManual" class="primary">Enter manually</button></div>
-</div></div>
 
 </main>
 
@@ -603,7 +597,7 @@ const TYPE_NAME={EN:"Emission neb.",RN:"Reflection neb.",DN:"Dark neb.",SNR:"Sup
 const TYPE_GROUP={EN:"neb",RN:"neb",DN:"neb",SNR:"neb",PN:"pn",GX:"gx",GXG:"gx",GC:"cl",OC:"cl",SC:"field",WF:"field"};
 
 // ---------- settings ----------
-// no built-in location: the only ways to set one are GPS or typing coordinates, and it is kept on this device only
+// no built-in location: the only way to set one is typing (or pasting) its coordinates, kept on this device only; the app never asks for the phone's position
 const DEVICE_TZ=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";}catch(e){return "UTC";}})();
 const DEFAULTS={lat:null,lon:null,tz:DEVICE_TZ,sqm:21.0,minAlt:20,twilight:-18,
   horizon:[0,0,0,0,0,0,0,0], // N NE E SE S SW W NW
@@ -827,17 +821,44 @@ function todayStr(){const now=new Date();const parts=new Intl.DateTimeFormat("en
   return d.toISOString().slice(0,10);}
 function shiftDate(n){const d=new Date($("#date").value+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+n);$("#date").value=d.toISOString().slice(0,10);run();}
 
-function fillLatLon(){const ln=document.getElementById("locNow");
-  if(!hasLoc()){if(ln)ln.textContent="No location set yet";$("#latV").value="";$("#lonV").value="";$("#locFirst").hidden=false;return;}
-  if(ln)ln.textContent=`Now: ${S.locName||"Custom"} · ${Math.abs(S.lat)}°${S.lat<0?"S":"N"} ${Math.abs(S.lon)}°${S.lon<0?"W":"E"}`;$("#latV").value=Math.abs(S.lat).toFixed(2);$("#latH").value=S.lat<0?"S":"N";
-  $("#lonV").value=Math.abs(S.lon).toFixed(2);$("#lonH").value=S.lon<0?"W":"E";}
-function setLatLon(){const rd=id=>parseFloat($(id).value.trim().replace(",",".").replace(/^[−–]/,"-"));
-  let la=rd("#latV"),lo=rd("#lonV");const err=$("#locErr");
-  if(!isFinite(la)||Math.abs(la)>90||!isFinite(lo)||Math.abs(lo)>180){err.textContent="Enter latitude 0–90 and longitude 0–180 as numbers, e.g. 33.87 S and 151.21 E.";err.hidden=false;return;}
-  err.hidden=true;if(la<0){la=-la;$("#latH").value="S";}if(lo<0){lo=-lo;$("#lonH").value="W";}
-  S.lat=Math.round(($("#latH").value==="S"?-la:la)*1e4)/1e4;S.lon=Math.round(($("#lonH").value==="W"?-lo:lo)*1e4)/1e4;
-  const l=curLoc();if(l){l.lat=S.lat;l.lon=S.lon;}save();fillLatLon();buildLocations();run();}
-["#latV","#lonV","#latH","#lonH"].forEach(id=>document.querySelector(id).addEventListener("change",setLatLon));
+// coordinates as people have them: "-34.5912, 150.6013" (Google Maps), "34.59 S 150.60 E", "34°35'28"S 150°36'05"E",
+// a Google Maps link, or decimal commas with a ; between ("-34,59; 150,60"). Returns {lat,lon} or {err}
+function parseCoords(txt){let t=String(txt||"").trim();if(!t)return{err:"empty"};
+  const url=/https?:\/\/|maps\./i.test(t)&&/(?:@|[?&](?:q|ll|query|center|destination)=)\s*(-?\d+(?:\.\d+)?)\s*(?:,|%2C)\s*(-?\d+(?:\.\d+)?)/i.exec(t);
+  if(url)t=url[1]+", "+url[2];
+  t=t.toUpperCase().replace(/[−–—]/g,"-").replace(/[′’‘`]/g,"'").replace(/[″“”]|''/g,'"').replace(/\bLAT(ITUDE)?\b|\bLON(G|GITUDE)?\b|[:=]/g," ");
+  if(/;/.test(t)||/^\s*-?\d+,\d+\s+-?\d+,\d+\s*$/.test(t))t=t.replace(/(\d),(\d)/g,"$1.$2");  // decimal commas
+  const re=/([NSEW])?\s*([-+])?\s*(\d+(?:\.\d+)?)\s*(?:°|º|DEG\b)?\s*(?:(\d+(?:\.\d+)?)\s*'\s*(?:(\d+(?:\.\d+)?)\s*"?)?)?\s*([NSEW])?/g;
+  const parts=[];let m,rest=t;
+  while((m=re.exec(t))){if(m[0]===""){re.lastIndex++;continue;}if(!m[3])continue;
+    let piece=m[0];if(m[1]&&m[6]){const k=m[0].lastIndexOf(m[6]);piece=m[0].slice(0,k);re.lastIndex=m.index+k;}  // "S 34.59 E 150.60": the E is the next number's
+    if(m[4]!=null&&+m[4]>=60||m[5]!=null&&+m[5]>=60)return{err:"minutes"};
+    parts.push({v:(+m[3]+(+m[4]||0)/60+(+m[5]||0)/3600)*(m[2]==="-"?-1:1),h:m[1]||m[6]||""});rest=rest.replace(piece.trim(),"");}
+  if(/[0-9A-Z]/.test(rest.replace(/[\s,°º.]/g,"")))return{err:"junk"};
+  if(parts.length!==2)return{err:"count"};
+  let[a,b]=parts;const ns=q=>q.h==="N"||q.h==="S",ew=q=>q.h==="E"||q.h==="W";
+  if(ns(b)||ew(a))[a,b]=[b,a];                          // "150.6 E 34.59 S": longitude first
+  if(ew(a)||ns(b))return{err:"letters"};
+  const sg=q=>(q.h==="S"||q.h==="W")?-Math.abs(q.v):q.v,lat=sg(a),lon=sg(b);
+  if(Math.abs(lat)>90)return{err:"lat"};if(Math.abs(lon)>180)return{err:"lon"};
+  return{lat:Math.round(lat*1e4)/1e4,lon:Math.round(lon*1e4)/1e4};}
+const deg4=v=>Math.abs(v).toFixed(4).replace(/\.?0+$/,"");
+const coordWords=(la,lo)=>`${deg4(la)}° ${la<0?"S":"N"}, ${deg4(lo)}° ${lo<0?"W":"E"}`;
+function fillLatLon(){const ln=document.getElementById("locNow");$("#locErr").hidden=true;
+  if(!hasLoc()){if(ln)ln.textContent="No location set yet";$("#coordV").value="";$("#coordRead").textContent="";$("#locFirst").hidden=false;return;}
+  $("#locFirst").hidden=true;
+  if(ln)ln.textContent=`Now: ${S.locName||"Custom"} · ${coordWords(S.lat,S.lon)}`;
+  $("#coordV").value=`${S.lat}, ${S.lon}`;$("#coordRead").textContent=`Read as ${coordWords(S.lat,S.lon)}.`;}
+const COORD_ERR={empty:"Paste or type the coordinates first.",count:"Need two numbers, latitude then longitude, e.g. -34.5912, 150.6013.",
+  lat:"Latitude must be between -90 and 90 (it comes first).",lon:"Longitude must be between -180 and 180.",letters:"Use N or S for the latitude and E or W for the longitude, once each.",
+  minutes:"Minutes and seconds must be under 60.",junk:"Couldn't read that. Paste the numbers from Google Maps, e.g. -34.5912, 150.6013."};
+function setLatLon(){const r=parseCoords($("#coordV").value),err=$("#locErr");
+  if(r.err){err.textContent=COORD_ERR[r.err]||COORD_ERR.junk;err.hidden=false;$("#coordRead").textContent="";return;}
+  err.hidden=true;S.lat=r.lat;S.lon=r.lon;
+  const l=curLoc();if(l){l.lat=S.lat;l.lon=S.lon;}save();fillLatLon();buildLocations();$("#date").value=todayStr();run();}
+$("#coordV").addEventListener("change",setLatLon);
+$("#coordV").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();e.target.blur();}});
+$("#coordV").addEventListener("input",()=>{const r=parseCoords($("#coordV").value);$("#coordRead").textContent=r.err?"":`Read as ${coordWords(r.lat,r.lon)}.`;});
 const SET_SLIDERS={minAlt:[0,60,1]};
 function settingSliders(){Object.entries(SET_SLIDERS).forEach(([k,[mn,mx,st]])=>{const inp=document.querySelector(`#settingsView [data-k="${k}"]`);if(!inp)return;
   let sl=inp.previousElementSibling;if(!(sl&&sl.type==="range")){sl=document.createElement("input");sl.type="range";sl.className="slide";sl.min=mn;sl.max=mx;sl.step=st;inp.before(sl);
@@ -1394,24 +1415,8 @@ $("#locDel").onclick=()=>{const l=curLoc();if(!l)return;
   S.locations=S.locations.filter(x=>x!==l);const n=S.locations[0];
   if(n){useLoc(n);return;}S.locName="Custom";save();buildSettings();buildLocations();run();};
 
-// use the phone's position (Settings → Use my location, and the first-visit screen)
-function gpsLocate(b){const label=b.textContent;
-  if(!navigator.geolocation||!window.isSecureContext){alert("This browser can't share its location here. Type the coordinates in ⚙ Settings → Location instead.");return;}
-  b.textContent="Locating…";
-  navigator.geolocation.getCurrentPosition(p=>{S.lat=Math.round(p.coords.latitude*100)/100;S.lon=Math.round(p.coords.longitude*100)/100;
-      try{const z=Intl.DateTimeFormat().resolvedOptions().timeZone;if(tzOK(z))S.tz=z;}catch(e){}
-      S.locName="My location";save();b.textContent=label;buildSettings();buildLocations();$("#date").value=todayStr();run();},
-    e=>{b.textContent=label;
-      gpsHelp(e.code===1?`<p><b>Location is blocked for this page.</b> A page can't open Firefox settings, so to allow it:</p>
-<ol style="padding-left:20px;margin:6px 0"><li>Tap the <b>shield / lock</b> left of the address bar</li><li><b>Permissions</b> (or Site settings) → <b>Location</b> → <b>Allow</b></li><li>Tap <b>Use my location</b> again</li></ol>
-<p class="muted" style="font-size:13px">Still blocked? Phone Settings → Apps → Firefox → Permissions → Location.</p>`
-        :`<p><b>Couldn't get a position fix</b> (${e.code===3?"timed out":"no position"}). Indoors it can take a while: try again, or near a window.</p>`);},
-    {enableHighAccuracy:false,timeout:20000,maximumAge:600000});}
-$("#locHere2").onclick=()=>gpsLocate($("#locHere2"));$("#needGps").onclick=()=>gpsLocate($("#needGps"));
-$("#needManual").onclick=()=>$("#gpsManual").click(); // Settings button: same as Location on the main page
-function gpsHelp(html){$("#gpsMsg").innerHTML=html;$("#gpsBox").hidden=false;}
-$("#gpsOk").onclick=()=>{$("#gpsBox").hidden=true;};
-$("#gpsManual").onclick=()=>{$("#gpsBox").hidden=true;location.hash="settings";setTimeout(()=>{if(curLoc()){S.locName="New location";save();buildLocations();}const v=$("#latV");v.scrollIntoView({block:"center"});v.focus();},50);};
+// first-visit screen: straight to the Coordinates box (a saved location stays as it is; this starts a new one)
+$("#needManual").onclick=()=>{location.hash="settings";setTimeout(()=>{if(curLoc()){S.locName="New location";save();buildLocations();fillLatLon();}const v=$("#coordV");v.scrollIntoView({block:"center"});v.focus();},50);};
 $("#chartClose").onclick=closeChart;
 $("#howToBtn").onclick=()=>{const d=$("#howTo");d.open=!d.open;$("#howToBtn").setAttribute("aria-expanded",d.open);};
 $("#reset").onclick=()=>{if(!confirm("Reset everything to the defaults?\n\nThis deletes, on this device:\n• your location and all saved locations\n• your cameras, imaging trains and horizon\n• your sky (SQM) calibration and filters\n\nThe app will then ask for your location again (GPS or enter manually). This can't be undone."))return;
