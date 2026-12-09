@@ -175,7 +175,6 @@ html.phone #settingsView .grid button{min-height:36px}
 /* phone layout: switched on by fitLayout() from the width the page really has, in units of its rendered text */
   html.phone main{padding:8px 10px 32px}
   html.phone #filterBar{gap:4px 8px}
-  html.phone .cloudScale span:not(.keep){display:none}
   html.phone #filterBar #q{width:100%!important}
   /* each control on its own row, names in one column, controls ending at the cards' right edge */
   html.phone #filterBar>label:not(.sl):not(.chk){display:grid;grid-template-columns:5.2em minmax(0,1fr);width:100%;gap:8px}
@@ -201,7 +200,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle"><span class="ttl">Tonight's Targets <button id="aboutBtn" type="button" title="About this app: forecast credit and copyright" aria-expanded="false" aria-controls="about">?</button></span> <small class="byline" id="appVer">v1.0.37</small></h1>
+  <h1 id="appTitle"><span class="ttl">Tonight's Targets <button id="aboutBtn" type="button" title="About this app: forecast credit and copyright" aria-expanded="false" aria-controls="about">?</button></span> <small class="byline" id="appVer">v1.0.38</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <button id="openSettings" title="Your location, scopes, cameras, horizon and more">Settings</button>
@@ -1029,7 +1028,9 @@ function cloudScale(i0){const t0=N.t[i0],len=Math.max(1,N.t[N.de]-t0),pos=i=>(N.
   // whole local hours by the clock (the 5-minute night steps start at local noon, so they rarely land on :00);
   // a 15-minute grid also finds the hours in half- and quarter-hour time zones
   const tEnd=N.t[N.de];
-  wholeHours(t0,tEnd,len).forEach(([p,t])=>marks.push([p,`<span style="left:${p.toFixed(2)}%">${t}</span>`]));
+  // a phone shows just the hour (22, 23, 0, 1…), a computer the full time
+  const ph=document.documentElement.classList.contains("phone");
+  wholeHours(t0,tEnd,len).forEach(([p,t])=>marks.push([p,`<span style="left:${p.toFixed(2)}%">${ph?String(+t.slice(0,2)):t}</span>`]));
   if(twi)marks.push([pos(N.ds),`<span class="cs2 keep" style="left:${pos(N.ds).toFixed(2)}%">${fmtMin(N.dsT)}<small>session start</small></span>`]);
   const np=nowPos(t0,tEnd);if(np!=null)marks.push([np,`<span class="csNow keep" style="left:${np.toFixed(2)}%">now</span>`]);
   marks.sort((a,b)=>a[0]-b[0]);
@@ -1040,7 +1041,9 @@ function fitCloudScale(){
   const sc=document.querySelector(".cloudScale");if(!sc)return;const all=[...sc.children];
   all.forEach(e=>e.style.visibility="");const R=e=>e.getBoundingClientRect(),hit=(a,b)=>a.left<b.right+6&&b.left<a.right+6;
   const s0=sc.querySelector(".cs0"),s2=sc.querySelector(".cs2");if(s2&&hit(R(s0),R(s2)))s0.style.visibility="hidden";
-  const kept=all.filter(e=>e.classList.contains("keep")&&e.style.visibility!=="hidden").map(R);let prev=null;
+  // a kept label is a time over a caption (session start…); the hour numbers sit on the time's line, so only that line can clash
+  const timeLine=e=>{const t=e.firstChild;if(!t||t.nodeType!==3)return R(e);const g=document.createRange();g.selectNodeContents(t);return g.getBoundingClientRect();};
+  const kept=all.filter(e=>e.classList.contains("keep")&&e.style.visibility!=="hidden").map(timeLine);let prev=null;
   all.filter(e=>!e.classList.contains("keep")).forEach(e=>{const r=R(e);if(kept.some(k=>hit(r,k))||(prev&&hit(r,prev)))e.style.visibility="hidden";else prev=r;});}
 addEventListener("resize",fitCloudScale);
 function renderClouds(){const el=$("#clouds");if(!el||!N)return;

@@ -1426,8 +1426,9 @@ for (const width of [390, 1280]) test(`${width} px: List options is folded on lo
   assert.ok(await vis("#appVer"));
   // the night box: no down/up key, and on a phone only sunset, session start and end under the bar
   assert.equal(await ev(page, () => !!document.querySelector(".ccKey .mDown")), false);
-  const labels = await ev(page, () => [...document.querySelectorAll(".cloudScale span")].filter(s => getComputedStyle(s).display !== "none").length);
-  if (width < 500) assert.ok(labels <= 4, `${labels} time labels on a phone`); else assert.ok(labels > 4, "hours stay on a computer");
+  const hrs = await ev(page, () => [...document.querySelectorAll(".cloudScale span:not(.keep)")].filter(s => s.style.visibility !== "hidden").map(s => s.textContent));
+  assert.ok(hrs.length >= 3, `hour labels shown: ${hrs}`);
+  for (const h of hrs) assert.match(h, width < 500 ? /^\d{1,2}$/ : /^\d\d:00$/, `hour label '${h}'`);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
