@@ -200,7 +200,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle"><span class="ttl">Tonight's Targets <button id="aboutBtn" type="button" title="About this app: forecast credit and copyright" aria-expanded="false" aria-controls="about">?</button></span> <small class="byline" id="appVer">v1.0.40</small></h1>
+  <h1 id="appTitle"><span class="ttl">Tonight's Targets <button id="aboutBtn" type="button" title="About this app: forecast credit and copyright" aria-expanded="false" aria-controls="about">?</button></span> <small class="byline" id="appVer">v1.0.41</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <button id="openSettings" title="Your location, scopes, cameras, horizon and more">Settings</button>
@@ -397,6 +397,7 @@ const CAT = [
 ["NGC 3372 core","Eta Carinae & Keyhole","EN",10.750,-59.68,25,25,1.0],
 ["NGC 3324","Gabriela Mistral Nebula","EN",10.622,-58.63,16,14,6.7],
 ["IC 2944","Running Chicken Nebula","EN",11.620,-63.20,75,45,4.5],
+["NGC 3199","Carina's Smile Nebula","EN",10.290,-57.92,22,20,99],
 ["NGC 3576","Statue of Liberty Nebula","EN",11.197,-61.30,25,20,8],
 ["NGC 2070","Tarantula Nebula","EN",5.645,-69.10,40,25,5],
 ["NGC 2014","Cosmic Reef (LMC)","EN",5.539,-67.68,10,8,8],
@@ -411,6 +412,9 @@ const CAT = [
 ["M8","Lagoon Nebula","EN",18.060,-24.38,90,40,6],
 ["M20","Trifid Nebula","EN",18.040,-23.03,28,28,6.3],
 ["M17","Omega / Swan Nebula","EN",18.347,-16.18,46,37,6],
+["Sh2-29","Psychedelic Nebula complex (IC 4685 & NGC 6559)","EN",18.166,-24.10,40,30,99],
+["Sh2-27","Kobold (Zeta Ophiuchi Nebula)","EN",16.617,-10.57,480,480,99],
+["B86","Ink Spot (B86, with NGC 6520)","DN",18.050,-27.87,5,5,99],
 ["M16","Eagle Nebula","EN",18.313,-13.82,35,28,6],
 ["M42","Orion Nebula","EN",5.588,-5.39,85,60,4],
 ["NGC 1977","Running Man Nebula","RN",5.588,-4.82,20,10,7],
@@ -444,6 +448,8 @@ const CAT = [
 ["IC 410","Tadpoles Nebula","EN",5.377,33.42,40,40,7.5],
 ["NGC 1499","California Nebula","EN",4.012,36.62,145,40,5],
 ["NGC 7293","Helix Nebula","PN",22.494,-20.84,25,20,7.6],
+["IC 5148","Ghost Ring Nebula","PN",21.993,-39.38,2,2,11],
+["NGC 2899","Glowing Butterfly Nebula","PN",9.451,-56.10,2,1.5,11.8],
 ["NGC 246","Skull Nebula","PN",0.784,-11.87,4,3.5,10.9],
 ["M27","Dumbbell Nebula","PN",19.993,22.72,8,6,7.5],
 ["NGC 3132","Eight-Burst Nebula","PN",10.117,-40.43,1.5,1,9.9],
@@ -470,6 +476,9 @@ const CAT = [
 ["NGC 6744","NGC 6744","GX",19.163,-63.86,20,13,8.6],
 ["NGC 6822","Barnard's Galaxy","GX",19.749,-14.80,15,14,8.8],
 ["NGC 7424","Grand Spiral Galaxy","GX",22.955,-41.07,9,8,10.5],
+["NGC 2207","Cosmic Owl (NGC 2207 & IC 2163)","GX",6.273,-21.37,5,3,10.7],
+["Fornax Dwarf","Fornax Dwarf Galaxy","GX",2.667,-34.45,17,13,9.3],
+["Circinus","Circinus Galaxy","GX",14.219,-65.34,7,3,10.6],
 ["NGC 4038","Antennae Galaxies","GX",12.031,-18.87,5,3,10.3],
 ["M104","Sombrero Galaxy","GX",12.666,-11.62,9,4,8],
 ["NGC 3115","Spindle Galaxy","GX",10.087,-7.72,7,3,8.9],
@@ -499,6 +508,9 @@ const CAT = [
 ["M5","M5","GC",15.309,2.08,23,23,5.6],
 ["NGC 3532","Wishing Well Cluster","OC",11.094,-58.73,55,55,3],
 ["NGC 4755","Jewel Box","OC",12.895,-60.37,10,10,4.2],
+["NGC 2546","Heart Cluster","OC",8.204,-37.63,40,40,6.3],
+["NGC 3293","Gem Cluster","OC",10.598,-58.23,6,6,4.7],
+["Westerlund 2","Westerlund 2 & RCW 49","EN",10.401,-57.75,50,40,99],
 ["IC 2602","Southern Pleiades","OC",10.716,-64.40,50,50,1.9],
 ["NGC 3766","Pearl Cluster","OC",11.602,-61.62,12,12,5.3],
 ["NGC 2516","Southern Beehive","OC",7.968,-60.87,30,30,3.8],
@@ -537,6 +549,8 @@ const CAT = [
 ["WF Sagittarius","Sagittarius Milky Way (M8, M24, M17)","WF",18.200,-20.00,900,600,99],
 ["WF Scorpius","Scorpius tail (NGC 6231 to M7)","WF",17.400,-38.00,900,500,99],
 ["WF Rho Oph","Rho Ophiuchi & Antares wide field","WF",16.400,-24.50,600,450,99],
+["WF Dark Horse","Great Dark Horse (Ophiuchus)","WF",17.330,-25.00,600,420,99],
+["WF Pointers","The Pointers (Alpha & Beta Centauri)","WF",14.360,-60.60,300,150,99],
 ["WF Core","Galactic core wide field","WF",17.800,-28.00,1500,900,99],
 ["WF Monoceros","Rosette & Cone (Monoceros)","WF",6.600,7.00,400,300,99],
 ["WF Canis Major","Sirius & Seagull Nebula","WF",7.000,-13.00,500,300,99],
