@@ -838,11 +838,15 @@ test("Main-page Scope + camera dropdown: best per target, or plan the night on o
   await ctx.close();
 });
 
-test("No search box: the app suggests, the list is not searched", async () => {
+test("The list is never searched: Find a target only looks things up, the app still suggests", async () => {
   const { page, ctx, errors } = await open({ date: "2026-12-06", settings: { ...SYD } });
   await page.waitForFunction(() => results && results.length);
-  assert.equal(await ev(page, () => document.querySelector("#q, input[type=search]")), null);
-  assert.ok(await ev(page, () => document.querySelectorAll("#rows tr").length) > 0);
+  assert.equal(await ev(page, () => document.querySelectorAll("input[type=search]").length), 1, "only Find a target");
+  const rows = () => ev(page, () => [...document.querySelectorAll("#rows tr")].map(tr => tr.dataset.id).join());
+  const before = await rows();
+  assert.ok(before.length > 0);
+  await page.fill("#find", "Lagoon");
+  assert.equal(await rows(), before, "typing in Find leaves tonight's list as it is");
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -1519,6 +1523,65 @@ test("The arrow reads 'Next night ▶' on a computer and just ▶ on a phone", a
   const phone = await open({ viewport: { width: 393, height: 851 } }); const t2 = await phone.page.innerText("#next"); await phone.ctx.close();
   assert.equal(t1.trim(), "Next night ▶");
   assert.equal(t2.trim(), "▶");
+});
+
+// ---------------------------------------------------------------- find a target
+test("Find a target: any target by name, number or nickname, saying why tonight's list hides it", async () => {
+  const { page, ctx, errors } = await open({ date: "2026-12-06", settings: { ...SYD } });
+  await page.waitForFunction(() => results && results.length);
+  const find = async q => { await page.fill("#find", q); return ev(page, () => [...document.querySelectorAll("#findOut .fr")].map(d => ({ id: d.dataset.id, text: d.textContent.replace(/\s+/g, " ").trim() }))); };
+  // the reason and the list are one rule: every target is in the list exactly when Find says so
+  const agree = () => ev(page, () => { const listed = new Set([...document.querySelectorAll("#rows tr")].map(tr => tr.dataset.id));
+    return results.filter(r => (whyHidden(r) === null) !== listed.has(r.o[0])).map(r => r.o[0]); });
+  assert.deepEqual(await agree(), [], "default settings");
+  // a nickname, punctuation and spaces ignored
+  let m = await find("pincushion");
+  assert.equal(m[0].id, "NGC 3532"); assert.match(m[0].text, /also called Pincushion Cluster/);
+  m = await find("ngc3293"); assert.equal(m[0].id, "NGC 3293", "catalogue number without the space");
+  m = await find("Rich Mans Jewel"); assert.equal(m[0].id, "NGC 3766");
+  m = await find("m 42"); assert.equal(m[0].id, "M42", "exact match first");
+  // too small: raise the size limit
+  await page.fill("#fSmall", "90"); await page.dispatchEvent("#fSmall", "input"); await page.waitForTimeout(100);
+  m = await find("IC 5148"); assert.match(m[0].text, /Too small: at most \d+% of the frame .*under your 90%/);
+  assert.deepEqual(await agree(), [], "size limit 90%");
+  await page.fill("#fSmall", "15"); await page.dispatchEvent("#fSmall", "input"); await page.waitForTimeout(100);
+  // too big for every pairing
+  m = await find("WF Core"); assert.match(m[0].text, /Too big to fit whole/);
+  // type buttons
+  await ev(page, () => { $("#fType").value = "gx"; render(); });
+  m = await find("Lagoon"); assert.match(m[0].text, /Hidden by the type buttons: it's a nebula/);
+  assert.deepEqual(await agree(), [], "galaxies only");
+  await ev(page, () => { $("#fType").value = ""; render(); });
+  // west of the meridian
+  if (await ev(page, () => fWest.checked)) { await page.click("#fWest"); await page.waitForTimeout(100); }
+  const westId = await ev(page, () => results.find(r => hiddenBy(r) === "east" && r.totH > 0 && !r.eastH)?.o[0]);
+  assert.ok(westId, "some target is up only west of the meridian on this night");
+  m = await find(westId); assert.match(m.find(x => x.id === westId).text, /Already west of the meridian.*West of meridian too/);
+  assert.deepEqual(await agree(), [], "east only");
+  // listed targets say so, and a hidden one still opens its framing and altitude
+  const listedId = await ev(page, () => document.querySelector("#rows tr")?.dataset.id);
+  m = await find(listedId); assert.match(m.find(x => x.id === listedId).text, /In tonight's list/);
+  m = await find("WF Core"); await page.click("#findOut .fr");
+  assert.equal(await ev(page, () => [getComputedStyle($("#chartBox")).display, selected]).then(x => x.join()), "block,WF Core");
+  assert.match(await page.textContent("#chartTitle"), /Galactic core wide field/);
+  // nothing found; Esc clears
+  await page.fill("#find", "Kessel Run"); assert.match(await page.textContent("#findOut"), /No target called “Kessel Run”/);
+  await page.press("#find", "Escape"); assert.equal(await page.textContent("#findOut"), "");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("Find a target fits a phone and every nickname points at a real target", async () => {
+  const { page, ctx, errors } = await open({ date: "2026-12-06", settings: { ...SYD }, viewport: { width: 390, height: 800 } });
+  await page.waitForFunction(() => results && results.length);
+  assert.deepEqual(await ev(page, () => Object.keys(ALIASES).filter(k => !CAT.some(o => o[0] === k))), []);
+  await page.fill("#find", "nebula");
+  const w = await ev(page, () => ({ doc: document.documentElement.scrollWidth, vw: innerWidth, rows: [...document.querySelectorAll("#findOut .fr")].map(d => d.getBoundingClientRect().right) }));
+  assert.ok(w.doc <= w.vw, `no sideways scroll (${w.doc} > ${w.vw})`);
+  assert.equal(w.rows.length, 8, "at most 8 shown"); w.rows.forEach(r => assert.ok(r <= w.vw));
+  assert.match(await page.textContent("#findOut"), /more: type more of the name/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
 });
 
 // ---------------------------------------------------------------- golden results

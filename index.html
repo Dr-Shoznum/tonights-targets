@@ -60,6 +60,10 @@ tbody tr{cursor:pointer}
 tbody tr:hover,tbody tr.sel{background:var(--hl)}
 .good{color:var(--good)}option.addOwn{color:var(--good);font-weight:600}.warn{color:var(--warn)}.bad{color:var(--bad)}
 .best{font-weight:700;outline:1px solid var(--good);border-radius:4px;padding:1px 4px}
+#findBox{margin:8px 0}#find{width:100%;box-sizing:border-box}
+.fr{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;margin-top:6px;cursor:pointer;background:var(--bg)}
+.fr.sel{border-color:var(--accent);background:var(--hl)}.fr .fw{font-size:12px;text-align:right;max-width:60%}.fr .fw.good{color:var(--good)}.fa{font-size:12px;margin-top:4px}
+html.phone .fr{display:block}html.phone .fr .fw{text-align:left;max-width:none;margin-top:3px}
 #chartBox{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0;display:none}
 canvas{width:100%;height:220px;display:block}
 .detail{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);gap:14px;margin-top:6px;align-items:start}
@@ -134,7 +138,7 @@ html.phone #navBar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;ga
 html.phone #navBar #date{min-width:0;width:100%}
 html.phone #navBar #next{min-width:56px}
 #needLoc{display:none}html.noloc #needLoc{display:block}
-html.noloc #summary,html.noloc #navBar,html.noloc #listOpts,html.noloc .chips,html.noloc #chartBox,html.noloc .legend,html.noloc #cards,html.noloc .tablewrap,html.noloc #count{display:none!important}
+html.noloc #summary,html.noloc #navBar,html.noloc #listOpts,html.noloc #findBox,html.noloc .chips,html.noloc #chartBox,html.noloc .legend,html.noloc #cards,html.noloc .tablewrap,html.noloc #count{display:none!important}
 #cards{display:none}
 html.phone #cards{display:grid;gap:8px}
 html.phone .tablewrap,html.phone .tableOnly{display:none}
@@ -200,7 +204,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle"><span class="ttl">Tonight's Targets <button id="aboutBtn" type="button" title="About this app: forecast credit and copyright" aria-expanded="false" aria-controls="about">?</button></span> <small class="byline" id="appVer">v1.0.41</small></h1>
+  <h1 id="appTitle"><span class="ttl">Tonight's Targets <button id="aboutBtn" type="button" title="About this app: forecast credit and copyright" aria-expanded="false" aria-controls="about">?</button></span> <small class="byline" id="appVer">v1.0.42</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <button id="openSettings" title="Your location, scopes, cameras, horizon and more">Settings</button>
@@ -240,6 +244,8 @@ html.phone #settingsView .grid button{min-height:36px}
   <label class="chk" style="margin:0" title="Also list targets already west of the meridian (past their highest point), as long as they stay up long enough. Untick to see only targets still rising in the east."><input type="checkbox" id="fWest" style="width:18px;height:18px;margin:0"> West of meridian too</label>
 </div>
 </div>
+
+<div id="findBox"><input type="search" id="find" placeholder="Find a target: name, catalogue number or nickname" autocomplete="off" aria-label="Find a target" title="Finds any target in the app, even one tonight's list hides, and says why it isn't listed. Tap one to see its framing and altitude."><div id="findOut"></div></div>
 
 <div id="chartBox">
   <div style="display:flex;align-items:center;gap:8px">
@@ -640,6 +646,17 @@ const CAT = [
 ["WF Perseus","California Nebula & Pleiades","WF",3.9,30.0,900,600,99],
 ["WF Cepheus","Elephant's Trunk & Cave region","WF",22.2,60.0,600,400,99],
 ];
+// Other names a target goes by (nicknames in books, older names), searched by Find a target; the list shows only CAT's own name.
+const ALIASES={"NGC 55":["String of Pearls"],"NGC 247":["Black-Bottomed Galaxy"],"NGC 253":["Caroline's Galaxy","Silver Coin Galaxy","Silver Dollar Galaxy"],
+ "NGC 300":["Sculptor Pinwheel"],"NGC 1365":["Fornax Propeller"],"NGC 2070":["30 Doradus"],"NGC 2997":["Antlia Spiral"],"NGC 2736":["Herschel's Ray"],
+ "NGC 3201":["Vela Globular"],"NGC 3132":["Southern Ring Nebula"],"NGC 3372":["Eta Carinae Nebula"],"NGC 3576":["Little Tarantula","RCW 57"],
+ "IC 2944":["Thackeray's Globules"],"NGC 3766":["Rich Man's Jewel Box"],"NGC 3532":["Pincushion Cluster","Football Cluster"],"IC 2602":["Theta Carinae Cluster"],
+ "Doodad":["Black Python"],"NGC 4755":["Kappa Crucis Cluster"],"NGC 6067":["Norma's Jewel Box"],
+ "NGC 6231":["False Comet Cluster","Lacaille's False Comet","Northern Jewel Box"],"NGC 6188":["Firebird Nebula","Fire Bird Nebula","Rim Nebula"],
+ "NGC 6744":["Furious Dancer"],"NGC 6752":["Cartwheel Globular","Starfish Cluster"],"NGC 6397":["Golden Nectar Cluster"],"NGC 6726":["R Coronae Australis"],
+ "M7":["Ptolemy's Cluster"],"NGC 6302":["Butterfly Nebula"],"NGC 3199":["Banana Nebula"],"NGC 2546":["Heart and Dagger Cluster"],
+ "IC 5148":["Spare Tyre Nebula","Spare Tire Nebula"],"Sh2-27":["Cobold Nebula"],"WF Rho Oph":["Antares Nebula"]};
+const TYPE_A={neb:"a nebula",pn:"a planetary nebula",gx:"a galaxy",cl:"a star cluster",field:"a wide field"};
 const TYPE_NAME={EN:"Emission neb.",RN:"Reflection neb.",DN:"Dark neb.",SNR:"Supernova rem.",PN:"Planetary neb.",GX:"Galaxy",GXG:"Galaxy group",GC:"Globular",OC:"Open cluster",SC:"Star cloud",WF:"Wide field"};
 const TYPE_GROUP={EN:"neb",RN:"neb",DN:"neb",SNR:"neb",PN:"pn",GX:"gx",GXG:"gx",GC:"cl",OC:"cl",SC:"field",WF:"field"};
 
@@ -1095,15 +1112,8 @@ function render(){try{listSum()}catch(e){}if(!N)return;
   if(!cols.some(c=>c.k===sortKey)){sortKey="eStart";sortAsc=true;}
   $("#head").innerHTML=cols.map(c=>`<th data-k="${c.k}" class="${c.k===sortKey?"sorted"+(sortAsc?" asc":""):""}">${c.h}</th>`).join("");
   document.querySelectorAll("#head th").forEach(th=>th.onclick=()=>{const k=th.dataset.k;if(sortKey===k)sortAsc=!sortAsc;else{sortKey=k;sortAsc=(k==="name"||k==="eStart"||k==="transit");}S.sortKey=sortKey;S.sortAsc=sortAsc;save();render();});
-  const ft=$("#fType").value,minE=parseFloat($("#fEast").value)||0;
-  const mv=parseFloat($("#fMag").value),magMax=isNaN(mv)?null:mv;
   const why={type:0,size:0,mag:0,east:0,pack:0};
-  let rows=results.filter(r=>{
-    if(ft&&TYPE_GROUP[r.o[2]]!==ft){why.type++;return false;}
-    if(!TR.some((t,i)=>isGreen(r,i))){why.size++;return false;}
-    if(magMax!=null&&r.o[7]!==99&&r.o[7]>magMax){why.mag++;return false;}
-    const ok=fWest.checked?r.totH>=Math.max(minE,STEP/60):r.eastH>=Math.max(minE,STEP/60);if(!ok){why.east++;return false;}
-    if(PACK>=0&&nSubs(r)<packN()){why.pack++;return false;}return true;});
+  let rows=results.filter(r=>{const k=hiddenBy(r);if(k)why[k]++;return !k;});
   lastWhy=why;
   const col=cols.find(c=>c.k===sortKey)||cols[3];
   // "order they appear": by when the east window opens; targets already up at dark go first in the order they reach the meridian
@@ -1123,7 +1133,46 @@ function render(){try{listSum()}catch(e){}if(!N)return;
       <div class="tc2">${[sub,win,tr].filter(Boolean).join(" · ")}</div>${r.eStart!=null?`<div class="tbar"><i style="left:${L.toFixed(1)}%;width:${Math.min(W,100-L).toFixed(1)}%"></i></div>`:""}</div>`;}).join("");
   document.querySelectorAll("#cards .tcard").forEach(c=>c.onclick=()=>{if(selected===c.dataset.id){closeChart();return;}selected=c.dataset.id;render();drawChart(selected);
     $("#chartBox").scrollIntoView({behavior:"smooth",block:"start"});});
-  $("#count").textContent=`${rows.length} of ${CAT.length} targets`+(rows.length?"":` — none match. Checked ${results.length}: type ${why.type}, size ${why.size}, mag ${why.mag}, not up east ${why.east}${PACK>=0?`, under ${packN()} subs before ${S.packAt} ${why.pack}`:""}. Location ${S.lat}, ${S.lon}, ${S.tz}; date ${$("#date").value}.`);}
+  $("#count").textContent=`${rows.length} of ${CAT.length} targets`+(rows.length?"":` — none match. Checked ${results.length}: type ${why.type}, size ${why.size}, mag ${why.mag}, not up east ${why.east}${PACK>=0?`, under ${packN()} subs before ${S.packAt} ${why.pack}`:""}. Location ${S.lat}, ${S.lon}, ${S.tz}; date ${$("#date").value}.`);
+  renderFind();}
+
+// Why a target is not in tonight's list: the key of the first rule that hides it, or null if it is listed.
+function hiddenBy(r){const ft=$("#fType").value,minE=parseFloat($("#fEast").value)||0,mv=parseFloat($("#fMag").value),magMax=isNaN(mv)?null:mv;
+  if(ft&&TYPE_GROUP[r.o[2]]!==ft)return "type";
+  if(!TR.some((t,i)=>isGreen(r,i)))return "size";
+  if(magMax!=null&&r.o[7]!==99&&r.o[7]>magMax)return "mag";
+  if(!(fWest.checked?r.totH>=Math.max(minE,STEP/60):r.eastH>=Math.max(minE,STEP/60)))return "east";
+  if(PACK>=0&&nSubs(r)<packN())return "pack";
+  return null;}
+// The same, in words, saying which setting to change.
+function whyHidden(r){const k=hiddenBy(r),h=x=>x.toFixed(1).replace(/\.0$/,"");if(!k)return null;
+  if(k==="type")return `Hidden by the type buttons: it's ${TYPE_A[TYPE_GROUP[r.o[2]]]}.`;
+  if(k==="size"){const fit=TR.map((t,i)=>i).filter(i=>r.fits[i]);
+    if(!fit.length)return `Too big to fit whole on ${TR.length>1?"any of your scope + camera pairings":"your scope + camera"} (it would need a mosaic).`;
+    const i=fit.reduce((b,j)=>r.fills[j]>r.fills[b]?j:b);
+    return `Too small: at most ${Math.round(r.fills[i]*100)}% of the frame (${escH(trainShort(TR[i]))}), under your ${Math.round(minFill()*100)}%. Lower List options → Hide targets smaller than.`;}
+  if(k==="mag")return `Fainter (mag ${r.o[7]}) than your Brighter than mag ${$("#fMag").value}. See Settings → Target list.`;
+  if(k==="east"){const minE=parseFloat($("#fEast").value)||0;
+    if(!r.totH)return `Not up in the dark tonight${PACK>=0?" before you pack up":""} (above your horizon and minimum altitude).`;
+    if(!fWest.checked&&!r.eastH)return `Already west of the meridian when it's dark (up ${h(r.totH)} h). Tick List options → West of meridian too.`;
+    return `Up ${h(fWest.checked?r.totH:r.eastH)} h${fWest.checked?"":" east of the meridian"} tonight, under your ${h(minE)} h. See Settings → Target list.`;}
+  return `Only ${nSubs(r)} subs before you pack up at ${S.packAt}, under your ${packN()}.`;}
+
+// Find a target: any target in the catalogue, by name, catalogue number or nickname, whatever the list shows.
+const normQ=x=>String(x).toLowerCase().replace(/[^a-z0-9]/g,"");
+function findMatches(q){q=normQ(q);if(!q)return[];const out=[];
+  results.forEach(r=>{const al=ALIASES[r.o[0]]||[],names=[r.o[0],r.o[1],...al].map(normQ);
+    let rank=names.some(n=>n===q)?0:names.some(n=>n.startsWith(q))?1:names.some(n=>n.includes(q))?2:-1;
+    if(rank>=0)out.push({r,rank,alias:al.find(a=>normQ(a).includes(q))});});
+  return out.sort((a,b)=>a.rank-b.rank||a.r.o[1].localeCompare(b.r.o[1]));}
+function renderFind(){const box=$("#findOut"),q=$("#find").value;if(!box)return;if(!q.trim()||!N){box.innerHTML="";return;}
+  const m=findMatches(q),MAX=8;
+  box.innerHTML=(m.length?m.slice(0,MAX).map(({r,alias})=>{const w=whyHidden(r),id=r.o[0]!==r.o[1]&&!r.o[0].startsWith("WF ")?` <span class="muted">${escH(r.o[0])}</span>`:"";
+    return `<div class="fr${selected===r.o[0]?" sel":""}" data-id="${escH(r.o[0])}" role="button" tabindex="0"><div><b>${escH(r.o[1])}</b>${id}${alias&&!normQ(r.o[1]).includes(normQ(q))?`<div class="muted fa">also called ${escH(alias)}</div>`:""}</div>
+      <div class="fw ${w?"muted":"good"}">${w||"In tonight's list"}</div></div>`;}).join("")+(m.length>MAX?`<div class="muted fa">${m.length-MAX} more: type more of the name.</div>`:"")
+    :`<div class="muted fa">No target called “${escH(q.trim())}” in the app's catalogue.</div>`);
+  box.querySelectorAll(".fr").forEach(d=>d.onclick=d.onkeydown=e=>{if(e.type==="keydown"&&e.key!=="Enter")return;selected=d.dataset.id;render();drawChart(selected);
+    $("#chartBox").scrollIntoView({behavior:"smooth",block:"start"});});}
 
 // sky-survey picture of exactly what one train frames (CDS hips2fits; north up, east left)
 let previewFor=null,previewTrain=-1,previewReq=0;
@@ -1533,6 +1582,7 @@ $("#packN").onchange=e=>{const v=Math.round(+e.target.value);if(!(v>=1)){e.targe
 $("#qRig").onchange=e=>{S.rigPick=e.target.value;save();run();};
 $("#smartEq").onchange=e=>{S.trains.forEach(t=>{if(smartOf(t))t.eq=e.target.checked;});save();buildSettings();run();};
 fWest.checked=S.incWest!==false;$("#fEast").value=S.eastMin??1;
+$("#find").oninput=renderFind;$("#find").onkeydown=e=>{if(e.key==="Escape"){e.target.value="";renderFind();}};
 fWest.onchange=()=>{S.incWest=fWest.checked;save();if(N){TR=activeRigs();results=CAT.map(analyse);render();}};
 $("#fEast").addEventListener("input",()=>{const v=parseFloat($("#fEast").value);if(isFinite(v)){S.eastMin=v;save();}});
 $("#red").onclick=()=>{const h=document.documentElement;if(h.hasAttribute("data-red"))h.removeAttribute("data-red");else h.setAttribute("data-red","");
