@@ -1601,9 +1601,13 @@ test("Seeing links: meteoblue for the location, SkippySky's region, credited, no
   assert.equal(await ev(page, () => { const k = [S.lat, S.lon]; S.lat = 51.5; S.lon = -0.1; const h = seeingLinks(); [S.lat, S.lon] = k; return /bom\.gov/.test(h); }), false, "BoM satellite only for Australian locations");
   assert.equal(await ev(page, () => { S.lon = -74.006; return seeingLinks().match(/seeing\/([^"]+)/)[1]; }), "-33.87N-74.01E");
   // on a phone the cloud line and links stay inside the screen
-  await page.setViewportSize({ width: 375, height: 800 }); await page.waitForTimeout(200);
-  const over = await ev(page, () => document.querySelector("#seeLinks").getBoundingClientRect().right - document.documentElement.clientWidth);
-  assert.ok(over <= 0, `links stick out ${over}px on a phone`);
+  // (every link, inside its card, at two phone widths: all three links on one line ran past the card)
+  for (const w of [375, 320]) {
+    await page.setViewportSize({ width: w, height: 800 }); await page.waitForTimeout(300);
+    const over = await ev(page, () => { const card = document.querySelector("#seeLinks").closest(".cloudRow").parentElement.getBoundingClientRect();
+      return Math.max(...[...document.querySelectorAll("#seeLinks a")].map(a => a.getBoundingClientRect().right - card.right)); });
+    assert.ok(over <= 0, `a link sticks out ${over}px past its card at ${w}px wide`);
+  }
   assert.deepEqual(errors, []); await ctx.close();
 });
 
