@@ -204,7 +204,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle"><span class="ttl">Tonight's Targets <button id="aboutBtn" type="button" title="About this app: forecast credit and copyright" aria-expanded="false" aria-controls="about">?</button></span> <small class="byline" id="appVer">v1.0.46</small></h1>
+  <h1 id="appTitle"><span class="ttl">Tonight's Targets <button id="aboutBtn" type="button" title="About this app: forecast credit and copyright" aria-expanded="false" aria-controls="about">?</button></span> <small class="byline" id="appVer">v1.0.47</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <button id="openSettings" title="Your location, scopes, cameras, horizon and more">Settings</button>
@@ -1029,7 +1029,7 @@ function run(){TR=activeRigs();buildRigPick();syncSmartEq();{const n=$("#filterN
   PACK=S.packOn?packIdx():-1;
   $("#locLabel").textContent=`${Math.abs(S.lat)}°${S.lat<0?"S":"N"} ${Math.abs(S.lon)}°${S.lon<0?"W":"E"}`;
   const dark=N.ds>=0?(N.ss>=0&&N.ss<N.ds?`Sunset <b>${fmtMin(N.ssT)}</b> · `:"")+`Dark <b>${fmtMin(N.dsT)} – ${fmtMin(N.deT)}</b> (${((N.deT-N.dsT)/3600000).toFixed(1)} h)`:"<b class=bad>No astronomical darkness tonight</b>";
-  $("#summary").innerHTML=`${seeingLinks()}<div>${dark} · sky SQM ${S.sqm}</div>
+  $("#summary").innerHTML=`${seeingLinks()}<div>${dark}</div>
     <div id="clouds"></div>`;
   renderClouds();
   results=CAT.map(analyse);render();if(selected)drawChart(selected);}

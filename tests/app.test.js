@@ -1597,6 +1597,7 @@ test("Seeing links: meteoblue for the location, SkippySky's region, credited, no
   // on its own line, first in the night summary, above Sunset
   assert.equal(await ev(page, () => { const s = document.querySelector("#summary"); return s.firstElementChild.id + "|" + s.firstElementChild.textContent.slice(0, 8) + "|" + /^Sunset/.test(s.children[1].textContent); }), "seeLinks|Seeing: |true");
   assert.equal(await ev(page, () => !!document.querySelector("#clouds #seeLinks")), false, "no longer in the cloud line");
+  assert.doesNotMatch(await ev(page, () => document.querySelector("#summary").textContent), /SQM/, "sky SQM lives in Settings, not the night summary");
   const about = await ev(page, () => document.querySelector("#about").textContent);
   assert.match(about, /meteoblue/); assert.match(about, /SkippySky/); assert.match(about, /Open-Meteo/); assert.match(about, /Bureau of Meteorology/);
   const regions = await ev(page, () => [[51.5, -0.1], [40.7, -74.0], [-23.5, -46.6], [-41.3, 174.8], [35.7, 139.7]].map(([a, b]) => skippyRegion(a, b)));
