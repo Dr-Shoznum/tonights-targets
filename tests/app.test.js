@@ -1594,6 +1594,9 @@ test("Seeing links: meteoblue for the location, SkippySky's region, credited, no
     ["SkippySky", "https://www.skippysky.com.au/Australia/", "_blank", "noopener"],
     ["BoM satellite", "https://reg.bom.gov.au/australia/satellite/", "_blank", "noopener"]]);
   assert.ok(!outside.some(u => /meteoblue|skippysky|bom\.gov/.test(u)), "the seeing sites are only linked, never fetched");
+  // on its own line, first in the night summary, above Sunset
+  assert.equal(await ev(page, () => { const s = document.querySelector("#summary"); return s.firstElementChild.id + "|" + s.firstElementChild.textContent.slice(0, 8) + "|" + /^Sunset/.test(s.children[1].textContent); }), "seeLinks|Seeing: |true");
+  assert.equal(await ev(page, () => !!document.querySelector("#clouds #seeLinks")), false, "no longer in the cloud line");
   const about = await ev(page, () => document.querySelector("#about").textContent);
   assert.match(about, /meteoblue/); assert.match(about, /SkippySky/); assert.match(about, /Open-Meteo/); assert.match(about, /Bureau of Meteorology/);
   const regions = await ev(page, () => [[51.5, -0.1], [40.7, -74.0], [-23.5, -46.6], [-41.3, 174.8], [35.7, 139.7]].map(([a, b]) => skippyRegion(a, b)));
@@ -1604,7 +1607,7 @@ test("Seeing links: meteoblue for the location, SkippySky's region, credited, no
   // (every link, inside its card, at two phone widths: all three links on one line ran past the card)
   for (const w of [375, 320]) {
     await page.setViewportSize({ width: w, height: 800 }); await page.waitForTimeout(300);
-    const over = await ev(page, () => { const card = document.querySelector("#seeLinks").closest(".cloudRow").parentElement.getBoundingClientRect();
+    const over = await ev(page, () => { const card = document.querySelector("#summary").getBoundingClientRect();
       return Math.max(...[...document.querySelectorAll("#seeLinks a")].map(a => a.getBoundingClientRect().right - card.right)); });
     assert.ok(over <= 0, `a link sticks out ${over}px past its card at ${w}px wide`);
   }

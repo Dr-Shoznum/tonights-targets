@@ -153,7 +153,7 @@ html[data-red] .badge{background:#3a0000;color:var(--good)}
 .tc2{color:var(--muted);font-size:12.5px;margin-top:2px}
 .tbar{position:relative;height:4px;background:var(--line);border-radius:2px;margin-top:7px}
 .tbar i{position:absolute;top:0;height:4px;background:var(--accent);border-radius:2px}
-.cloudRow{margin-top:8px}.seeLinks a{color:var(--accent);white-space:nowrap}.cloudBar i.cc,.ccKey i.cc{opacity:1}.cc.mDown{background:#4a5059}.cc.mUp{background:#f2f4f7}html[data-red] .cc.mDown{background:#2a0000}html[data-red] .cc.mUp{background:var(--moon)}.cc.good{background:#2ea043}.cc.warn{background:#d29922}.cc.bad{background:#da3633}
+.cloudRow{margin-top:8px}.seeLinks{margin-bottom:4px}.seeLinks a{color:var(--accent);white-space:nowrap}.cloudBar i.cc,.ccKey i.cc{opacity:1}.cc.mDown{background:#4a5059}.cc.mUp{background:#f2f4f7}html[data-red] .cc.mDown{background:#2a0000}html[data-red] .cc.mUp{background:var(--moon)}.cc.good{background:#2ea043}.cc.warn{background:#d29922}.cc.bad{background:#da3633}
 .ccKey{white-space:nowrap;font-size:11px;color:var(--muted);margin-left:6px}.ccKey i.cc{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 3px 0 6px;vertical-align:-1px}
 html[data-red] .cc.good{background:#ff3030}html[data-red] .cc.warn{background:#8c1a1a}html[data-red] .cc.bad{background:#3d0808}
 .barLbl{margin-top:6px;display:flex;align-items:center;gap:6px}.barLbl .moonIcon{width:16px;height:16px}.cloudBar.moonBar{background:#4a5059}.moonBar b{position:absolute;top:0;bottom:0;background:#f2f4f7;border-radius:4px}html[data-red] .cloudBar.moonBar{background:#2a0000}html[data-red] .moonBar b{background:var(--moon)}.cloudBar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--line);margin-top:4px}.cloudBar i{display:block;height:8px}.cloudBar{position:relative}#smartEqL[hidden],#packNL[hidden]{display:none}#howTo summary{display:none}#howTo{border:1px solid var(--line);border-radius:8px;padding:2px 10px 6px}#howTo:not([open]){display:none}#trouble details{margin:6px 0}#trouble summary{cursor:pointer;font-weight:600}#trouble p,#trouble li{font-size:13px;margin:4px 0}#trouble ul{padding-left:18px;margin:4px 0}
@@ -204,7 +204,7 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle"><span class="ttl">Tonight's Targets <button id="aboutBtn" type="button" title="About this app: forecast credit and copyright" aria-expanded="false" aria-controls="about">?</button></span> <small class="byline" id="appVer">v1.0.45</small></h1>
+  <h1 id="appTitle"><span class="ttl">Tonight's Targets <button id="aboutBtn" type="button" title="About this app: forecast credit and copyright" aria-expanded="false" aria-controls="about">?</button></span> <small class="byline" id="appVer">v1.0.46</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <button id="openSettings" title="Your location, scopes, cameras, horizon and more">Settings</button>
@@ -1029,7 +1029,7 @@ function run(){TR=activeRigs();buildRigPick();syncSmartEq();{const n=$("#filterN
   PACK=S.packOn?packIdx():-1;
   $("#locLabel").textContent=`${Math.abs(S.lat)}°${S.lat<0?"S":"N"} ${Math.abs(S.lon)}°${S.lon<0?"W":"E"}`;
   const dark=N.ds>=0?(N.ss>=0&&N.ss<N.ds?`Sunset <b>${fmtMin(N.ssT)}</b> · `:"")+`Dark <b>${fmtMin(N.dsT)} – ${fmtMin(N.deT)}</b> (${((N.deT-N.dsT)/3600000).toFixed(1)} h)`:"<b class=bad>No astronomical darkness tonight</b>";
-  $("#summary").innerHTML=`<div>${dark} · sky SQM ${S.sqm}</div>
+  $("#summary").innerHTML=`${seeingLinks()}<div>${dark} · sky SQM ${S.sqm}</div>
     <div id="clouds"></div>`;
   renderClouds();
   results=CAT.map(analyse);render();if(selected)drawChart(selected);}
@@ -1089,7 +1089,7 @@ function renderClouds(){const el=$("#clouds");if(!el||!N)return;
   const ups=[];let st=-1;for(let i=i0;i<=N.de+1;i++){const up=i<=N.de&&N.mAlt[i]>0;if(up&&st<0)st=i;if(!up&&st>=0){ups.push([st,Math.min(i,N.de)]);st=-1;}}
   const moonBar=`<div class="cloudBar moonBar">${hourTicks(tS,tE)}${nowMark(tS,tE)}${ups.map(([a,b])=>`<b title="Moon up ${fmtTime(N.t[a])}–${fmtTime(N.t[b])}" style="left:${((N.t[a]-tS)/len*100).toFixed(2)}%;width:${Math.max(0.6,(N.t[b]-N.t[a])/len*100).toFixed(2)}%"></b>`).join("")}</div>`;
   const tail=`${moonLbl}${moonBar}${cloudScale(i0)}`;
-  const msg=t=>{el.innerHTML=`<div class="cloudRow"><span class="muted">☁ ${t}</span>${seeingLinks()}${tail}</div>`;fitCloudScale();};
+  const msg=t=>{el.innerHTML=`<div class="cloudRow"><span class="muted">☁ ${t}</span>${tail}</div>`;fitCloudScale();};
   if(CL.key!==cloudKey()||Date.now()-CL.at>(CL.err?2:30)*60000){if(!CL.busy){msg("Loading cloud forecast…");loadClouds();}return;}
   if(CL.err){msg(CL.err);return;}
   // each forecast value is the cloud at its hour, so it covers half an hour either side; the average and clear hours count the dark only
@@ -1101,7 +1101,7 @@ function renderClouds(){const el=$("#clouds");if(!el||!N)return;
   const clearH=Math.round(spells.reduce((s,w)=>s+w.b-w.a,0)/H),darkH=Math.round((tE-tD)/H);
   const cells=hrs.map(({k,a,b,v})=>{const w=((b-a)/len*100).toFixed(3);if(v==null)return `<i style="width:${w}%;background:transparent"></i>`;
     return `<i title="${fmtTime(Math.max(a,CL.t[k]*1000))}: ${v}% (low ${CL.lo[k]}, mid ${CL.mi[k]}, high ${CL.hi[k]})" class="cc ${cloudCls(v)}" style="width:${w}%"></i>`;}).join("");
-  el.innerHTML=`<div class="cloudRow"><span id="cloudLine">☁ ${spells.length?`Clear <b class="good">${spells.map(w=>fmtMin(w.a)+"–"+fmtMin(w.b)).join(", ")}</b> · ${clearH<1?"under 1":clearH} of ${darkH} dark hours`:`<b class="bad">No clear hour</b> in the dark`}</span>${seeingLinks()}
+  el.innerHTML=`<div class="cloudRow"><span id="cloudLine">☁ ${spells.length?`Clear <b class="good">${spells.map(w=>fmtMin(w.a)+"–"+fmtMin(w.b)).join(", ")}</b> · ${clearH<1?"under 1":clearH} of ${darkH} dark hours`:`<b class="bad">No clear hour</b> in the dark`}</span>
     <div class="cloudBar">${cells}${hourTicks(tS,tE)}${nowMark(tS,tE)}</div>${tail}</div>`;fitCloudScale();}
 // seeing forecasts on other sites: meteoblue for these coordinates (rounded to ~1 km), SkippySky's regional map when there is one, and in Australia the BoM satellite images
 function skippyRegion(lat,lon){
@@ -1113,7 +1113,7 @@ function skippyRegion(lat,lon){
 function seeingLinks(){if(!hasLoc())return"";
   const mb=`https://www.meteoblue.com/en/weather/outdoorsports/seeing/${S.lat.toFixed(2)}N${S.lon.toFixed(2)}E`,rg=skippyRegion(S.lat,S.lon);
   const a=(u,t,ti)=>`<a href="${u}" target="_blank" rel="noopener" title="${ti}">${t}</a>`;
-  return `<span class="seeLinks" id="seeLinks"> · Seeing: ${a(mb,"meteoblue","Astronomy seeing forecast for this location on meteoblue.com (opens in a new tab)")}${rg?" · "+a(`https://www.skippysky.com.au/${rg}/`,"SkippySky",`SkippySky's ${rg.replace("NorthAmerica","North America")} seeing and cloud maps (opens in a new tab)`):""}${rg=="Australia"?" · "+a("https://reg.bom.gov.au/australia/satellite/","BoM satellite","Bureau of Meteorology satellite images: the cloud there is now, infrared at night (opens in a new tab)"):""}</span>`;}
+  return `<div class="seeLinks" id="seeLinks">Seeing: ${a(mb,"meteoblue","Astronomy seeing forecast for this location on meteoblue.com (opens in a new tab)")}${rg?" · "+a(`https://www.skippysky.com.au/${rg}/`,"SkippySky",`SkippySky's ${rg.replace("NorthAmerica","North America")} seeing and cloud maps (opens in a new tab)`):""}${rg=="Australia"?" · "+a("https://reg.bom.gov.au/australia/satellite/","BoM satellite","Bureau of Meteorology satellite images: the cloud there is now, infrared at night (opens in a new tab)"):""}</div>`;}
 // keep the "now" mark moving
 setInterval(()=>{if(N&&!document.hidden&&nowPos(N.t[0],N.t[NS-1])!=null)renderClouds();},60000);
 
