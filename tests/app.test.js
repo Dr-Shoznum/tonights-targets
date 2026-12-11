@@ -910,9 +910,8 @@ test("A 'now' mark sits on both bars at the current time, tonight only", async (
   await ctx.close();
 });
 
-test("Source holds no removed sites or personal email", async () => {
+test("Source holds no personal email", async () => {
   const src = fs.readdirSync(ROOT).filter(f => /\.(html|js|md|webmanifest)$/.test(f)).map(f => fs.readFileSync(path.join(ROOT, f), "utf8")).join("\n");
-  for (const bad of [/meteoblue/i, /skippysky/i]) assert.ok(!bad.test(src), `found ${bad}`);
   assert.ok(!/@gmail\.com/.test(src), "no personal email");
 });
 
@@ -1585,6 +1584,26 @@ test("Find a target fits a phone and every nickname points at a real target", as
 });
 
 // ---------------------------------------------------------------- golden results
+
+test("Seeing links: meteoblue for the location, SkippySky's region, credited, nothing fetched until tapped", async () => {
+  const { page, ctx, errors, outside } = await open();
+  await page.waitForSelector("#seeLinks a");
+  const links = await ev(page, () => [...document.querySelectorAll("#seeLinks a")].map(a => [a.textContent, a.href, a.target, a.rel]));
+  assert.deepEqual(links, [
+    ["meteoblue", "https://www.meteoblue.com/en/weather/outdoorsports/seeing/-33.87N151.21E", "_blank", "noopener"],
+    ["SkippySky", "https://www.skippysky.com.au/Australia/", "_blank", "noopener"]]);
+  assert.ok(!outside.some(u => /meteoblue|skippysky/.test(u)), "the seeing sites are only linked, never fetched");
+  const about = await ev(page, () => document.querySelector("#about").textContent);
+  assert.match(about, /meteoblue/); assert.match(about, /SkippySky/); assert.match(about, /Open-Meteo/);
+  const regions = await ev(page, () => [[51.5, -0.1], [40.7, -74.0], [-23.5, -46.6], [-41.3, 174.8], [35.7, 139.7]].map(([a, b]) => skippyRegion(a, b)));
+  assert.deepEqual(regions, ["Europe", "NorthAmerica", "Brazil", null, null]);
+  assert.equal(await ev(page, () => { S.lon = -74.006; return seeingLinks().match(/seeing\/([^"]+)/)[1]; }), "-33.87N-74.01E");
+  // on a phone the cloud line and links stay inside the screen
+  await page.setViewportSize({ width: 375, height: 800 }); await page.waitForTimeout(200);
+  const over = await ev(page, () => document.querySelector("#seeLinks").getBoundingClientRect().right - document.documentElement.clientWidth);
+  assert.ok(over <= 0, `links stick out ${over}px on a phone`);
+  assert.deepEqual(errors, []); await ctx.close();
+});
 
 test("Results match the recorded golden answers (Sydney, default setup)", async () => {
   const { page, ctx } = await open();
