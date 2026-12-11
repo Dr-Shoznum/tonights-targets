@@ -1591,12 +1591,14 @@ test("Seeing links: meteoblue for the location, SkippySky's region, credited, no
   const links = await ev(page, () => [...document.querySelectorAll("#seeLinks a")].map(a => [a.textContent, a.href, a.target, a.rel]));
   assert.deepEqual(links, [
     ["meteoblue", "https://www.meteoblue.com/en/weather/outdoorsports/seeing/-33.87N151.21E", "_blank", "noopener"],
-    ["SkippySky", "https://www.skippysky.com.au/Australia/", "_blank", "noopener"]]);
-  assert.ok(!outside.some(u => /meteoblue|skippysky/.test(u)), "the seeing sites are only linked, never fetched");
+    ["SkippySky", "https://www.skippysky.com.au/Australia/", "_blank", "noopener"],
+    ["BoM satellite", "https://reg.bom.gov.au/australia/satellite/", "_blank", "noopener"]]);
+  assert.ok(!outside.some(u => /meteoblue|skippysky|bom\.gov/.test(u)), "the seeing sites are only linked, never fetched");
   const about = await ev(page, () => document.querySelector("#about").textContent);
-  assert.match(about, /meteoblue/); assert.match(about, /SkippySky/); assert.match(about, /Open-Meteo/);
+  assert.match(about, /meteoblue/); assert.match(about, /SkippySky/); assert.match(about, /Open-Meteo/); assert.match(about, /Bureau of Meteorology/);
   const regions = await ev(page, () => [[51.5, -0.1], [40.7, -74.0], [-23.5, -46.6], [-41.3, 174.8], [35.7, 139.7]].map(([a, b]) => skippyRegion(a, b)));
   assert.deepEqual(regions, ["Europe", "NorthAmerica", "Brazil", null, null]);
+  assert.equal(await ev(page, () => { const k = [S.lat, S.lon]; S.lat = 51.5; S.lon = -0.1; const h = seeingLinks(); [S.lat, S.lon] = k; return /bom\.gov/.test(h); }), false, "BoM satellite only for Australian locations");
   assert.equal(await ev(page, () => { S.lon = -74.006; return seeingLinks().match(/seeing\/([^"]+)/)[1]; }), "-33.87N-74.01E");
   // on a phone the cloud line and links stay inside the screen
   await page.setViewportSize({ width: 375, height: 800 }); await page.waitForTimeout(200);

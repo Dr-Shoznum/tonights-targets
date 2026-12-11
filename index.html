@@ -204,14 +204,14 @@ html.phone #settingsView .grid button{min-height:36px}
 <main>
 <div id="mainView">
 <div id="topLine">
-  <h1 id="appTitle"><span class="ttl">Tonight's Targets <button id="aboutBtn" type="button" title="About this app: forecast credit and copyright" aria-expanded="false" aria-controls="about">?</button></span> <small class="byline" id="appVer">v1.0.43</small></h1>
+  <h1 id="appTitle"><span class="ttl">Tonight's Targets <button id="aboutBtn" type="button" title="About this app: forecast credit and copyright" aria-expanded="false" aria-controls="about">?</button></span> <small class="byline" id="appVer">v1.0.44</small></h1>
   <span class="muted" id="locLabel" hidden></span>
   <button id="red" title="Night mode: everything in dim red, to keep your night vision">Night<span class="long"> mode</span></button>
   <button id="openSettings" title="Your location, scopes, cameras, horizon and more">Settings</button>
 </div>
 <div id="about" class="summary" hidden>
   <p class="foot muted" style="margin:0">Cloud forecast: <a href="https://open-meteo.com/" target="_blank" rel="noopener" style="color:inherit">Weather data by Open-Meteo.com</a> (CC BY 4.0).</p>
-  <p class="foot muted" style="margin:6px 0 0">Seeing links open other free sites in a new tab; their forecasts are theirs: <a href="https://www.meteoblue.com/" target="_blank" rel="noopener" style="color:inherit">meteoblue</a> astronomy seeing (© meteoblue AG) and <a href="https://www.skippysky.com.au/" target="_blank" rel="noopener" style="color:inherit">SkippySky</a> regional maps by Andrew Cool (free for personal use).</p>
+  <p class="foot muted" style="margin:6px 0 0">Seeing links open other free sites in a new tab; their forecasts are theirs: <a href="https://www.meteoblue.com/" target="_blank" rel="noopener" style="color:inherit">meteoblue</a> astronomy seeing (© meteoblue AG) and <a href="https://www.skippysky.com.au/" target="_blank" rel="noopener" style="color:inherit">SkippySky</a> regional maps by Andrew Cool (free for personal use). In Australia, <a href="https://reg.bom.gov.au/australia/satellite/" target="_blank" rel="noopener" style="color:inherit">BoM satellite</a> images of the cloud now (© Commonwealth of Australia, Bureau of Meteorology).</p>
   <p class="foot muted" style="margin:6px 0 0">© 2026 Petar Milevski. All rights reserved. Free to use; not to be copied, modified or republished.</p>
 </div>
 <div class="bar" id="locBar">
@@ -303,7 +303,7 @@ html.phone #settingsView .grid button{min-height:36px}
     <label title="Sky brightness in mag/arcsec² at the zenith on a moonless night. Calibrate it from a real sub below.">Sky SQM (moonless)<input type="number" step="0.05" data-k="sqm" style="width:64px"></label>
     <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin:8px 0 4px"><button id="locDel">Delete this location</button></div>
     <p class="muted" id="locHint" style="font-size:12px;margin:4px 0 0"></p>
-    <p class="muted help" style="font-size:12px;margin:6px 0 0"><b>Privacy:</b> the app never asks for your phone's location; you type the coordinates of the places you image from. Locations and all settings are kept in this browser on this device only. The app has no server and never sends them to its website. The cloud forecast asks Open-Meteo for your coordinates rounded to about 1 km. The <b>meteoblue</b> seeing link, only when you tap it, opens meteoblue's page for the same rounded coordinates; the <b>SkippySky</b> link opens a whole-region map and sends no coordinates. <b>Measure with phone camera</b> uses the camera and motion sensors only while it is open, only to show the view and read which way the phone points: no picture is taken or sent. Nothing else leaves the device.</p>
+    <p class="muted help" style="font-size:12px;margin:6px 0 0"><b>Privacy:</b> the app never asks for your phone's location; you type the coordinates of the places you image from. Locations and all settings are kept in this browser on this device only. The app has no server and never sends them to its website. The cloud forecast asks Open-Meteo for your coordinates rounded to about 1 km. The <b>meteoblue</b> seeing link, only when you tap it, opens meteoblue's page for the same rounded coordinates; the <b>SkippySky</b> and <b>BoM satellite</b> links open whole-region maps and send no coordinates. <b>Measure with phone camera</b> uses the camera and motion sensors only while it is open, only to show the view and read which way the phone points: no picture is taken or sent. Nothing else leaves the device.</p>
     <div style="margin-top:8px"><button id="exportS">Export settings</button> <button id="importS">Import settings</button><input type="file" id="importFile" accept=".json,application/json" hidden></div>
     <p class="muted help" style="font-size:12px;margin:4px 0 0">To use your locations and all settings on another phone or tablet, export a file here and import it there.</p>
     <p class="muted help" style="font-size:12px;margin:4px 0 0"><b>Keep an export as a backup.</b> If your browser clears site data when it closes, or you use private browsing, your settings are lost: allow this site in your browser's privacy settings (see <b>Troubleshooting</b> at the bottom of Settings).</p>
@@ -1103,7 +1103,7 @@ function renderClouds(){const el=$("#clouds");if(!el||!N)return;
     return `<i title="${fmtTime(Math.max(a,CL.t[k]*1000))}: ${v}% (low ${CL.lo[k]}, mid ${CL.mi[k]}, high ${CL.hi[k]})" class="cc ${cloudCls(v)}" style="width:${w}%"></i>`;}).join("");
   el.innerHTML=`<div class="cloudRow"><span id="cloudLine">☁ ${spells.length?`Clear <b class="good">${spells.map(w=>fmtMin(w.a)+"–"+fmtMin(w.b)).join(", ")}</b> · ${clearH<1?"under 1":clearH} of ${darkH} dark hours`:`<b class="bad">No clear hour</b> in the dark`}</span>${seeingLinks()}
     <div class="cloudBar">${cells}${hourTicks(tS,tE)}${nowMark(tS,tE)}</div>${tail}</div>`;fitCloudScale();}
-// seeing forecasts on other sites: meteoblue for these coordinates (rounded to ~1 km), SkippySky's regional map when there is one
+// seeing forecasts on other sites: meteoblue for these coordinates (rounded to ~1 km), SkippySky's regional map when there is one, and in Australia the BoM satellite images
 function skippyRegion(lat,lon){
   if(lat<=-8&&lat>=-45&&lon>=110&&lon<=160)return"Australia";
   if(lat>=34&&lat<=72&&lon>=-25&&lon<=45)return"Europe";
@@ -1113,7 +1113,7 @@ function skippyRegion(lat,lon){
 function seeingLinks(){if(!hasLoc())return"";
   const mb=`https://www.meteoblue.com/en/weather/outdoorsports/seeing/${S.lat.toFixed(2)}N${S.lon.toFixed(2)}E`,rg=skippyRegion(S.lat,S.lon);
   const a=(u,t,ti)=>`<a href="${u}" target="_blank" rel="noopener" title="${ti}">${t}</a>`;
-  return `<span class="seeLinks" id="seeLinks"> · Seeing: ${a(mb,"meteoblue","Astronomy seeing forecast for this location on meteoblue.com (opens in a new tab)")}${rg?" · "+a(`https://www.skippysky.com.au/${rg}/`,"SkippySky",`SkippySky's ${rg.replace("NorthAmerica","North America")} seeing and cloud maps (opens in a new tab)`):""}</span>`;}
+  return `<span class="seeLinks" id="seeLinks"> · Seeing: ${a(mb,"meteoblue","Astronomy seeing forecast for this location on meteoblue.com (opens in a new tab)")}${rg?" · "+a(`https://www.skippysky.com.au/${rg}/`,"SkippySky",`SkippySky's ${rg.replace("NorthAmerica","North America")} seeing and cloud maps (opens in a new tab)`):""}${rg=="Australia"?" · "+a("https://reg.bom.gov.au/australia/satellite/","BoM satellite","Bureau of Meteorology satellite images: the cloud there is now, infrared at night (opens in a new tab)"):""}</span>`;}
 // keep the "now" mark moving
 setInterval(()=>{if(N&&!document.hidden&&nowPos(N.t[0],N.t[NS-1])!=null)renderClouds();},60000);
 
